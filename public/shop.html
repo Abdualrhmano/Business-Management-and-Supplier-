@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>إدارة المحل والموردين</title>
+<link rel="stylesheet" href="shop.css">
+</head>
+<body>
+<header class="top">
+  <div><h1>إدارة المحل والموردين</h1><p>مخزون وفواتير وموردون وتقارير — يعمل محليًا على جهازك</p></div>
+  <div class="actions">
+    <button id="exportBtn">تصدير نسخة</button>
+    <label class="fileBtn">استيراد<input id="importFile" type="file" accept="application/json" hidden></label>
+    <button id="demoBtn">بيانات تجريبية</button>
+  </div>
+</header>
+<nav class="tabs" role="tablist">
+  <button data-tab="dashboard" class="active">لوحة المؤشرات</button>
+  <button data-tab="suppliers">الموردون</button>
+  <button data-tab="products">المنتجات والمخزون</button>
+  <button data-tab="invoices">الفواتير والمبيعات</button>
+  <button data-tab="reports">التقارير</button>
+</nav>
+<main>
+<section id="tab-dashboard" class="tab active">
+  <div id="kpis" class="kpis"></div>
+  <div class="grid2">
+    <article class="card"><h2>تنبيهات نقص المخزون</h2><div id="lowStock"></div></article>
+    <article class="card"><h2>آخر الفواتير</h2><div id="recentInvoices"></div></article>
+  </div>
+</section>
+
+<section id="tab-suppliers" class="tab">
+  <form id="supplierForm" class="card form">
+    <h2>إضافة / تعديل مورد</h2><input type="hidden" name="id">
+    <label>الاسم<input name="name" required></label>
+    <label>الهاتف<input name="phone" inputmode="tel"></label>
+    <label>الشركة<input name="company"></label>
+    <label>الرصيد المستحق له<input name="balance" type="number" min="0" step="0.01" value="0"></label>
+    <label class="wide">ملاحظات<input name="notes"></label>
+    <button class="primary">حفظ المورد</button><button type="button" data-reset="supplierForm">جديد</button>
+  </form>
+  <div class="toolbar"><input id="supplierSearch" placeholder="ابحث باسم المورد أو الشركة أو الهاتف"></div>
+  <div class="card tableWrap"><table><thead><tr><th>المورد</th><th>الشركة</th><th>الهاتف</th><th>المستحق</th><th>منتجاته</th><th></th></tr></thead><tbody id="supplierRows"></tbody></table></div>
+</section>
+
+<section id="tab-products" class="tab">
+  <form id="productForm" class="card form">
+    <h2>إضافة / تعديل منتج</h2><input type="hidden" name="id">
+    <label>الاسم<input name="name" required></label>
+    <label>الباركود / الكود<input name="sku"></label>
+    <label>التصنيف<input name="category" placeholder="مواد غذائية"></label>
+    <label>المورد<select name="supplierId" id="productSupplier"></select></label>
+    <label>سعر الشراء<input name="cost" type="number" min="0" step="0.01" required></label>
+    <label>سعر البيع<input name="price" type="number" min="0" step="0.01" required></label>
+    <label>المخزون<input name="stock" type="number" min="0" step="1" required></label>
+    <label>حد التنبيه<input name="minStock" type="number" min="0" step="1" value="5"></label>
+    <button class="primary">حفظ المنتج</button><button type="button" data-reset="productForm">جديد</button>
+  </form>
+  <div class="toolbar">
+    <input id="productSearch" placeholder="ابحث بالاسم أو الكود أو التصنيف">
+    <select id="stockFilter"><option value="all">كل المخزون</option><option value="low">منخفض فقط</option><option value="out">نفد فقط</option></select>
+  </div>
+  <div class="card tableWrap"><table><thead><tr><th>المنتج</th><th>التصنيف</th><th>المورد</th><th>شراء</th><th>بيع</th><th>المخزون</th><th>الحالة</th><th></th></tr></thead><tbody id="productRows"></tbody></table></div>
+</section>
+
+<section id="tab-invoices" class="tab">
+  <form id="invoiceForm" class="card">
+    <h2>فاتورة بيع جديدة</h2>
+    <div class="form">
+      <label>العميل<input name="customer" placeholder="عميل نقدي"></label>
+      <label>خصم<input name="discount" type="number" min="0" step="0.01" value="0"></label>
+      <label>ضريبة %<input name="taxRate" type="number" min="0" step="0.01" value="0"></label>
+      <label>المدفوع<input name="paid" type="number" min="0" step="0.01" placeholder="اتركه فارغًا للدفع الكامل"></label>
+    </div>
+    <div id="invoiceLines"></div>
+    <button type="button" id="addLine">+ إضافة منتج</button>
+    <p id="invoicePreview" class="preview"></p>
+    <button class="primary">إصدار الفاتورة وخصم المخزون</button>
+  </form>
+  <div class="toolbar"><input id="invoiceSearch" placeholder="ابحث برقم الفاتورة أو العميل"></div>
+  <div class="card tableWrap"><table><thead><tr><th>رقم</th><th>التاريخ</th><th>العميل</th><th>الإجمالي</th><th>المدفوع</th><th>المتبقي</th><th>الربح</th><th></th></tr></thead><tbody id="invoiceRows"></tbody></table></div>
+</section>
+
+<section id="tab-reports" class="tab">
+  <div class="toolbar">
+    <label>من<input id="reportFrom" type="date"></label>
+    <label>إلى<input id="reportTo" type="date"></label>
+    <button id="printReport">طباعة التقرير</button>
+  </div>
+  <div id="reportBody"></div>
+</section>
+</main>
+<p id="toast" role="status"></p>
+<script src="shop-core.js"></script>
+<script src="shop.js"></script>
+</body>
+</html>
