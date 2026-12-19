@@ -21,7 +21,7 @@ function demo() {
       p('زيت 1 لتر', 'SKU-003', 'مواد غذائية', s2, 68, 85, 0, 6),
       p('شاي 250 جم', 'SKU-004', 'مشروبات', s2, 55, 72, 30, 8)
     ],
-    invoices: [], customers: [], purchases: [], movements: [], seq: 1001
+    invoices: [], customers: [], purchases: [], movements: [], returns: [], payments: [], seq: 1001, returnSeq: 5001
   };
 }
 function load() {
@@ -59,7 +59,8 @@ $('#supplierForm').addEventListener('submit', (e) => {
   e.preventDefault(); const d = formData(e.target);
   const item = { id: d.id || uid(), name: d.name.trim(), phone: d.phone.trim(), company: d.company.trim(), balance: Number(d.balance) || 0, notes: d.notes.trim() };
   const i = state.suppliers.findIndex(s => s.id === item.id);
-  if (i >= 0) state.suppliers[i] = item; else state.suppliers.push(item);
+  if (i >= 0) { item.openingBalance = (Number(state.suppliers[i].openingBalance)||0) + (item.balance - (Number(state.suppliers[i].balance)||0)); state.suppliers[i] = item; }
+  else { item.openingBalance = item.balance; state.suppliers.push(item); }
   e.target.reset(); save(); toast('تم حفظ المورد');
 });
 $('#productForm').addEventListener('submit', (e) => {
@@ -116,6 +117,9 @@ $('#purchaseForm').addEventListener('submit', (e) => {
   const supplier = state.suppliers.find(s => s.id === d.supplierId);
   if (supplier) supplier.balance = (Number(supplier.balance) || 0) + (total - paid);
   state.purchases.unshift(purchase);
+  if (paid > 0) state = ShopCore.addCashEntry(state, { direction:'out', category:'دفع مورد', amount: paid,
+    partyType:'supplier', partyId: d.supplierId, partyName: supplier ? supplier.name : '',
+    refType:'purchase', refId: purchase.id, note:'مدفوع عند الشراء' });
   e.target.reset(); save(); purchaseSubmitting = false; toast('تم تسجيل الشراء وإضافة المخزون');
 });
 
@@ -167,6 +171,9 @@ $('#invoiceForm').addEventListener('submit', (e) => {
     state.products = applied.products; state.movements = applied.movements;
     state.seq += 1;
     state.invoices.unshift({ ...invoice, ...t, paid });
+    if (paid > 0) state = ShopCore.addCashEntry(state, { direction:'in', category:'تحصيل عميل', amount: paid,
+      partyType:'customer', partyName: invoice.customer, refType:'invoice', refId: invoice.id,
+      note:'مدفوع عند إصدار الفاتورة ' + invoice.number });
   } catch (err) {
     invoiceSubmitting = false; if (btn) btn.disabled = false;
     return toast(err.message);
@@ -223,7 +230,7 @@ window.removeInvoice = (id) => {
   save(); toast('أُلغيت الفاتورة ورجعت الكميات بحركات عكسية موثقة');
 };
 
-['supplierSearch','productSearch','stockFilter','invoiceSearch','customerSearch','reportFrom','reportTo','movementProduct','movementType'].forEach(id =>
+['supplierSearch','productSearch','stockFilter','invoiceSearch','customerSearch','reportFrom','reportTo','movementProduct','movementType','cashDirection','cashSearch'].forEach(id =>
   document.getElementById(id).addEventListener('input', render));
 $('#demoBtn').addEventListener('click', () => { if (confirm('استبدال البيانات الحالية ببيانات تجريبية؟')) { state = ShopCore.migrateState(demo()); $('#invoiceLines').innerHTML = ''; addLine(); save(); } });
 $('#exportBtn').addEventListener('click', () => {
@@ -235,7 +242,7 @@ $('#importFile').addEventListener('change', async (e) => {
   try {
     const parsed = JSON.parse(await e.target.files[0].text());
     const d = ShopCore.migrateState(parsed); // validates + upgrades old backups
-    if (!confirm(`استبدال البيانات الحالية بنسخة مستوردة فيها ${d.products.length} منتج و${d.invoices.length} فاتورة و${d.movements.length} حركة مخزون؟`)) return;
+    if (!confirm(`استبدال البيانات الحالية بنسخة مستوردة فيها ${d.products.length} منتج و${d.invoices.length} فاتورة و${d.movements.length} حركة مخزون و${d.returns.length} مرتجع و${d.payments.length} حركة مالية؟`)) return;
     state = d; $('#invoiceLines').innerHTML = ''; addLine(); save(); toast('تم استيراد النسخة والتحقق منها');
   } catch (err) { toast('ملف الاستيراد غير صالح: ' + err.message); }
   e.target.value = '';
@@ -243,10 +250,10 @@ $('#importFile').addEventListener('change', async (e) => {
 $('#printReport').addEventListener('click', () => window.print());
 
 function render() {
-  const sum = ShopCore.salesSummary(state.invoices);
+  const sum = ShopCore.salesSummary(state.invoices, state);
   const low = ShopCore.lowStock(state.products.filter(p => !p.archived));
   $('#kpis').innerHTML = [
-    ['مبيعات كل الفواتير', money(sum.revenue)], ['الربح المسجل', money(sum.profit)],
+    ['مبيعات صافية بعد المرتجعات', money(sum.revenue)], ['الربح الصافي بعد المرتجعات', money(sum.profit)],
     ['متبقٍ على العملاء', money(sum.due)], ['قيمة المخزون بسعر الشراء', money(ShopCore.stockValue(state.products))],
     ['منتجات منخفضة/نافدة', low.length, low.length ? 'warn' : ''],
     ['مستحق للموردين', money(state.suppliers.reduce((s, x) => s + (Number(x.balance) || 0), 0))]
@@ -280,7 +287,7 @@ function render() {
   $('#invoiceRows').innerHTML = state.invoices
     .filter(i => !iq || `${i.number} ${i.customer}`.includes(iq))
     .map(i => `<tr><td>${i.number}</td><td>${new Date(i.date).toLocaleString('ar-EG')}</td><td>${esc(i.customer)}</td>
-      <td>${money(i.total)}</td><td>${money(i.paid)}</td><td>${money(Math.max(0, i.total - i.paid))}</td><td>${money(i.profit)}</td>
+      <td>${money(ShopCore.invoiceNet(state,i).effectiveTotal)}${ShopCore.invoiceNet(state,i).returned ? `<br><small>مرتجع ${money(ShopCore.invoiceNet(state,i).returned)}</small>` : ''}</td><td>${money(ShopCore.invoiceNet(state,i).paidNet)}</td><td>${money(ShopCore.invoiceNet(state,i).due)}</td><td>${money(ShopCore.invoiceNet(state,i).profit)}</td>
       <td>${i.status === 'cancelled' ? '<span class="badge out">ملغاة</span>' : `<button class="danger" onclick="removeInvoice('${i.id}')">إلغاء بحركة عكسية</button>`}</td></tr>`).join('')
     || '<tr><td colspan="8" class="empty">لا فواتير مطابقة.</td></tr>';
 
@@ -288,8 +295,8 @@ function render() {
   $('#customerRows').innerHTML = state.customers
     .filter(c => !cq || `${c.name} ${c.phone}`.includes(cq))
     .map(c => { const mine = ShopCore.activeInvoices(state.invoices).filter(i => i.customer === c.name);
-      const bought = mine.reduce((s, i) => s + i.total, 0);
-      const due = mine.reduce((s, i) => s + Math.max(0, i.total - i.paid), 0);
+      const bought = mine.reduce((s, i) => s + ShopCore.invoiceNet(state,i).effectiveTotal, 0);
+      const due = mine.reduce((s, i) => s + ShopCore.invoiceNet(state,i).due, 0);
       return `<tr><td>${esc(c.name)}</td><td dir="ltr">${esc(c.phone)}</td><td>${mine.length}</td><td>${money(bought)}</td><td>${money(due)}</td>
       <td><button onclick="editCustomer('${c.id}')">تعديل</button> <button class="danger" onclick="removeCustomer('${c.id}')">حذف</button></td></tr>`; }).join('')
     || '<tr><td colspan="6" class="empty">لا عملاء بعد — أضف عميلًا أو اكتب اسمه في الفاتورة بنفس الاسم لربط مستحقاته.</td></tr>';
@@ -300,13 +307,13 @@ function render() {
     `<option value="${p.id}">${esc(p.name)} — مخزون ${p.stock}</option>`).join('');
   $('#purchaseRows').innerHTML = state.purchases.map(p =>
     `<tr><td>${new Date(p.date).toLocaleString('ar-EG')}</td><td>${esc(supplierName(p.supplierId))}</td><td>${esc(p.productName)}</td>
-     <td>${p.qty}</td><td>${money(p.total)}</td><td>${money(p.paid)}</td><td>${money(p.total - p.paid)}</td>
+     <td>${p.qty}</td><td>${money(p.total)}</td><td>${money(p.paid)}</td><td>${money(ShopCore.purchaseDue(p))}</td>
      <td>${p.status === 'cancelled' ? '<span class="badge out">ملغاة</span>' : `<button class="danger" onclick="removePurchase('${p.id}')">إلغاء بحركة عكسية</button>`}</td></tr>`).join('')
     || '<tr><td colspan="8" class="empty">لا فواتير شراء بعد.</td></tr>';
 
   const from = $('#reportFrom').value, to = $('#reportTo').value;
   const filtered = ShopCore.activeInvoices(state.invoices).filter(i => { const d = i.date.slice(0, 10); return (!from || d >= from) && (!to || d <= to); });
-  const rs = ShopCore.salesSummary(filtered);
+  const rs = ShopCore.salesSummary(filtered, state);
   const byProduct = {};
   filtered.forEach(i => i.items.forEach(it => { byProduct[it.name] = (byProduct[it.name] || 0) + it.qty; }));
   const top = Object.entries(byProduct).sort((a, b) => b[1] - a[1]).slice(0, 10);
@@ -314,7 +321,20 @@ function render() {
     <div class="kpi"><span>فواتير الفترة</span><strong>${rs.count}</strong></div>
     <div class="kpi"><span>إيراد الفترة</span><strong>${money(rs.revenue)}</strong></div>
     <div class="kpi"><span>ربح الفترة</span><strong>${money(rs.profit)}</strong></div>
-    <div class="kpi"><span>متبقٍ على العملاء</span><strong>${money(rs.due)}</strong></div></div>
+    <div class="kpi"><span>متبقٍ على العملاء</span><strong>${money(rs.due)}</strong></div>
+    <div class="kpi"><span>مرتجعات الفترة (من فواتيرها)</span><strong>${money(rs.returned)}</strong></div></div>
+    ${(() => { const cash = ShopCore.cashSummary(state.payments, from, to);
+      const bal = ShopCore.balancesReport(state);
+      return `<div class="kpis">
+      <div class="kpi"><span>قبض الفترة</span><strong>${money(cash.inflow)}</strong></div>
+      <div class="kpi"><span>صرف الفترة</span><strong>${money(cash.outflow)}</strong></div>
+      <div class="kpi"><span>صافي التدفق النقدي</span><strong>${money(cash.net)}</strong></div>
+      <div class="kpi"><span>مستحق العملاء الكلي</span><strong>${money(bal.customerDue)}</strong></div>
+      <div class="kpi"><span>مستحق الموردين الكلي</span><strong>${money(bal.supplierDue)}</strong></div>
+      <div class="kpi ${bal.allMatch ? '' : 'warn'}"><span>مطابقة أرصدة الموردين للسجل</span><strong>${bal.allMatch ? 'مطابقة ✓' : 'يوجد فرق — راجع الأرصدة'}</strong></div></div>
+      <article class="card"><h2>التدفق النقدي حسب التصنيف</h2>${Object.entries(cash.byCategory).length
+        ? Object.entries(cash.byCategory).map(([c,v]) => `<p>${esc(c)} — قبض ${money(v.in)} — صرف ${money(v.out)}</p>`).join('')
+        : '<p class="empty">لا حركات مالية في الفترة.</p>'}</article>`; })()}
     <article class="card"><h2>الأكثر مبيعًا في الفترة</h2>${top.length ? top.map(([n, q]) => `<p>${esc(n)} — ${q} وحدة</p>`).join('') : '<p class="empty">لا مبيعات في الفترة.</p>'}</article>`;
   const mp = $('#movementProduct'), mt = $('#movementType');
   const keepP = mp.value, keepT = mt.value;
@@ -330,8 +350,87 @@ function render() {
       <td>${esc(m.reason || '—')}${m.refId ? `<br><small dir="ltr">${esc(m.refId)}</small>` : ''}</td>
       <td><small dir="ltr">${esc(m.id)}</small></td></tr>`).join('')
     || '<tr><td colspan="7" class="empty">لا حركات مخزون مطابقة.</td></tr>';
+
+  // Cash tab selects + rows (preserve current selections across renders)
+  const keep = (id) => document.getElementById(id).value;
+  const [keepRet, keepCol, keepPayPur, keepPaySup] = [keep('returnInvoice'), keep('collectInvoice'), keep('payPurchase'), keep('paySupplier')];
+  const active = ShopCore.activeInvoices(state.invoices);
+  $('#returnInvoice').innerHTML = active.map(i =>
+    `<option value="${i.id}">فاتورة ${i.number} — ${esc(i.customer)} — صافي ${money(ShopCore.invoiceNet(state,i).effectiveTotal)}</option>`).join('');
+  $('#collectInvoice').innerHTML = active.filter(i => ShopCore.invoiceNet(state,i).due > 0).map(i =>
+    `<option value="${i.id}">فاتورة ${i.number} — ${esc(i.customer)} — متبقٍ ${money(ShopCore.invoiceNet(state,i).due)}</option>`).join('')
+    || '<option value="">لا فواتير عليها متبقٍ</option>';
+  $('#payPurchase').innerHTML = '<option value="">— دفع على رصيد المورد —</option>' + state.purchases
+    .filter(p => ShopCore.purchaseDue(p) > 0).map(p =>
+    `<option value="${p.id}">${esc(supplierName(p.supplierId))} — ${esc(p.productName)} — متبقٍ ${money(ShopCore.purchaseDue(p))}</option>`).join('');
+  $('#paySupplier').innerHTML = '<option value="">— اختر موردًا —</option>' + state.suppliers
+    .filter(x => x.balance > 0).map(x => `<option value="${x.id}">${esc(x.name)} — مستحق ${money(x.balance)}</option>`).join('');
+  if (keepRet) $('#returnInvoice').value = keepRet;
+  if (keepCol) $('#collectInvoice').value = keepCol;
+  $('#payPurchase').value = keepPayPur; $('#paySupplier').value = keepPaySup;
+  renderReturnLines();
+  $('#returnRows').innerHTML = state.returns.length ? state.returns.map(r =>
+    `<p>مرتجع ${r.number} — فاتورة ${r.invoiceNumber} — ${esc(r.customer)} — ${r.items.map(i=>`${esc(i.name)} × ${i.qty}`).join('، ')} — قيمة ${money(r.total)}${r.refund ? ` — رُد نقدًا ${money(r.refund)}` : ''}${r.reason ? ` — ${esc(r.reason)}` : ''}</p>`).join('')
+    : '<p class="empty">لا مرتجعات مسجلة.</p>';
+  const cd = $('#cashDirection').value, cq2 = $('#cashSearch').value.trim();
+  $('#cashRows').innerHTML = state.payments
+    .filter(p => (!cd || p.direction === cd) && (!cq2 || `${p.category} ${p.partyName} ${p.note}`.includes(cq2)))
+    .slice(0, 300)
+    .map(p => `<tr><td>${new Date(p.date).toLocaleString('ar-EG')}</td>
+      <td><span class="badge ${p.direction === 'in' ? '' : 'low'}">${p.direction === 'in' ? 'قبض' : 'صرف'}</span></td>
+      <td>${esc(p.category)}</td><td>${esc(p.partyName || '—')}</td><td>${money(p.amount)}</td>
+      <td>${esc(p.method)}</td><td>${esc(p.note || '—')}</td></tr>`).join('')
+    || '<tr><td colspan="7" class="empty">لا حركات مالية مطابقة.</td></tr>';
   preview();
 }
+
+// --- Week 2: returns & cash ---
+document.querySelectorAll('.methodSelect').forEach(sel =>
+  sel.innerHTML = ShopCore.PAYMENT_METHODS.map(m => `<option>${m}</option>`).join(''));
+$('#cashCategory').innerHTML = ShopCore.CASH_CATEGORIES.map(c => `<option>${c}</option>`).join('');
+function renderReturnLines() {
+  const inv = state.invoices.find(i => i.id === $('#returnInvoice').value);
+  $('#returnLines').innerHTML = inv ? inv.items.map(it => {
+    const left = ShopCore.returnableQty(state, inv, it.productId);
+    return `<div class="line"><span>${esc(it.name)} — مباع ${it.qty} — قابل للمرتجع ${left}</span>
+      <label>كمية المرتجع<input type="number" min="0" max="${left}" step="1" value="0" data-return-product="${it.productId}"></label></div>`;
+  }).join('') : '<p class="empty">لا فواتير بيع قابلة للمرتجع.</p>';
+}
+$('#returnInvoice').addEventListener('change', renderReturnLines);
+let returnSubmitting = false;
+$('#returnForm').addEventListener('submit', (e) => {
+  e.preventDefault(); if (returnSubmitting) return;
+  const d = formData(e.target);
+  const items = [...document.querySelectorAll('[data-return-product]')]
+    .map(inp => ({ productId: inp.dataset.returnProduct, qty: Number(inp.value) || 0 })).filter(i => i.qty > 0);
+  if (!items.length) return toast('حدد كمية مرتجع لبند واحد على الأقل');
+  if (!confirm('تسجيل المرتجع؟ سيرجع للمخزون بحركة مسجلة ويقلل المستحق والربح.')) return;
+  returnSubmitting = true;
+  try { state = ShopCore.createReturn(state, { invoiceId: d.invoiceId, items, reason: d.reason, method: d.method }); }
+  catch (err) { returnSubmitting = false; return toast(err.message); }
+  returnSubmitting = false; e.target.reset(); save(); toast('تم تسجيل المرتجع');
+});
+$('#collectForm').addEventListener('submit', (e) => {
+  e.preventDefault(); const d = formData(e.target);
+  try { state = ShopCore.collectPayment(state, { invoiceId: d.invoiceId, amount: d.amount, method: d.method, note: d.note }); }
+  catch (err) { return toast(err.message); }
+  e.target.reset(); save(); toast('تم تسجيل التحصيل في سجل الخزينة');
+});
+$('#paySupplierForm').addEventListener('submit', (e) => {
+  e.preventDefault(); const d = formData(e.target);
+  try { state = ShopCore.paySupplier(state, { purchaseId: d.purchaseId, supplierId: d.supplierId, amount: d.amount, method: d.method, note: d.note }); }
+  catch (err) { return toast(err.message); }
+  e.target.reset(); save(); toast('تم تسجيل الدفع للمورد في سجل الخزينة');
+});
+$('#cashForm').addEventListener('submit', (e) => {
+  e.preventDefault(); const d = formData(e.target);
+  try { state = ShopCore.addCashEntry(state, { direction: d.direction, category: d.category,
+    amount: d.amount, method: d.method, note: d.note,
+    date: d.date ? new Date(d.date + 'T12:00:00').toISOString() : undefined }); }
+  catch (err) { return toast(err.message); }
+  e.target.reset(); save(); toast('تم تسجيل الحركة المالية');
+});
+
 // --- AI assistant (OpenRouter). The key lives only in this browser. ---
 const AI_KEY = 'shop-openrouter-key', AI_MODEL = 'shop-openrouter-model';
 $('#aiKey').value = localStorage.getItem(AI_KEY) || '';

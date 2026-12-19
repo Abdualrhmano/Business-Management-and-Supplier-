@@ -23,6 +23,7 @@
   <button data-tab="customers">العملاء والمستحقات</button>
   <button data-tab="purchases">فواتير الشراء</button>
   <button data-tab="movements">سجل حركات المخزون</button>
+  <button data-tab="cash">المرتجعات والخزينة</button>
   <button data-tab="reports">التقارير</button>
   <button data-tab="ai">مساعد ذكاء اصطناعي</button>
 </nav>
@@ -125,6 +126,55 @@
       <option value="return">مرتجع</option></select>
   </div>
   <div class="card tableWrap"><table><thead><tr><th>الوقت</th><th>المنتج</th><th>النوع</th><th>الكمية</th><th>الرصيد بعدها</th><th>السبب / المستند</th><th>معرف الحركة</th></tr></thead><tbody id="movementRows"></tbody></table></div>
+</section>
+
+<section id="tab-cash" class="tab">
+  <form id="returnForm" class="card">
+    <h2>مرتجع مبيعات (جزئي أو كامل)</h2>
+    <div class="form">
+      <label>الفاتورة الأصلية<select name="invoiceId" id="returnInvoice"></select></label>
+      <label>سبب المرتجع<input name="reason" placeholder="مثال: عبوة تالفة"></label>
+      <label>طريقة رد النقدي عند الحاجة<select name="method" class="methodSelect"></select></label>
+    </div>
+    <div id="returnLines"></div>
+    <p class="preview">الكمية لا تتجاوز المباع ناقص المرتجع سابقًا. المرتجع يرجع للمخزون بحركة مسجلة، ويقلل المستحق والربح، ويُرد نقدًا فقط ما دُفع زيادة عن الإجمالي بعد المرتجع.</p>
+    <button class="primary">تسجيل المرتجع</button>
+  </form>
+  <div class="grid2">
+    <form id="collectForm" class="card form">
+      <h2>تحصيل من عميل</h2>
+      <label>فاتورة عليها متبقٍ<select name="invoiceId" id="collectInvoice"></select></label>
+      <label>المبلغ<input name="amount" type="number" min="0.01" step="0.01" required></label>
+      <label>طريقة الدفع<select name="method" class="methodSelect"></select></label>
+      <label>ملاحظة<input name="note"></label>
+      <button class="primary">تسجيل التحصيل</button>
+    </form>
+    <form id="paySupplierForm" class="card form">
+      <h2>دفع لمورد</h2>
+      <label>فاتورة شراء عليها متبقٍ (اختياري)<select name="purchaseId" id="payPurchase"></select></label>
+      <label>أو المورد (يُوزَّع على أقدم فواتيره)<select name="supplierId" id="paySupplier"></select></label>
+      <label>المبلغ<input name="amount" type="number" min="0.01" step="0.01" required></label>
+      <label>طريقة الدفع<select name="method" class="methodSelect"></select></label>
+      <label>ملاحظة<input name="note"></label>
+      <button class="primary">تسجيل الدفع</button>
+    </form>
+  </div>
+  <form id="cashForm" class="card form">
+    <h2>قبض / صرف يدوي (مصروفات وإيرادات)</h2>
+    <label>النوع<select name="direction"><option value="out">صرف / مصروف</option><option value="in">قبض / إيراد</option></select></label>
+    <label>التصنيف<select name="category" id="cashCategory"></select></label>
+    <label>المبلغ<input name="amount" type="number" min="0.01" step="0.01" required></label>
+    <label>طريقة الدفع<select name="method" class="methodSelect"></select></label>
+    <label>التاريخ<input name="date" type="date"></label>
+    <label>ملاحظة<input name="note" placeholder="مثال: إيجار شهر ديسمبر"></label>
+    <button class="primary">تسجيل الحركة</button>
+  </form>
+  <article class="card"><h2>المرتجعات المسجلة</h2><div id="returnRows"></div></article>
+  <div class="toolbar">
+    <select id="cashDirection"><option value="">كل الحركات</option><option value="in">قبض فقط</option><option value="out">صرف فقط</option></select>
+    <input id="cashSearch" placeholder="ابحث بالتصنيف أو الطرف أو الملاحظة">
+  </div>
+  <div class="card tableWrap"><table><thead><tr><th>الوقت</th><th>النوع</th><th>التصنيف</th><th>الطرف</th><th>المبلغ</th><th>الطريقة</th><th>ملاحظة</th></tr></thead><tbody id="cashRows"></tbody></table></div>
 </section>
 
 <section id="tab-reports" class="tab">
