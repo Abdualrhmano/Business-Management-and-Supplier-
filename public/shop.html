@@ -20,7 +20,10 @@
   <button data-tab="suppliers">الموردون</button>
   <button data-tab="products">المنتجات والمخزون</button>
   <button data-tab="invoices">الفواتير والمبيعات</button>
+  <button data-tab="customers">العملاء والمستحقات</button>
+  <button data-tab="purchases">فواتير الشراء</button>
   <button data-tab="reports">التقارير</button>
+  <button data-tab="ai">مساعد ذكاء اصطناعي</button>
 </nav>
 <main>
 <section id="tab-dashboard" class="tab active">
@@ -83,6 +86,31 @@
   <div class="card tableWrap"><table><thead><tr><th>رقم</th><th>التاريخ</th><th>العميل</th><th>الإجمالي</th><th>المدفوع</th><th>المتبقي</th><th>الربح</th><th></th></tr></thead><tbody id="invoiceRows"></tbody></table></div>
 </section>
 
+<section id="tab-customers" class="tab">
+  <form id="customerForm" class="card form">
+    <h2>إضافة / تعديل عميل</h2><input type="hidden" name="id">
+    <label>الاسم<input name="name" required></label>
+    <label>الهاتف<input name="phone" inputmode="tel"></label>
+    <label class="wide">ملاحظات<input name="notes"></label>
+    <button class="primary">حفظ العميل</button><button type="button" data-reset="customerForm">جديد</button>
+  </form>
+  <div class="toolbar"><input id="customerSearch" placeholder="ابحث باسم العميل أو الهاتف"></div>
+  <div class="card tableWrap"><table><thead><tr><th>العميل</th><th>الهاتف</th><th>فواتيره</th><th>مشترياته</th><th>المتبقي عليه</th><th></th></tr></thead><tbody id="customerRows"></tbody></table></div>
+</section>
+
+<section id="tab-purchases" class="tab">
+  <form id="purchaseForm" class="card form">
+    <h2>فاتورة شراء جديدة (تضيف للمخزون)</h2>
+    <label>المورد<select name="supplierId" id="purchaseSupplier"></select></label>
+    <label>المنتج<select name="productId" id="purchaseProduct"></select></label>
+    <label>الكمية<input name="qty" type="number" min="1" step="1" required></label>
+    <label>سعر شراء الوحدة<input name="unitCost" type="number" min="0" step="0.01" required></label>
+    <label>المدفوع<input name="paid" type="number" min="0" step="0.01" placeholder="اتركه فارغًا للدفع الكامل"></label>
+    <button class="primary">تسجيل الشراء وإضافة المخزون</button>
+  </form>
+  <div class="card tableWrap"><table><thead><tr><th>التاريخ</th><th>المورد</th><th>المنتج</th><th>الكمية</th><th>الإجمالي</th><th>المدفوع</th><th>المتبقي للمورد</th><th></th></tr></thead><tbody id="purchaseRows"></tbody></table></div>
+</section>
+
 <section id="tab-reports" class="tab">
   <div class="toolbar">
     <label>من<input id="reportFrom" type="date"></label>
@@ -90,6 +118,29 @@
     <button id="printReport">طباعة التقرير</button>
   </div>
   <div id="reportBody"></div>
+</section>
+<section id="tab-ai" class="tab">
+  <article class="card">
+    <h2>مساعد ذكاء اصطناعي (OpenRouter)</h2>
+    <p class="warnBox"><b>تنبيه أمان:</b> أدخل مفتاح OpenRouter الخاص بك بنفسك هنا؛ يُحفظ في متصفحك فقط ولا يُرسل إلا إلى OpenRouter، ولا يوجد أي مفتاح داخل الكود. هذه النسخة العامة التجريبية للاستخدام الشخصي؛ المنتج متعدد العملاء يحتاج خادمًا وسيطًا يحتفظ بالمفتاح بعيدًا عن المتصفح. بدون مفتاح يعمل باقي النظام طبيعيًا. يُرسل للمساعد ملخص مجمع فقط (بلا أرقام هواتف أو أسماء عملاء).</p>
+    <div class="form">
+      <label>مفتاح OpenRouter<input id="aiKey" type="password" autocomplete="off" placeholder="sk-or-..."></label>
+      <label>النموذج (قابل للتعديل)<input id="aiModel" dir="ltr" value="meta-llama/llama-3.3-70b-instruct:free"></label>
+      <label>المهمة<select id="aiTask">
+        <option value="analyze">تحليل المبيعات والمخزون</option>
+        <option value="reorder">اقتراح إعادة طلب للموردين</option>
+        <option value="pricing">اقتراح تسعير</option>
+        <option value="message">صياغة رسالة مورد / عميل</option>
+        <option value="free">سؤال حر</option>
+      </select></label>
+      <button type="button" id="aiSaveKey">حفظ المفتاح محليًا</button>
+      <button type="button" id="aiClearKey" class="danger">حذف المفتاح من المتصفح</button>
+    </div>
+    <label>طلبك أو سؤالك (اختياري في المهام الجاهزة، ومطلوب لصياغة الرسالة والسؤال الحر)
+      <textarea id="aiQuestion" rows="3" placeholder="مثال: اكتب رسالة للمورد أطلب فيها تأجيل الدفع أسبوعًا"></textarea></label>
+    <p><button type="button" id="aiRun" class="primary">اسأل المساعد</button> <span id="aiStatus" role="status"></span></p>
+    <article id="aiResult" class="aiResult" hidden></article>
+  </article>
 </section>
 </main>
 <p id="toast" role="status"></p>

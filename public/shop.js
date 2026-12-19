@@ -20,13 +20,13 @@ function demo() {
       p('زيت 1 لتر', 'SKU-003', 'مواد غذائية', s2, 68, 85, 0, 6),
       p('شاي 250 جم', 'SKU-004', 'مشروبات', s2, 55, 72, 30, 8)
     ],
-    invoices: [], seq: 1001
+    invoices: [], customers: [], purchases: [], seq: 1001
   };
 }
 function load() {
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) { const d = JSON.parse(raw); if (d && Array.isArray(d.products)) return d; }
+    if (raw) { const d = JSON.parse(raw); if (d && Array.isArray(d.products)) { d.customers ||= []; d.purchases ||= []; d.suppliers ||= []; d.invoices ||= []; return d; } }
   } catch (e) { /* fall through to demo */ }
   return demo();
 }
@@ -55,6 +55,28 @@ $('#productForm').addEventListener('submit', (e) => {
   const i = state.products.findIndex(p => p.id === item.id);
   if (i >= 0) state.products[i] = item; else state.products.push(item);
   e.target.reset(); save(); toast('تم حفظ المنتج');
+});
+
+$('#customerForm').addEventListener('submit', (e) => {
+  e.preventDefault(); const d = formData(e.target);
+  const item = { id: d.id || uid(), name: d.name.trim(), phone: d.phone.trim(), notes: d.notes.trim() };
+  const i = state.customers.findIndex(c => c.id === item.id);
+  if (i >= 0) state.customers[i] = item; else state.customers.push(item);
+  e.target.reset(); save(); toast('تم حفظ العميل');
+});
+$('#purchaseForm').addEventListener('submit', (e) => {
+  e.preventDefault(); const d = formData(e.target);
+  const product = state.products.find(p => p.id === d.productId);
+  if (!product) return toast('أضف منتجًا أولًا');
+  const qty = Number(d.qty) || 0, unitCost = Number(d.unitCost) || 0, total = qty * unitCost;
+  const paid = d.paid === '' ? total : Math.min(total, Number(d.paid) || 0);
+  const purchase = { id: uid(), date: new Date().toISOString(), supplierId: d.supplierId,
+    productId: d.productId, productName: product.name, qty, unitCost, total, paid };
+  state.products = ShopCore.applyPurchase(state.products, purchase);
+  const supplier = state.suppliers.find(s => s.id === d.supplierId);
+  if (supplier) supplier.balance = (Number(supplier.balance) || 0) + (total - paid);
+  state.purchases.unshift(purchase);
+  e.target.reset(); save(); toast('تم تسجيل الشراء وإضافة المخزون');
 });
 
 function addLine(productId = '', qty = 1) {
@@ -107,7 +129,22 @@ function editProduct(id) {
   const f = $('#productForm'); Object.entries(p).forEach(([k, v]) => { if (f.elements[k]) f.elements[k].value = v; });
   document.querySelector('[data-tab="products"]').click(); f.scrollIntoView({ behavior: 'smooth' });
 }
-window.editSupplier = editSupplier; window.editProduct = editProduct;
+function editCustomer(id) {
+  const c = state.customers.find(x => x.id === id); if (!c) return;
+  const f = $('#customerForm'); Object.entries(c).forEach(([k, v]) => { if (f.elements[k]) f.elements[k].value = v; });
+  document.querySelector('[data-tab="customers"]').click(); f.scrollIntoView({ behavior: 'smooth' });
+}
+window.editSupplier = editSupplier; window.editProduct = editProduct; window.editCustomer = editCustomer;
+window.removeCustomer = (id) => { if (confirm('حذف العميل؟ فواتيره تبقى كما هي.')) { state.customers = state.customers.filter(c => c.id !== id); save(); } };
+window.removePurchase = (id) => {
+  const p = state.purchases.find(x => x.id === id); if (!p || !confirm('حذف فاتورة الشراء وخصم كميتها من المخزون؟')) return;
+  const product = state.products.find(x => x.id === p.productId);
+  if (product && product.stock < p.qty) return toast('المخزون الحالي أقل من كمية الشراء؛ لا يمكن الحذف بأمان');
+  if (product) product.stock -= p.qty;
+  const supplier = state.suppliers.find(s => s.id === p.supplierId);
+  if (supplier) supplier.balance = Math.max(0, (Number(supplier.balance) || 0) - (p.total - p.paid));
+  state.purchases = state.purchases.filter(x => x.id !== id); save(); toast('حُذفت فاتورة الشراء');
+};
 window.removeSupplier = (id) => { if (confirm('حذف المورد؟')) { state.suppliers = state.suppliers.filter(s => s.id !== id); save(); } };
 window.removeProduct = (id) => { if (confirm('حذف المنتج؟')) { state.products = state.products.filter(p => p.id !== id); save(); } };
 window.removeInvoice = (id) => {
@@ -116,7 +153,7 @@ window.removeInvoice = (id) => {
   state.invoices = state.invoices.filter(i => i.id !== id); save(); toast('حُذفت الفاتورة ورجعت الكميات للمخزون');
 };
 
-['supplierSearch','productSearch','stockFilter','invoiceSearch','reportFrom','reportTo'].forEach(id =>
+['supplierSearch','productSearch','stockFilter','invoiceSearch','customerSearch','reportFrom','reportTo'].forEach(id =>
   document.getElementById(id).addEventListener('input', render));
 $('#demoBtn').addEventListener('click', () => { if (confirm('استبدال البيانات الحالية ببيانات تجريبية؟')) { state = demo(); $('#invoiceLines').innerHTML = ''; addLine(); save(); } });
 $('#exportBtn').addEventListener('click', () => {
@@ -128,6 +165,7 @@ $('#importFile').addEventListener('change', async (e) => {
   try {
     const d = JSON.parse(await e.target.files[0].text());
     if (!Array.isArray(d.suppliers) || !Array.isArray(d.products) || !Array.isArray(d.invoices)) throw new Error('bad');
+    d.customers ||= []; d.purchases ||= [];
     state = d; $('#invoiceLines').innerHTML = ''; addLine(); save(); toast('تم استيراد النسخة');
   } catch (err) { toast('ملف الاستيراد غير صالح'); }
 });
@@ -175,6 +213,26 @@ function render() {
       <td><button class="danger" onclick="removeInvoice('${i.id}')">حذف وإرجاع مخزون</button></td></tr>`).join('')
     || '<tr><td colspan="8" class="empty">لا فواتير مطابقة.</td></tr>';
 
+  const cq = $('#customerSearch').value.trim();
+  $('#customerRows').innerHTML = state.customers
+    .filter(c => !cq || `${c.name} ${c.phone}`.includes(cq))
+    .map(c => { const mine = state.invoices.filter(i => i.customer === c.name);
+      const bought = mine.reduce((s, i) => s + i.total, 0);
+      const due = mine.reduce((s, i) => s + Math.max(0, i.total - i.paid), 0);
+      return `<tr><td>${esc(c.name)}</td><td dir="ltr">${esc(c.phone)}</td><td>${mine.length}</td><td>${money(bought)}</td><td>${money(due)}</td>
+      <td><button onclick="editCustomer('${c.id}')">تعديل</button> <button class="danger" onclick="removeCustomer('${c.id}')">حذف</button></td></tr>`; }).join('')
+    || '<tr><td colspan="6" class="empty">لا عملاء بعد — أضف عميلًا أو اكتب اسمه في الفاتورة بنفس الاسم لربط مستحقاته.</td></tr>';
+
+  $('#purchaseSupplier').innerHTML = '<option value="">بدون مورد</option>' + state.suppliers.map(s =>
+    `<option value="${s.id}">${esc(s.name)}</option>`).join('');
+  $('#purchaseProduct').innerHTML = state.products.map(p =>
+    `<option value="${p.id}">${esc(p.name)} — مخزون ${p.stock}</option>`).join('');
+  $('#purchaseRows').innerHTML = state.purchases.map(p =>
+    `<tr><td>${new Date(p.date).toLocaleString('ar-EG')}</td><td>${esc(supplierName(p.supplierId))}</td><td>${esc(p.productName)}</td>
+     <td>${p.qty}</td><td>${money(p.total)}</td><td>${money(p.paid)}</td><td>${money(p.total - p.paid)}</td>
+     <td><button class="danger" onclick="removePurchase('${p.id}')">حذف وخصم مخزون</button></td></tr>`).join('')
+    || '<tr><td colspan="8" class="empty">لا فواتير شراء بعد.</td></tr>';
+
   const from = $('#reportFrom').value, to = $('#reportTo').value;
   const filtered = state.invoices.filter(i => { const d = i.date.slice(0, 10); return (!from || d >= from) && (!to || d <= to); });
   const rs = ShopCore.salesSummary(filtered);
@@ -189,5 +247,41 @@ function render() {
     <article class="card"><h2>الأكثر مبيعًا في الفترة</h2>${top.length ? top.map(([n, q]) => `<p>${esc(n)} — ${q} وحدة</p>`).join('') : '<p class="empty">لا مبيعات في الفترة.</p>'}</article>`;
   preview();
 }
+// --- AI assistant (OpenRouter). The key lives only in this browser. ---
+const AI_KEY = 'shop-openrouter-key', AI_MODEL = 'shop-openrouter-model';
+$('#aiKey').value = localStorage.getItem(AI_KEY) || '';
+$('#aiModel').value = localStorage.getItem(AI_MODEL) || $('#aiModel').value;
+$('#aiSaveKey').addEventListener('click', () => {
+  const key = $('#aiKey').value.trim();
+  if (key) localStorage.setItem(AI_KEY, key); else localStorage.removeItem(AI_KEY);
+  localStorage.setItem(AI_MODEL, $('#aiModel').value.trim());
+  toast(key ? 'حُفظ المفتاح في متصفحك فقط' : 'لا مفتاح محفوظ');
+});
+$('#aiClearKey').addEventListener('click', () => {
+  localStorage.removeItem(AI_KEY); $('#aiKey').value = ''; toast('حُذف المفتاح من المتصفح');
+});
+$('#aiRun').addEventListener('click', async () => {
+  const key = ($('#aiKey').value.trim() || localStorage.getItem(AI_KEY) || '');
+  const status = $('#aiStatus'), result = $('#aiResult'), btn = $('#aiRun');
+  if (!key) { status.textContent = 'أدخل مفتاح OpenRouter الخاص بك أولًا — باقي النظام يعمل بدونه.'; return; }
+  const task = $('#aiTask').value, question = $('#aiQuestion').value.trim();
+  if ((task === 'message' || task === 'free') && !question) { status.textContent = 'اكتب طلبك أو سؤالك أولًا.'; return; }
+  const req = ShopCore.buildOpenRouterRequest({ model: $('#aiModel').value, task, question, summary: ShopCore.aiSummary(state) });
+  btn.disabled = true; status.textContent = 'جارٍ سؤال المساعد…'; result.hidden = true;
+  try {
+    const res = await fetch(req.url, { method: 'POST',
+      headers: { 'Authorization': `Bearer ${key}`, 'Content-Type': 'application/json',
+        'HTTP-Referer': location.href, 'X-Title': 'Shop Manager AI' },
+      body: JSON.stringify(req.body) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error((data.error && data.error.message) || `HTTP ${res.status}`);
+    const text = data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
+    if (!text) throw new Error('رد فارغ من النموذج');
+    result.textContent = text; result.hidden = false; status.textContent = 'تم.';
+  } catch (err) {
+    status.textContent = `تعذّر الاتصال بالمساعد: ${err.message}. تحقق من المفتاح واسم النموذج والرصيد.`;
+  } finally { btn.disabled = false; }
+});
+
 addLine();
 render();
