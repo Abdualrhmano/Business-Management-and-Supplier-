@@ -3,7 +3,8 @@ const KEY = 'shop-manager-v1';
 const $ = (s) => document.querySelector(s);
 const money = (v) => new Intl.NumberFormat('ar-EG', { style: 'currency', currency: 'EGP' }).format(Number(v) || 0);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const uid = (prefix='id') => ShopCore.makeId(prefix);
+let loadWarning = '';
 let state = load();
 
 function demo() {
@@ -20,17 +21,30 @@ function demo() {
       p('زيت 1 لتر', 'SKU-003', 'مواد غذائية', s2, 68, 85, 0, 6),
       p('شاي 250 جم', 'SKU-004', 'مشروبات', s2, 55, 72, 30, 8)
     ],
-    invoices: [], customers: [], purchases: [], seq: 1001
+    invoices: [], customers: [], purchases: [], movements: [], seq: 1001
   };
 }
 function load() {
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) { const d = JSON.parse(raw); if (d && Array.isArray(d.products)) { d.customers ||= []; d.purchases ||= []; d.suppliers ||= []; d.invoices ||= []; return d; } }
-  } catch (e) { /* fall through to demo */ }
-  return demo();
+    if (raw) return ShopCore.migrateState(JSON.parse(raw));
+  } catch (e) {
+    // Keep the unreadable original for recovery instead of silently losing it.
+    try { const raw = localStorage.getItem(KEY); if (raw) localStorage.setItem(KEY + '-backup-unreadable', raw); } catch (_) {}
+    loadWarning = 'تعذّرت قراءة البيانات المحفوظة؛ حُفظت نسختها الأصلية للاسترداد وبدأنا ببيانات تجريبية.';
+  }
+  return ShopCore.migrateState(demo());
 }
-function save() { localStorage.setItem(KEY, JSON.stringify(state)); render(); }
+function save() {
+  const errors = ShopCore.validateState(state);
+  if (errors.length) { toast('لم يُحفظ: ' + errors[0]); render(); return false; }
+  try { localStorage.setItem(KEY, JSON.stringify({ ...state, schemaVersion: ShopCore.SCHEMA_VERSION })); }
+  catch (e) {
+    toast('فشل الحفظ المحلي (قد تكون المساحة ممتلئة). صدّر نسخة JSON الآن حتى لا تضيع بياناتك.');
+    render(); return false;
+  }
+  render(); return true;
+}
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 2600); }
 const supplierName = (id) => (state.suppliers.find(s => s.id === id) || {}).name || '—';
 
@@ -50,10 +64,30 @@ $('#supplierForm').addEventListener('submit', (e) => {
 });
 $('#productForm').addEventListener('submit', (e) => {
   e.preventDefault(); const d = formData(e.target);
-  const item = { id: d.id || uid(), name: d.name.trim(), sku: d.sku.trim(), category: d.category.trim(), supplierId: d.supplierId,
-    cost: Number(d.cost) || 0, price: Number(d.price) || 0, stock: Number(d.stock) || 0, minStock: Number(d.minStock) || 0 };
-  const i = state.products.findIndex(p => p.id === item.id);
-  if (i >= 0) state.products[i] = item; else state.products.push(item);
+  const i = state.products.findIndex(p => p.id === d.id);
+  const wantedStock = Number(d.stock) || 0;
+  if (wantedStock < 0) return toast('المخزون لا يمكن أن يكون سالبًا');
+  try {
+    if (i >= 0) {
+      const old = state.products[i];
+      const item = { ...old, name: d.name.trim(), sku: d.sku.trim(), category: d.category.trim(), supplierId: d.supplierId,
+        cost: Number(d.cost) || 0, price: Number(d.price) || 0, minStock: Number(d.minStock) || 0 };
+      state.products[i] = item;
+      if (wantedStock !== old.stock) {
+        const applied = ShopCore.adjustStock(state.products, state.movements, item.id, wantedStock, d.stockReason);
+        state.products = applied.products; state.movements = applied.movements;
+      }
+    } else {
+      const item = { id: uid('prod'), name: d.name.trim(), sku: d.sku.trim(), category: d.category.trim(), supplierId: d.supplierId,
+        cost: Number(d.cost) || 0, price: Number(d.price) || 0, stock: 0, minStock: Number(d.minStock) || 0 };
+      state.products.push(item);
+      if (wantedStock > 0) {
+        const applied = ShopCore.recordMovements(state.products, state.movements,
+          [{ productId: item.id, type: 'opening', delta: wantedStock, reason: 'رصيد افتتاحي عند إضافة المنتج' }]);
+        state.products = applied.products; state.movements = applied.movements;
+      }
+    }
+  } catch (err) { return toast(err.message); }
   e.target.reset(); save(); toast('تم حفظ المنتج');
 });
 
@@ -64,24 +98,30 @@ $('#customerForm').addEventListener('submit', (e) => {
   if (i >= 0) state.customers[i] = item; else state.customers.push(item);
   e.target.reset(); save(); toast('تم حفظ العميل');
 });
+let purchaseSubmitting = false;
 $('#purchaseForm').addEventListener('submit', (e) => {
-  e.preventDefault(); const d = formData(e.target);
+  e.preventDefault(); if (purchaseSubmitting) return; const d = formData(e.target);
   const product = state.products.find(p => p.id === d.productId);
   if (!product) return toast('أضف منتجًا أولًا');
   const qty = Number(d.qty) || 0, unitCost = Number(d.unitCost) || 0, total = qty * unitCost;
   const paid = d.paid === '' ? total : Math.min(total, Number(d.paid) || 0);
-  const purchase = { id: uid(), date: new Date().toISOString(), supplierId: d.supplierId,
-    productId: d.productId, productName: product.name, qty, unitCost, total, paid };
-  state.products = ShopCore.applyPurchase(state.products, purchase);
+  if (qty <= 0) return toast('كمية الشراء يجب أن تكون أكبر من صفر');
+  purchaseSubmitting = true;
+  const purchase = { id: uid('pur'), date: new Date().toISOString(), supplierId: d.supplierId,
+    productId: d.productId, productName: product.name, qty, unitCost, total, paid, status: 'issued' };
+  state.products = ShopCore.applyPurchase(state.products, { ...purchase, qty: 0 });
+  const applied = ShopCore.recordMovements(state.products, state.movements,
+    [{ productId: product.id, type: 'purchase', delta: qty, reason: 'فاتورة شراء', refType: 'purchase', refId: purchase.id }]);
+  state.products = applied.products; state.movements = applied.movements;
   const supplier = state.suppliers.find(s => s.id === d.supplierId);
   if (supplier) supplier.balance = (Number(supplier.balance) || 0) + (total - paid);
   state.purchases.unshift(purchase);
-  e.target.reset(); save(); toast('تم تسجيل الشراء وإضافة المخزون');
+  e.target.reset(); save(); purchaseSubmitting = false; toast('تم تسجيل الشراء وإضافة المخزون');
 });
 
 function addLine(productId = '', qty = 1) {
   const row = document.createElement('div'); row.className = 'line';
-  row.innerHTML = `<label>المنتج<select class="lineProduct">${state.products.map(p =>
+  row.innerHTML = `<label>المنتج<select class="lineProduct">${state.products.filter(p => !p.archived).map(p =>
     `<option value="${p.id}" ${p.id === productId ? 'selected' : ''} ${p.stock <= 0 ? 'disabled' : ''}>${esc(p.name)} — متاح ${p.stock} — ${money(p.price)}</option>`).join('')}</select></label>
     <label>الكمية<input class="lineQty" type="number" min="1" step="1" value="${qty}"></label>
     <label>سعر البيع<input class="linePrice" type="number" min="0" step="0.01"></label>
@@ -107,16 +147,33 @@ function preview() {
 }
 $('#addLine').addEventListener('click', () => addLine());
 $('#invoiceForm').addEventListener('input', preview);
+let invoiceSubmitting = false, invoiceRequestId = uid('req');
 $('#invoiceForm').addEventListener('submit', (e) => {
-  e.preventDefault(); const items = invoiceItems();
+  e.preventDefault();
+  if (invoiceSubmitting) return; // double-click / repeated submit guard
+  if (state.invoices.some(i => i.requestId === invoiceRequestId)) return toast('هذه الفاتورة أُصدرت أصلًا');
+  const items = invoiceItems();
   if (!items.length) return toast('أضف منتجًا واحدًا على الأقل');
-  try { state.products = ShopCore.applySale(state.products, items); }
-  catch (err) { return toast(err.message); }
-  const t = ShopCore.invoiceTotals(items, e.target.discount.value, e.target.taxRate.value);
-  const paid = e.target.paid.value === '' ? t.total : Math.min(t.total, Number(e.target.paid.value) || 0);
-  state.invoices.unshift({ id: uid(), number: state.seq++, date: new Date().toISOString(),
-    customer: e.target.customer.value.trim() || 'عميل نقدي', items, ...t, paid });
-  e.target.reset(); $('#invoiceLines').innerHTML = ''; addLine(); save(); toast('تم إصدار الفاتورة وخصم المخزون');
+  invoiceSubmitting = true;
+  const btn = e.target.querySelector('button.primary'); if (btn) btn.disabled = true;
+  try {
+    const invoice = { id: uid('inv'), requestId: invoiceRequestId, number: state.seq, date: new Date().toISOString(),
+      customer: e.target.customer.value.trim() || 'عميل نقدي', items, status: 'issued' };
+    const applied = ShopCore.recordMovements(state.products, state.movements,
+      items.map(i => ({ productId: i.productId, productName: i.name, type: 'sale', delta: -i.qty,
+        reason: 'فاتورة بيع ' + invoice.number, refType: 'invoice', refId: invoice.id })));
+    const t = ShopCore.invoiceTotals(items, e.target.discount.value, e.target.taxRate.value);
+    const paid = e.target.paid.value === '' ? t.total : Math.min(t.total, Number(e.target.paid.value) || 0);
+    state.products = applied.products; state.movements = applied.movements;
+    state.seq += 1;
+    state.invoices.unshift({ ...invoice, ...t, paid });
+  } catch (err) {
+    invoiceSubmitting = false; if (btn) btn.disabled = false;
+    return toast(err.message);
+  }
+  e.target.reset(); $('#invoiceLines').innerHTML = ''; addLine();
+  invoiceRequestId = uid('req'); invoiceSubmitting = false; if (btn) btn.disabled = false;
+  save(); toast('تم إصدار الفاتورة وخصم المخزون');
 });
 
 function editSupplier(id) {
@@ -137,43 +194,57 @@ function editCustomer(id) {
 window.editSupplier = editSupplier; window.editProduct = editProduct; window.editCustomer = editCustomer;
 window.removeCustomer = (id) => { if (confirm('حذف العميل؟ فواتيره تبقى كما هي.')) { state.customers = state.customers.filter(c => c.id !== id); save(); } };
 window.removePurchase = (id) => {
-  const p = state.purchases.find(x => x.id === id); if (!p || !confirm('حذف فاتورة الشراء وخصم كميتها من المخزون؟')) return;
-  const product = state.products.find(x => x.id === p.productId);
-  if (product && product.stock < p.qty) return toast('المخزون الحالي أقل من كمية الشراء؛ لا يمكن الحذف بأمان');
-  if (product) product.stock -= p.qty;
+  const p = state.purchases.find(x => x.id === id);
+  if (!p || p.status === 'cancelled' || !confirm('إلغاء فاتورة الشراء بحركة عكسية؟ تبقى في السجل ولا تُحذف.')) return;
+  try { state = ShopCore.cancelPurchase(state, id); }
+  catch (err) { return toast(err.message + ' — المخزون الحالي أقل من كمية الشراء'); }
   const supplier = state.suppliers.find(s => s.id === p.supplierId);
   if (supplier) supplier.balance = Math.max(0, (Number(supplier.balance) || 0) - (p.total - p.paid));
-  state.purchases = state.purchases.filter(x => x.id !== id); save(); toast('حُذفت فاتورة الشراء');
+  save(); toast('أُلغيت فاتورة الشراء وسُجلت الحركة العكسية');
 };
 window.removeSupplier = (id) => { if (confirm('حذف المورد؟')) { state.suppliers = state.suppliers.filter(s => s.id !== id); save(); } };
-window.removeProduct = (id) => { if (confirm('حذف المنتج؟')) { state.products = state.products.filter(p => p.id !== id); save(); } };
+window.removeProduct = (id) => {
+  const p = state.products.find(x => x.id === id); if (!p) return;
+  const hasHistory = state.movements.some(m => m.productId === id) || state.invoices.some(i => i.items.some(it => it.productId === id));
+  if (hasHistory) {
+    if (!confirm('للمنتج سجل حركات/فواتير، فسيُؤرشف ويختفي من البيع مع بقاء سجله. متابعة؟')) return;
+    p.archived = true;
+  } else {
+    if (!confirm('حذف المنتج نهائيًا؟')) return;
+    state.products = state.products.filter(x => x.id !== id);
+  }
+  save();
+};
 window.removeInvoice = (id) => {
-  const inv = state.invoices.find(i => i.id === id); if (!inv || !confirm('حذف الفاتورة وإرجاع كمياتها للمخزون؟')) return;
-  inv.items.forEach(i => { const p = state.products.find(x => x.id === i.productId); if (p) p.stock += i.qty; });
-  state.invoices = state.invoices.filter(i => i.id !== id); save(); toast('حُذفت الفاتورة ورجعت الكميات للمخزون');
+  const inv = state.invoices.find(i => i.id === id);
+  if (!inv || inv.status === 'cancelled' || !confirm('إلغاء الفاتورة بحركات عكسية مرتبطة بها؟ تبقى في السجل ولا تُحذف من التاريخ.')) return;
+  try { state = ShopCore.cancelInvoice(state, id); }
+  catch (err) { return toast(err.message); }
+  save(); toast('أُلغيت الفاتورة ورجعت الكميات بحركات عكسية موثقة');
 };
 
-['supplierSearch','productSearch','stockFilter','invoiceSearch','customerSearch','reportFrom','reportTo'].forEach(id =>
+['supplierSearch','productSearch','stockFilter','invoiceSearch','customerSearch','reportFrom','reportTo','movementProduct','movementType'].forEach(id =>
   document.getElementById(id).addEventListener('input', render));
-$('#demoBtn').addEventListener('click', () => { if (confirm('استبدال البيانات الحالية ببيانات تجريبية؟')) { state = demo(); $('#invoiceLines').innerHTML = ''; addLine(); save(); } });
+$('#demoBtn').addEventListener('click', () => { if (confirm('استبدال البيانات الحالية ببيانات تجريبية؟')) { state = ShopCore.migrateState(demo()); $('#invoiceLines').innerHTML = ''; addLine(); save(); } });
 $('#exportBtn').addEventListener('click', () => {
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' }));
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(ShopCore.exportState(state), null, 2)], { type: 'application/json' }));
   a.download = 'shop-backup.json'; a.click(); URL.revokeObjectURL(a.href);
 });
 $('#importFile').addEventListener('change', async (e) => {
   try {
-    const d = JSON.parse(await e.target.files[0].text());
-    if (!Array.isArray(d.suppliers) || !Array.isArray(d.products) || !Array.isArray(d.invoices)) throw new Error('bad');
-    d.customers ||= []; d.purchases ||= [];
-    state = d; $('#invoiceLines').innerHTML = ''; addLine(); save(); toast('تم استيراد النسخة');
-  } catch (err) { toast('ملف الاستيراد غير صالح'); }
+    const parsed = JSON.parse(await e.target.files[0].text());
+    const d = ShopCore.migrateState(parsed); // validates + upgrades old backups
+    if (!confirm(`استبدال البيانات الحالية بنسخة مستوردة فيها ${d.products.length} منتج و${d.invoices.length} فاتورة و${d.movements.length} حركة مخزون؟`)) return;
+    state = d; $('#invoiceLines').innerHTML = ''; addLine(); save(); toast('تم استيراد النسخة والتحقق منها');
+  } catch (err) { toast('ملف الاستيراد غير صالح: ' + err.message); }
+  e.target.value = '';
 });
 $('#printReport').addEventListener('click', () => window.print());
 
 function render() {
   const sum = ShopCore.salesSummary(state.invoices);
-  const low = ShopCore.lowStock(state.products);
+  const low = ShopCore.lowStock(state.products.filter(p => !p.archived));
   $('#kpis').innerHTML = [
     ['مبيعات كل الفواتير', money(sum.revenue)], ['الربح المسجل', money(sum.profit)],
     ['متبقٍ على العملاء', money(sum.due)], ['قيمة المخزون بسعر الشراء', money(ShopCore.stockValue(state.products))],
@@ -196,7 +267,7 @@ function render() {
     || '<tr><td colspan="6" class="empty">لا موردين مطابقين.</td></tr>';
 
   const pq = $('#productSearch').value.trim(), sf = $('#stockFilter').value;
-  $('#productRows').innerHTML = state.products
+  $('#productRows').innerHTML = state.products.filter(p => !p.archived)
     .filter(p => (!pq || `${p.name} ${p.sku} ${p.category}`.includes(pq)) &&
       (sf === 'all' || (sf === 'low' && p.stock > 0 && p.stock <= p.minStock) || (sf === 'out' && p.stock <= 0)))
     .map(p => `<tr><td>${esc(p.name)}<br><small>${esc(p.sku)}</small></td><td>${esc(p.category)}</td><td>${esc(supplierName(p.supplierId))}</td>
@@ -210,13 +281,13 @@ function render() {
     .filter(i => !iq || `${i.number} ${i.customer}`.includes(iq))
     .map(i => `<tr><td>${i.number}</td><td>${new Date(i.date).toLocaleString('ar-EG')}</td><td>${esc(i.customer)}</td>
       <td>${money(i.total)}</td><td>${money(i.paid)}</td><td>${money(Math.max(0, i.total - i.paid))}</td><td>${money(i.profit)}</td>
-      <td><button class="danger" onclick="removeInvoice('${i.id}')">حذف وإرجاع مخزون</button></td></tr>`).join('')
+      <td>${i.status === 'cancelled' ? '<span class="badge out">ملغاة</span>' : `<button class="danger" onclick="removeInvoice('${i.id}')">إلغاء بحركة عكسية</button>`}</td></tr>`).join('')
     || '<tr><td colspan="8" class="empty">لا فواتير مطابقة.</td></tr>';
 
   const cq = $('#customerSearch').value.trim();
   $('#customerRows').innerHTML = state.customers
     .filter(c => !cq || `${c.name} ${c.phone}`.includes(cq))
-    .map(c => { const mine = state.invoices.filter(i => i.customer === c.name);
+    .map(c => { const mine = ShopCore.activeInvoices(state.invoices).filter(i => i.customer === c.name);
       const bought = mine.reduce((s, i) => s + i.total, 0);
       const due = mine.reduce((s, i) => s + Math.max(0, i.total - i.paid), 0);
       return `<tr><td>${esc(c.name)}</td><td dir="ltr">${esc(c.phone)}</td><td>${mine.length}</td><td>${money(bought)}</td><td>${money(due)}</td>
@@ -225,16 +296,16 @@ function render() {
 
   $('#purchaseSupplier').innerHTML = '<option value="">بدون مورد</option>' + state.suppliers.map(s =>
     `<option value="${s.id}">${esc(s.name)}</option>`).join('');
-  $('#purchaseProduct').innerHTML = state.products.map(p =>
+  $('#purchaseProduct').innerHTML = state.products.filter(p => !p.archived).map(p =>
     `<option value="${p.id}">${esc(p.name)} — مخزون ${p.stock}</option>`).join('');
   $('#purchaseRows').innerHTML = state.purchases.map(p =>
     `<tr><td>${new Date(p.date).toLocaleString('ar-EG')}</td><td>${esc(supplierName(p.supplierId))}</td><td>${esc(p.productName)}</td>
      <td>${p.qty}</td><td>${money(p.total)}</td><td>${money(p.paid)}</td><td>${money(p.total - p.paid)}</td>
-     <td><button class="danger" onclick="removePurchase('${p.id}')">حذف وخصم مخزون</button></td></tr>`).join('')
+     <td>${p.status === 'cancelled' ? '<span class="badge out">ملغاة</span>' : `<button class="danger" onclick="removePurchase('${p.id}')">إلغاء بحركة عكسية</button>`}</td></tr>`).join('')
     || '<tr><td colspan="8" class="empty">لا فواتير شراء بعد.</td></tr>';
 
   const from = $('#reportFrom').value, to = $('#reportTo').value;
-  const filtered = state.invoices.filter(i => { const d = i.date.slice(0, 10); return (!from || d >= from) && (!to || d <= to); });
+  const filtered = ShopCore.activeInvoices(state.invoices).filter(i => { const d = i.date.slice(0, 10); return (!from || d >= from) && (!to || d <= to); });
   const rs = ShopCore.salesSummary(filtered);
   const byProduct = {};
   filtered.forEach(i => i.items.forEach(it => { byProduct[it.name] = (byProduct[it.name] || 0) + it.qty; }));
@@ -245,6 +316,20 @@ function render() {
     <div class="kpi"><span>ربح الفترة</span><strong>${money(rs.profit)}</strong></div>
     <div class="kpi"><span>متبقٍ على العملاء</span><strong>${money(rs.due)}</strong></div></div>
     <article class="card"><h2>الأكثر مبيعًا في الفترة</h2>${top.length ? top.map(([n, q]) => `<p>${esc(n)} — ${q} وحدة</p>`).join('') : '<p class="empty">لا مبيعات في الفترة.</p>'}</article>`;
+  const mp = $('#movementProduct'), mt = $('#movementType');
+  const keepP = mp.value, keepT = mt.value;
+  mp.innerHTML = '<option value="">كل المنتجات</option>' + state.products.map(p =>
+    `<option value="${p.id}">${esc(p.name)}${p.archived ? ' (مؤرشف)' : ''}</option>`).join('');
+  mp.value = keepP; mt.value = keepT;
+  $('#movementRows').innerHTML = state.movements
+    .filter(m => (!keepP || m.productId === keepP) && (!keepT || m.type === keepT))
+    .slice(0, 300)
+    .map(m => `<tr><td>${new Date(m.date).toLocaleString('ar-EG')}</td><td>${esc(m.productName)}</td>
+      <td>${esc(ShopCore.MOVEMENT_TYPES[m.type] || m.type)}</td>
+      <td dir="ltr">${m.delta > 0 ? '+' : ''}${m.delta}</td><td>${m.balanceAfter ?? '—'}</td>
+      <td>${esc(m.reason || '—')}${m.refId ? `<br><small dir="ltr">${esc(m.refId)}</small>` : ''}</td>
+      <td><small dir="ltr">${esc(m.id)}</small></td></tr>`).join('')
+    || '<tr><td colspan="7" class="empty">لا حركات مخزون مطابقة.</td></tr>';
   preview();
 }
 // --- AI assistant (OpenRouter). The key lives only in this browser. ---
@@ -285,3 +370,4 @@ $('#aiRun').addEventListener('click', async () => {
 
 addLine();
 render();
+if (loadWarning) toast(loadWarning);

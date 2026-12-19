@@ -22,6 +22,7 @@
   <button data-tab="invoices">الفواتير والمبيعات</button>
   <button data-tab="customers">العملاء والمستحقات</button>
   <button data-tab="purchases">فواتير الشراء</button>
+  <button data-tab="movements">سجل حركات المخزون</button>
   <button data-tab="reports">التقارير</button>
   <button data-tab="ai">مساعد ذكاء اصطناعي</button>
 </nav>
@@ -57,7 +58,8 @@
     <label>المورد<select name="supplierId" id="productSupplier"></select></label>
     <label>سعر الشراء<input name="cost" type="number" min="0" step="0.01" required></label>
     <label>سعر البيع<input name="price" type="number" min="0" step="0.01" required></label>
-    <label>المخزون<input name="stock" type="number" min="0" step="1" required></label>
+    <label>المخزون (افتتاحي للجديد، وتسوية للموجود)<input name="stock" type="number" min="0" step="1" required></label>
+    <label>سبب تسوية الجرد (مطلوب عند تغيير مخزون منتج موجود)<input name="stockReason" placeholder="مثال: جرد فعلي — نقص علبة تالفة"></label>
     <label>حد التنبيه<input name="minStock" type="number" min="0" step="1" value="5"></label>
     <button class="primary">حفظ المنتج</button><button type="button" data-reset="productForm">جديد</button>
   </form>
@@ -109,6 +111,20 @@
     <button class="primary">تسجيل الشراء وإضافة المخزون</button>
   </form>
   <div class="card tableWrap"><table><thead><tr><th>التاريخ</th><th>المورد</th><th>المنتج</th><th>الكمية</th><th>الإجمالي</th><th>المدفوع</th><th>المتبقي للمورد</th><th></th></tr></thead><tbody id="purchaseRows"></tbody></table></div>
+</section>
+
+<section id="tab-movements" class="tab">
+  <article class="card"><h2>سجل حركات المخزون</h2>
+  <p>كل تغير في المخزون مسجل هنا: رصيد افتتاحي، شراء، بيع، إلغاء بحركة عكسية، أو تسوية جرد بسبب. الحركات لا تُعدَّل ولا تُحذف، ورصيد أي منتج يمكن إعادة بنائه من مجموع حركاته.</p></article>
+  <div class="toolbar">
+    <select id="movementProduct"><option value="">كل المنتجات</option></select>
+    <select id="movementType"><option value="">كل الأنواع</option>
+      <option value="opening">رصيد افتتاحي</option><option value="purchase">شراء</option>
+      <option value="sale">بيع</option><option value="sale_cancel">إلغاء فاتورة بيع</option>
+      <option value="purchase_cancel">إلغاء فاتورة شراء</option><option value="adjustment">تسوية جرد</option>
+      <option value="return">مرتجع</option></select>
+  </div>
+  <div class="card tableWrap"><table><thead><tr><th>الوقت</th><th>المنتج</th><th>النوع</th><th>الكمية</th><th>الرصيد بعدها</th><th>السبب / المستند</th><th>معرف الحركة</th></tr></thead><tbody id="movementRows"></tbody></table></div>
 </section>
 
 <section id="tab-reports" class="tab">
