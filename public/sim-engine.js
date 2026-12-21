@@ -152,8 +152,15 @@
     const o = opts || {};
     const corr = clamp(o.correlationStrength == null ? 1 : Number(o.correlationStrength), 0, 1.5);
     const scale = Math.max(1000, d.expectedDemand * d.sellPrice + d.marketingBudget + p.fixedMonthly + p.capital / 12);
+    // موسمية هجرية داخل المحاكاة نفسها: عوامل شهرية من نسب المستخدم (رمضان/عيدان) تدخل طلب كل شهر
+    const hijriApplied = p.hijriEnabled || /هجرية|رمضانية/.test(p.seasonality || '');
+    const hijri = hijriApplied ? Core.hijriSeasonality(p) : null;
+    const monthlyFactors = Array.isArray(o.monthlyFactors) && o.monthlyFactors.length === 12
+      ? o.monthlyFactors.map(x => clamp(Number(x) || 1, 0.05, 4))
+      : (hijri ? hijri.rows.map(r => r.factor) : new Array(12).fill(1));
     return {
-      p, d, corr, scale,
+      p, d, corr, scale, monthlyFactors, hijriApplied: !!hijri || Array.isArray(o.monthlyFactors),
+      hijriEvents: hijri ? hijri.rows.filter(r => r.event).map(r => ({ month: r.month, gregorian: r.gregorian, hijriName: r.hijriName, event: r.event, factor: r.factor })) : [],
       elasticity: p.elasticity < 0 ? p.elasticity : -1.2,
       feeRate: p.feePercent / 100,
       // أحمال عامل سوق مشترك: ارتباط طلب/تكلفة .35، طلب/إعلان .32، طلب/مرتجعات −.21، طلب/تأخير .28
@@ -167,14 +174,15 @@
     for (const k of Object.keys(ctx.load)) c[k] = Math.sqrt(Math.max(0, 1 - ctx.load[k] * ctx.load[k]));
     ctx.comp = c; return ctx;
   }
-  const SHOCK_ASSUMPTIONS = 'صدمات مترابطة بعامل سوق مشترك: طلب مستمر ±15% وشهري ±20%، سعر محقق ±3%، تكلفة ±6%، مرتجعات ±3 نقاط، تكلفة إعلان ±15%، تأخير مورد يخفض المستلم حتى 45% عند صدمة شديدة، وتحصيل نقدي مؤجل جزئيًا. ارتباطات معلنة: طلب/تكلفة +0.35، طلب/إعلان +0.32، طلب/مرتجعات −0.21، طلب/تأخير +0.28 (عند قوة ارتباط 1). طلب يستجيب للسعر بمرونة وللتسويق بعائد متناقص (55% عضوي عند صفر إعلان). أزواج antithetic (كل صدمة ونفيها) لتقليل التباين، وأرقام عشوائية مشتركة بين الخطط للمقارنة العادلة.';
+  const SHOCK_ASSUMPTIONS = 'موسمية هجرية (عند تفعيلها) بعوامل شهرية لرمضان/العيدين بنسب مدخلاتك تدخل طلب كل شهر في المحاكاة وبحث أفضل خطة. صدمات مترابطة بعامل سوق مشترك: طلب مستمر ±15% وشهري ±20%، سعر محقق ±3%، تكلفة ±6%، مرتجعات ±3 نقاط، تكلفة إعلان ±15%، تأخير مورد يخفض المستلم حتى 45% عند صدمة شديدة، وتحصيل نقدي مؤجل جزئيًا. ارتباطات معلنة: طلب/تكلفة +0.35، طلب/إعلان +0.32، طلب/مرتجعات −0.21، طلب/تأخير +0.28 (عند قوة ارتباط 1). طلب يستجيب للسعر بمرونة وللتسويق بعائد متناقص (55% عضوي عند صفر إعلان). أزواج antithetic (كل صدمة ونفيها) لتقليل التباين، وأرقام عشوائية مشتركة بين الخطط للمقارنة العادلة.';
 
   function createAggregator(ctx) {
     const scale = ctx.scale, cap = ctx.p.capital;
     return {
-      n: 0, losses: 0, cashNeg: 0, stockoutMonths: 0, months: 0, lostSales: 0, sales: 0, demand: 0,
+      n: 0, losses: 0, cashNeg: 0, cashNegMonths: 0, stockoutMonths: 0, months: 0, lostSales: 0, sales: 0, demand: 0,
       net: createStreamingStats(-8 * scale, 8 * scale, 1600),
       cash: createStreamingStats(cap - 14 * scale, cap + 14 * scale, 1600),
+      minCash: createStreamingStats(cap - 14 * scale, cap + 14 * scale, 1600),
     };
   }
   // تقييم سيناريو واحد (12 شهرًا) بإشارة صدمة sign=+1 أو −1 (antithetic)
@@ -194,7 +202,8 @@
       const zDelay = L.delay * zM + ctx.comp.delay * idio(base + 5);
       const zP = L.price * zM + ctx.comp.price * idio(base + 6);
       const zLiq = L.liquidity * zM + ctx.comp.liquidity * idio(base + 7);
-      const demand = Math.max(0, d.expectedDemand * persistent * clamp(1 + 0.2 * zD, 0.15, 2.4));
+      const monthFactor = ctx.monthlyFactors[m] || 1;
+      const demand = Math.max(0, d.expectedDemand * monthFactor * persistent * clamp(1 + 0.2 * zD, 0.15, 2.4));
       const costMult = clamp(1 + 0.06 * zC, 0.8, 1.35);
       const adMult = clamp(1 + 0.15 * zA, 0.5, 2);
       const returnRate = clamp(p.returnRatePercent + 3 * zR, 0, 60);
@@ -203,7 +212,7 @@
       let purchaseCost = 0, orderFee = 0;
       if (stock <= d.reorderPoint + d.expectedDemand || m === 0) {
         // طلبات متكررة داخل الشهر: نرفع المتاح إلى طلب الشهر المتوقع + مخزون التغطية المستهدف
-        const orderQty = Math.max(0, d.expectedDemand + d.stockTarget - stock);
+        const orderQty = Math.max(0, d.expectedDemand * monthFactor + d.stockTarget - stock);
         if (orderQty > 0) {
           const receivedFrac = clamp(1 - 0.12 * Math.max(0, zDelay - 0.5), 0.55, 1);
           const received = orderQty * receivedFrac;
@@ -231,9 +240,10 @@
       receivable = grossIn * (1 - collectRate);
       cash += cashIn - purchaseCost - orderFee - marketingSpend - p.fixedMonthly - sales * unitVar - holding;
       if (cash < minCash) minCash = cash;
+      if (cash < 0) agg.cashNegMonths++; // قيد سيولة شهري: كل شهر نقد سالب يُحسب، لا نهاية السنة فقط
     }
     const avgNet = netSum / 12;
-    agg.n++; agg.net.add(avgNet); agg.cash.add(cash);
+    agg.n++; agg.net.add(avgNet); agg.cash.add(cash); agg.minCash.add(minCash);
     if (avgNet < 0) agg.losses++;
     if (minCash < 0) agg.cashNeg++;
   }
@@ -253,6 +263,10 @@
       cashMean: r2(agg.cash.mean), cashP5: cpct(0.05), cashP10: cpct(0.1), cashP50: cpct(0.5), cashP90: cpct(0.9), cashP95: cpct(0.95),
       lossProbability: r2(lossP * 100), lossSe: r2(se(lossP) || 0), lossCi95: ci(lossP),
       cashNegativeProbability: r2(cashP * 100), cashNegSe: r2(se(cashP) || 0), cashNegCi95: ci(cashP),
+      monthlyCashNegativeRate: agg.months ? r2(agg.cashNegMonths / agg.months * 100) : null,
+      expectedNegativeCashMonths: n ? r2(agg.cashNegMonths / n) : null,
+      minCashP10: agg.minCash.percentile(0.1), minCashP50: agg.minCash.percentile(0.5),
+      monthlyFactors: ctx.monthlyFactors.map(x => r2(x)), hijriApplied: ctx.hijriApplied, hijriEvents: ctx.hijriEvents,
       stockoutMonthRate: agg.months ? r2(agg.stockoutMonths / agg.months * 100) : null,
       fillRate: agg.demand > 0 ? r2(agg.sales / agg.demand * 100) : null,
       expectedSalesMonthly: n ? Math.round(agg.sales / n / 12) : null,
@@ -262,8 +276,74 @@
   // دالة هدف معلنة: وسيط الربح وذيل الخسارة، وعقوبة احتمال نقد سالب
   function planScore(summary, capital) {
     if (!summary || summary.netP50 == null) return -Infinity;
-    const penalty = (summary.cashNegativeProbability / 100) * Math.max(1000, (capital || 0) * 0.05);
+    const penalty = (summary.cashNegativeProbability / 100) * Math.max(1000, (capital || 0) * 0.05)
+      + ((summary.monthlyCashNegativeRate || 0) / 100) * Math.max(500, (capital || 0) * 0.025); // عقوبة سيولة شهرية إضافية
     return r2(0.65 * summary.netP50 + 0.35 * (summary.netCvar5 == null ? summary.netP50 : summary.netCvar5) - penalty);
+  }
+
+  // ===== حساسية عالمية Morris: ترتيب الروافع بآثار أولية على مسارات عشوائية ببذرة ثابتة =====
+  function expectedMonthlyNet(project, plan) {
+    const p = Core.normalizeProject(project); const d = derivePlan(p, plan || currentPlan(p));
+    const hijriApplied = p.hijriEnabled || /هجرية|رمضانية/.test(p.seasonality || '');
+    const avgFactor = hijriApplied ? Core.hijriSeasonality(p).rows.reduce((a, r) => a + r.factor, 0) / 12 : 1;
+    const demand = d.expectedDemand * avgFactor;
+    const sales = Math.min(demand, p.capacity > 0 ? p.capacity : demand);
+    if (d.profitUnit == null) return -1e9;
+    const holding = d.stockTarget * p.productCost * p.holdingRatePercent / 100 / 12;
+    return r2(sales * d.profitUnit - d.marketingBudget - p.fixedMonthly - holding);
+  }
+  const MORRIS_FACTORS = [
+    { id: 'demand', label: 'الطلب الشهري', apply: (p, x) => { p.monthlyDemand *= x; } },
+    { id: 'productCost', label: 'تكلفة المنتج', apply: (p, x) => { p.productCost *= x; } },
+    { id: 'sellPrice', label: 'سعر البيع', apply: (p, x) => { p.sellPrice *= x; } },
+    { id: 'marketing', label: 'ميزانية التسويق', apply: (p, x) => { p.marketingBudget *= x; } },
+    { id: 'adPerSale', label: 'تكلفة إعلان البيعة', apply: (p, x) => { p.adPerSale *= x; } },
+    { id: 'returns', label: 'المرتجعات', apply: (p, x) => { p.returnRatePercent = clamp(p.returnRatePercent * x, 0, 90); } },
+    { id: 'fixed', label: 'المصاريف الثابتة', apply: (p, x) => { p.fixedMonthly *= x; } },
+    { id: 'elasticity', label: 'مرونة السعر', apply: (p, x) => { p.elasticity = (p.elasticity < 0 ? p.elasticity : -1.2) * x; } },
+  ];
+  function morrisSensitivity(project, plan, opts) {
+    const o = opts || {}; const trajectories = clamp(Math.round(o.trajectories || 14), 4, 60);
+    const rng = Core.seededRng(o.seed == null ? 42 : o.seed);
+    const base = Core.normalizeProject(project); const usePlan = plan || currentPlan(base);
+    // مستويات مضاعف 0.7..1.3 بخطوة 0.15؛ أثر أولي = تغير الصافي لكل خطوة نسبية
+    const levels = [0.7, 0.85, 1, 1.15, 1.3];
+    const effects = MORRIS_FACTORS.map(() => []);
+    for (let t = 0; t < trajectories; t++) {
+      const idx = MORRIS_FACTORS.map(() => Math.floor(rng() * (levels.length - 1)));
+      const order = MORRIS_FACTORS.map((_, i) => i);
+      for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); const tmp = order[i]; order[i] = order[j]; order[j] = tmp; }
+      const evalAt = () => {
+        const p = { ...base };
+        MORRIS_FACTORS.forEach((f, i) => f.apply(p, levels[idx[i]]));
+        return expectedMonthlyNet(p, usePlan);
+      };
+      let y = evalAt();
+      for (const fi of order) {
+        const step = idx[fi] < levels.length - 1 && (idx[fi] === 0 || rng() < 0.5) ? 1 : -1;
+        idx[fi] += step;
+        const y2 = evalAt();
+        effects[fi].push((y2 - y) / (levels[idx[fi]] - levels[idx[fi] - step]));
+        y = y2;
+      }
+    }
+    const ranked = MORRIS_FACTORS.map((f, i) => {
+      const e = effects[i]; const mu = e.reduce((a, x) => a + x, 0) / e.length;
+      const muStar = e.reduce((a, x) => a + Math.abs(x), 0) / e.length;
+      const sigma = Math.sqrt(e.reduce((a, x) => a + (x - mu) ** 2, 0) / Math.max(1, e.length - 1));
+      return { id: f.id, label: f.label, mu: r2(mu), muStar: r2(muStar), sigma: r2(sigma) };
+    }).sort((a, b) => b.muStar - a.muStar);
+    return { method: 'Morris (آثار أولية) على صافي شهري متوقع حتمي، مضاعفات 0.7–1.3 لكل رافعة، ' + trajectories + ' مسارًا ببذرة ثابتة؛ μ* الأكبر = رافعة أقوى، وσ الكبيرة = تفاعلات/لا خطية. ترتيب إرشادي داخل افتراضاتك لا قياس سوق.',
+      trajectories, ranked };
+  }
+  // ===== جبهة باريتو: ربح مقابل مخاطرة، لا خطة تهيمن عليها أخرى في البعدين =====
+  function paretoFront(entries) {
+    const list = (entries || []).filter(e => e && e.summary);
+    return list.filter(e => !list.some(o => o !== e
+      && o.summary.netP50 >= e.summary.netP50
+      && o.summary.cashNegativeProbability <= e.summary.cashNegativeProbability
+      && (o.summary.monthlyCashNegativeRate || 0) <= (e.summary.monthlyCashNegativeRate || 0)
+      && (o.summary.netP50 > e.summary.netP50 || o.summary.cashNegativeProbability < e.summary.cashNegativeProbability)));
   }
 
   // مهمة محاكاة قابلة للتقطيع: Worker أو خيط رئيسي أو اختبار
@@ -361,6 +441,7 @@
       seed: o.seed == null ? 42 : o.seed,
       correlationStrength: o.correlationStrength,
       maxCashNegProb: o.maxCashNegProb == null ? 25 : o.maxCashNegProb,
+      maxMonthlyCashNegRate: o.maxMonthlyCashNegRate == null ? 20 : o.maxMonthlyCashNegRate,
     };
     const p = Core.normalizeProject(project);
     const totalTrials = (cfg.screenPlans + 3 + cfg.evolvePlans) * cfg.screenTrials + cfg.finalists * cfg.finalTrials;
@@ -430,7 +511,7 @@
       },
       result() {
         const ranked = [...finalResults].sort((a, b) => b.score - a.score);
-        const withinRisk = ranked.filter(e => e.summary.cashNegativeProbability <= cfg.maxCashNegProb);
+        const withinRisk = ranked.filter(e => e.summary.cashNegativeProbability <= cfg.maxCashNegProb && (e.summary.monthlyCashNegativeRate || 0) <= cfg.maxMonthlyCashNegRate);
         const best = (withinRisk.length ? withinRisk : ranked)[0] || this.bestSoFar();
         let conservative = null, growth = null;
         if (ranked.length) {
@@ -445,8 +526,10 @@
           cancelled, seed: cfg.seed, cfg,
           plansTested, trialsTested: doneTrials, totalTrialsPlanned: totalTrials,
           screenedCount: screened.length, finalists: ranked,
+          pareto: paretoFront(ranked),
+          sensitivity: morrisSensitivity(p, best ? { priceFactor: best.derived.priceFactor, marketingMult: best.derived.marketingMult, coverDays: best.derived.coverDays, serviceLevel: best.derived.serviceLevel, mixFocus: best.derived.mixFocus } : currentPlan(p), { seed: cfg.seed }),
           best, conservative, growth, current,
-          objective: 'تعظيم الدرجة = 0.65×وسيط الصافي الشهري (P50) + 0.35×متوسط أسوأ 5% (CVaR) − عقوبة احتمال نقد سالب (حتى 5% من رأس المال شهريًا)، مع تفضيل خطط احتمال نقدها السالب ≤ ' + cfg.maxCashNegProb + '% وقيود صلبة: سعر فوق التعادل، هامش ≥3%، طلب ≤120% طاقة، تسويق ومخزون داخل سقوف سيولة معلنة.',
+          objective: 'تعظيم الدرجة = 0.65×وسيط الصافي الشهري (P50) + 0.35×متوسط أسوأ 5% (CVaR) − عقوبة احتمال نقد سالب (حتى 5% من رأس المال شهريًا)، مع تفضيل خطط احتمال نقدها السالب ≤ ' + cfg.maxCashNegProb + '% ومعدل أشهر نقد سالب ≤ ' + cfg.maxMonthlyCashNegRate + '% (قيد سيولة شهري لا سنوي فقط) وقيود صلبة: سعر فوق التعادل، هامش ≥3%، طلب ≤120% طاقة، تسويق ومخزون داخل سقوف سيولة معلنة.',
           assumptions: SHOCK_ASSUMPTIONS,
         };
       },
@@ -463,7 +546,7 @@
     return job.result();
   }
 
-  const api = { SIM_LEVELS, levelById, createStreamingStats, planBounds, currentPlan, derivePlan, planToFields, simContext, createSimJob, runSimulation, lhsPlans, seedPlans, mutatePlans, createSearchJob, runSearch, planScore, SHOCK_ASSUMPTIONS };
+  const api = { SIM_LEVELS, levelById, createStreamingStats, planBounds, currentPlan, derivePlan, planToFields, simContext, createSimJob, runSimulation, lhsPlans, seedPlans, mutatePlans, createSearchJob, runSearch, planScore, morrisSensitivity, paretoFront, expectedMonthlyNet, SHOCK_ASSUMPTIONS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.SimEngine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

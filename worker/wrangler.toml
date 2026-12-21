@@ -1,5 +1,5 @@
 # وسيط الذكاء الخلفي — انشره بـ: npx wrangler deploy
-# المفتاح سر مشفر لا يُكتب هنا أبدًا: npx wrangler secret put OPENROUTER_API_KEY
+# المفاتيح أسرار مشفرة لا تُكتب هنا أبدًا: npx wrangler secret put OPENROUTER_API_KEY  و/أو  npx wrangler secret put ANTHROPIC_API_KEY
 name = "tawwar-ai-proxy"
 main = "ai-proxy.mjs"
 compatibility_date = "2025-01-01"
@@ -8,6 +8,7 @@ workers_dev = true
 [vars]
 ALLOWED_ORIGINS = "https://abdualrhmano.github.io"
 ALLOWED_MODELS = "meta-llama/llama-3.3-70b-instruct:free,openrouter/free,qwen/qwen3-coder:free"
+ALLOWED_CLAUDE_MODELS = "claude-sonnet-4-5,claude-haiku-4-5,claude-opus-4-5"
 RATE_LIMIT_PER_MINUTE = "10"
 DAILY_LIMIT = "200"
 MAX_BODY_BYTES = "131072"

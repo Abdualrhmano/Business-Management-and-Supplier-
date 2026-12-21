@@ -1,6 +1,6 @@
 # نشر وسيط الذكاء الخلفي المشفر — خطوة بخطوة
 
-الفكرة بصدق: المفتاح لا يكون في المتصفح ولا في المستودع أبدًا. الواجهة تنادي وسيطًا خلفيًا (Cloudflare Worker) عبر HTTPS، والمفتاح سر مشفر في متغيرات بيئة Cloudflare، والوسيط وحده يكلّم OpenRouter. لا يوجد «تشفير في المتصفح» يخفي مفتاحًا — أي مفتاح يصل للمتصفح مكشوف مهما شُفّر.
+الفكرة بصدق: المفتاح لا يكون في المتصفح ولا في المستودع أبدًا. الواجهة تنادي وسيطًا خلفيًا (Cloudflare Worker) عبر HTTPS، والمفتاح سر مشفر في متغيرات بيئة Cloudflare، والوسيط وحده يكلّم OpenRouter أو Claude (Anthropic) حسب اختيار المستخدم في وجهة «نموذجي». لا يوجد «تشفير في المتصفح» يخفي مفتاحًا — أي مفتاح يصل للمتصفح مكشوف مهما شُفّر.
 
 ## خطوتك الوحيدة المطلوبة منك
 إنشاء الـWorker ووضع المفتاح كسر بنفسك داخل Cloudflare. لا ترسل المفتاح في الشات أبدًا.
@@ -8,11 +8,11 @@
 ## الطريقة أ: من لوحة Cloudflare (بدون أدوات)
 1. سجّل دخولك في Cloudflare وافتح **Workers & Pages** ثم **Create** ثم **Worker** وسمّه `tawwar-ai-proxy`.
 2. افتح **Edit code** والصق محتوى ملف `worker/ai-proxy.mjs` كاملًا ثم **Deploy**.
-3. من **Settings → Variables and Secrets** أضف سرًا (Secret) باسم `OPENROUTER_API_KEY` وقيمته مفتاحك الجديد. اختر نوع **Secret** لا Text.
+3. من **Settings → Variables and Secrets** أضف سرًا (Secret) باسم `OPENROUTER_API_KEY` لمفتاح OpenRouter الجديد و/أو `ANTHROPIC_API_KEY` لمفتاح Claude. اختر نوع **Secret** لا Text. يكفي واحد منهما للمسار الذي ستستخدمه.
 4. أضف متغيرات نصية عادية عند الحاجة: `ALLOWED_ORIGINS=https://abdualrhmano.github.io` و`RATE_LIMIT_PER_MINUTE=10` و`DAILY_LIMIT=200` و`AI_ENABLED=true`. القيم الافتراضية في الكود هي نفسها تقريبًا، فهذه اختيارية.
 5. انسخ رابط الـWorker الظاهر (ينتهي بـ `.workers.dev`).
-6. افتح الرابط مع `/health` في المتصفح: يجب أن ترى `ok:true` و`aiConfigured:true` دون أي مفتاح.
-7. ضع الرابط في `public/ai-config.js` مكان القيمة الفارغة ثم ادفع، أو ابعته لي وأضعه أنا. الرابط نفسه ليس سرًا.
+6. افتح الرابط مع `/health` في المتصفح: يجب أن ترى `ok:true` وحقل `providers` يوضح أي مزود مهيأ (`openrouter`/`anthropic`) دون أي مفتاح.
+7. ضع الرابط في وجهة «نموذجي» بالمنصة (حقل رابط الوسيط) واحفظ، أو في `public/ai-config.js` مكان القيمة الفارغة ثم ادفع، أو ابعته لي وأضعه أنا. الرابط نفسه ليس سرًا. ثم اختر Claude أو OpenRouter من الوجهة نفسها واضغط «اختبار الاتصال».
 
 ## الطريقة ب: Wrangler من جهازك
 ```bash
@@ -20,11 +20,12 @@ cd worker
 npx wrangler login
 npx wrangler deploy
 npx wrangler secret put OPENROUTER_API_KEY
+npx wrangler secret put ANTHROPIC_API_KEY   # اختياري لمسار Claude
 ```
 الأمر الأخير يطلب المفتاح في الطرفية عندك فقط. إعدادات `wrangler.toml` جاهزة بالأصول والنماذج والحدود.
 
 ## الحماية المدمجة
-- CORS مقيد بأصل GitHub Pages فقط، ونماذج مجانية مسموحة فقط.
+- CORS مقيد بأصل GitHub Pages فقط، ونماذج مسموحة فقط لكل مزود (`ALLOWED_MODELS` لـOpenRouter و`ALLOWED_CLAUDE_MODELS` لـClaude، قابلة للضبط في متغيرات الوسيط). اختيار المزود والنموذج من الواجهة يمر للوسيط دون أي مفتاح في الواجهة.
 - حد حجم طلب ونص، ومهلة، وحد لكل IP في الدقيقة وحد يومي تقريبي داخل نسخة التشغيل.
 - مفتاح إيقاف: ضع `AI_ENABLED=false` فيتوقف الذكاء فورًا وتبقى القوالب المحلية.
 - لا تسجيل للـprompts أو المفاتيح، وأخطاء المزود لا تُمرَّر للمتصفح.
@@ -34,4 +35,7 @@ npx wrangler secret put OPENROUTER_API_KEY
 كان في تاريخ المستودع مفتاح API مكتوب صراحة في `server.js` الأصلي وأُزيل من الملف الحالي، لكنه باقٍ في التاريخ. ألغِ ذلك المفتاح من حساب المزود واصنع مفتاحًا جديدًا للوسيط، ولا تعيد استخدام القديم.
 
 ## بديل Express
-`server.js` يستخدم منطق الوسيط نفسه على `/api/ai` و`/api/health` إن نشرت الخادم بدل Worker، مع `OPENROUTER_API_KEY` في متغيرات بيئة الاستضافة فقط.
+`server.js` يستخدم منطق الوسيط نفسه على `/api/ai` و`/api/health` إن نشرت الخادم بدل Worker، مع `OPENROUTER_API_KEY` و/أو `ANTHROPIC_API_KEY` في متغيرات بيئة الاستضافة فقط.
+
+## مسار نموذجك الخاص (بدون وسيط)
+من وجهة «نموذجي» اختر «نموذجي الخاص» لأي خادم متوافق OpenAI (Ollama على `http://localhost:11434/v1` بنماذج مثل `qwen2.5:3b` و`qwen2.5-coder:1.5b`، أو LM Studio أو vLLM). اختبار الاتصال يجلب قائمة النماذج دون بيانات نشاط. بصدق: صفحة HTTPS قد تُحجب عن localhost في بعض المتصفحات (محتوى مختلط/CORS) — فعّل CORS في خادمك لأصل المنصة (Ollama: `OLLAMA_ORIGINS=https://abdualrhmano.github.io`) أو شغّل المنصة محليًا أو استخدم نفق HTTPS. أي مفتاح لخادمك يبقى في جهازك فقط ولا يدخل النسخ الاحتياطي.

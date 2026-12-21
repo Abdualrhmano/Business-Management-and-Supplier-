@@ -1,14 +1,14 @@
 // عامل خدمة «طوّر شغلك»: يخزن هيكل المنصة فقط — لا بيانات ولا مفاتيح ولا API
-const CACHE = 'tawwar-shell-v1';
+const CACHE = 'tawwar-shell-v2';
 const SHELL = [
   'index.html', 'platform.css', 'platform-core.js', 'sim-engine.js', 'sim-worker.js',
-  'platform.js', 'manifest.webmanifest', 'icon.svg',
+  'platform.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png',
   'guide.html', 'privacy.html', 'terms.html', 'landing.html'
 ];
 const SHELL_PATHS = new Set(SHELL.map(p => new URL(p, self.registration.scope).pathname));
 
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)));
+  event.waitUntil(caches.open(CACHE).then(cache => Promise.allSettled(SHELL.map(u => cache.add(u))))); // أيقونة لم تولد بعد لا تكسر التثبيت
 });
 self.addEventListener('activate', event => {
   event.waitUntil(

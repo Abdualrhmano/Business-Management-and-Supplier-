@@ -31,3 +31,16 @@ main{padding:18px 28px 40px}.tab{display:none}.tab.active{display:block}
 @media(max-width:700px){button,.fileBtn{min-height:44px;padding:11px 14px}input,select,textarea{font-size:16px;padding:12px}.tabs{flex-wrap:nowrap;overflow-x:auto;padding-bottom:8px;-webkit-overflow-scrolling:touch}.tabs button{white-space:nowrap}.kpis{grid-template-columns:1fr 1fr}.kpi strong{font-size:20px}table{min-width:640px}.grid2{grid-template-columns:1fr}.toolbar>*{flex:1 1 160px}.actions button{flex:1 1 140px}}
 @media(max-width:420px){.kpis{grid-template-columns:1fr}.line{grid-template-columns:1fr}}
 @media print{body.printing-invoice .top,body.printing-invoice .tabs,body.printing-invoice main,body.printing-invoice #toast,body.printing-invoice .modal{display:none!important}body.printing-invoice #printInvoice{display:block;color:#000}.invoiceDoc{max-width:760px;margin:auto;border:1px solid #999;padding:28px}.invoiceDoc header{display:flex;justify-content:space-between;gap:16px;border-bottom:2px solid #123c69;padding-bottom:14px}.invoiceDoc table{min-width:0}.invoiceDoc .totals{text-align:left;line-height:2}.invoiceDoc footer{margin-top:20px;color:#555}}
+
+/* إطار محكم للمحل: لا شيء يخرج عن الشاشة، الجداول تمرر داخليًا فقط */
+html,body{max-width:100%;overflow-x:clip}
+*,*::before,*::after{box-sizing:border-box;min-width:0}
+img,svg,video,canvas,iframe{max-width:100%}
+main,.top,.panel,.toolbar,.tabs,.kpis{max-width:100%}
+.tableWrap{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+input,select,textarea{width:100%;max-width:100%}
+button,.fileBtn{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+h1,h2,h3,p,li,td,th,label,span,strong,small{overflow-wrap:anywhere}
+.modalCard{width:min(100%,560px);max-height:90dvh;overflow:auto}
+@media(max-width:700px){.kpis{grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))}table{min-width:560px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}

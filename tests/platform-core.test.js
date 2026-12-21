@@ -319,3 +319,69 @@ for (const marker of ['manifest.webmanifest','wizardDepth','منتجاتك حت�
   await assert.rejects(() => P.encryptBackup(payload, 'short'), /8/, 'short password rejected');
   console.log('claude-plan-deferred: all tests passed');
 })().catch(e => { console.error(e); process.exit(1); });
+
+// ===== واجهة/إطار + حساب خطة أعمق + مسارات نموذج =====
+// موسمية هجرية داخل محرك الملايين: أثر فعلي بنفس البذرة
+const hijriBase = { ...simProj, forecastStart: '2027-01', capacity: 2000 };
+const hijriOff = S.runSimulation(hijriBase, S.currentPlan(P.normalizeProject(hijriBase)), { trials: 20000, seed: 42 });
+const hijriOnProj = { ...hijriBase, hijriEnabled: true, ramadanBoostPercent: 80, eidBoostPercent: 40 };
+const hijriOn = S.runSimulation(hijriOnProj, S.currentPlan(P.normalizeProject(hijriOnProj)), { trials: 20000, seed: 42 });
+assert.strictEqual(hijriOff.hijriApplied, false);
+assert.strictEqual(hijriOn.hijriApplied, true);
+assert.ok(hijriOn.monthlyFactors.some(f => f > 1.5) && hijriOn.hijriEvents.some(e => e.event === 'رمضان'), 'hijri factors inside sim');
+assert.ok(hijriOn.expectedSalesMonthly > hijriOff.expectedSalesMonthly * 1.05, `hijri raises sales ${hijriOff.expectedSalesMonthly} -> ${hijriOn.expectedSalesMonthly}`);
+assert.ok(hijriOn.netP50 > hijriOff.netP50, 'hijri raises median net');
+// سيولة شهرية لا سنوية فقط
+assert.ok(hijriOn.monthlyCashNegativeRate != null && hijriOn.expectedNegativeCashMonths != null && hijriOn.minCashP50 != null, 'monthly liquidity metrics');
+const tightProj = { ...simProj, capital: 3000, fixedMonthly: 9000, marketingBudget: 6000 };
+const tight = S.runSimulation(tightProj, S.currentPlan(P.normalizeProject(tightProj)), { trials: 10000, seed: 42 });
+assert.ok(tight.monthlyCashNegativeRate > 0 && tight.expectedNegativeCashMonths > 0, 'tight cash shows negative months ' + tight.monthlyCashNegativeRate);
+// Morris: ترتيب روافع ببذرة ثابتة وقابل لإعادة الإنتاج
+const morris1 = S.morrisSensitivity(simProj, curPlan, { seed: 42 });
+const morris2 = S.morrisSensitivity(simProj, curPlan, { seed: 42 });
+assert.deepStrictEqual(morris1, morris2, 'morris seeded reproducible');
+assert.strictEqual(morris1.ranked.length, 8);
+assert.ok(morris1.ranked[0].muStar >= morris1.ranked[7].muStar && morris1.ranked[0].muStar > 0, 'morris ranked');
+assert.ok(morris1.method.includes('Morris'), 'morris method declared');
+// باريتو: لا عنصر على الجبهة تهيمن عليه أخرى
+const fakeEntries = [
+  { plan: { label: 'a' }, summary: { netP50: 100, cashNegativeProbability: 30, monthlyCashNegativeRate: 10 } },
+  { plan: { label: 'b' }, summary: { netP50: 90, cashNegativeProbability: 10, monthlyCashNegativeRate: 5 } },
+  { plan: { label: 'c' }, summary: { netP50: 80, cashNegativeProbability: 20, monthlyCashNegativeRate: 8 } },
+  { plan: { label: 'd' }, summary: { netP50: 120, cashNegativeProbability: 50, monthlyCashNegativeRate: 20 } },
+];
+assert.deepStrictEqual(S.paretoFront(fakeEntries).map(e => e.plan.label).sort(), ['a', 'b', 'd'], 'pareto front correct');
+assert.ok(search.pareto.length >= 1 && search.sensitivity.ranked.length === 8, 'search carries pareto + morris');
+assert.ok(search.objective.includes('سيولة شهري'), 'objective declares monthly liquidity constraint');
+// مسارات نموذج: خاص متوافق OpenAI
+assert.strictEqual(P.ownModelEndpoint('http://localhost:11434', 'chat'), 'http://localhost:11434/v1/chat/completions');
+assert.strictEqual(P.ownModelEndpoint('http://localhost:11434/v1/', 'models'), 'http://localhost:11434/v1/models');
+assert.strictEqual(P.ownModelEndpoint('https://example.com/v1/chat/completions', 'models'), 'https://example.com/v1/models');
+assert.strictEqual(P.ownModelEndpoint('javascript:alert(1)', 'chat'), '');
+const ownReq = P.buildOwnModelRequest({ baseUrl: 'http://localhost:11434/v1', model: 'qwen2.5:3b', body: { messages: [{ role: 'user', content: 'x' }] } });
+assert.strictEqual(ownReq.body.model, 'qwen2.5:3b'); assert.strictEqual(ownReq.body.stream, false);
+assert.deepStrictEqual(P.parseModelList({ data: [{ id: 'qwen2.5:3b' }, { id: 'qwen2.5-coder:1.5b' }] }), ['qwen2.5:3b', 'qwen2.5-coder:1.5b']);
+assert.deepStrictEqual(P.MODEL_PROVIDERS.map(x => x.id), ['local', 'own', 'claude', 'openrouter']);
+assert.strictEqual(P.normalizeModelSettings({ provider: 'claude' }).claudeModel, 'claude-sonnet-4-5');
+assert.strictEqual(P.normalizeModelSettings({ provider: 'bogus' }).provider, 'local');
+const claudeProxyReq = P.buildProxyRequest({ proxyUrl: 'https://x.workers.dev', provider: 'claude', model: 'claude-haiku-4-5', body: { messages: [] } });
+assert.strictEqual(claudeProxyReq.body.provider, 'anthropic'); assert.strictEqual(claudeProxyReq.body.model, 'claude-haiku-4-5');
+assert.ok(!JSON.stringify(claudeProxyReq).match(/api[_-]?key|Authorization/i), 'no key in proxy request');
+// تلميحات خطأ CORS/مختلط/مهلة
+assert.ok(P.modelErrorHint(new Error('Failed to fetch'), 'http://localhost:11434/v1', 'https:').includes('OLLAMA_ORIGINS'), 'cors hint ollama');
+assert.ok(P.modelErrorHint(new Error('Failed to fetch'), 'http://192.168.1.5:8000/v1', 'https:').includes('محتوى مختلط'), 'mixed content hint');
+assert.ok(P.modelErrorHint(new Error('مهلة الاتصال انتهت'), 'http://localhost:11434/v1', 'https:').includes('انتهت المهلة'), 'timeout hint');
+// إطار وواجهة ونموذج في الملفات
+const css = fs.readFileSync(__dirname + '/../public/platform.css', 'utf8');
+for (const marker of ['overflow-x:clip', 'minmax(min(100%', '.model-card:has', 'prefers-reduced-motion', 'max-width:92vw'])
+  assert.ok(css.includes(marker), 'frame css ' + marker);
+const shopCss = fs.readFileSync(__dirname + '/../public/shop.css', 'utf8');
+assert.ok(shopCss.includes('overflow-x:clip') && shopCss.includes('.tableWrap'), 'shop frame css');
+for (const marker of ['data-view="model"', 'ownBaseUrl', 'claudeModel', 'modelTestBtn', 'qwen2.5-coder:1.5b', 'icon-192.png'])
+  assert.ok(indexHtml.includes(marker), 'model view marker ' + marker);
+assert.ok(manifest.icons.some(i => i.sizes === '192x192' && i.type === 'image/png'), 'manifest png 192');
+assert.ok(manifest.icons.some(i => i.sizes === '512x512' && i.purpose === 'maskable'), 'manifest maskable');
+const platformJs = fs.readFileSync(__dirname + '/../public/platform.js', 'utf8');
+assert.ok(platformJs.includes('platform-model-settings') && platformJs.includes('TawwarModelSettings'), 'model settings wired');
+assert.ok(!platformJs.includes("'platform-own-model-key','") && !/BACKUP_KEYS[^\n]*own-model-key/.test(platformJs), 'own key excluded from backup');
+console.log('frame-plan-model: all tests passed');

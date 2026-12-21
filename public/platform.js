@@ -3,22 +3,107 @@
   const $ = s => document.querySelector(s);
   const AI_KEY = 'shop-openrouter-key', AI_MODEL = 'shop-openrouter-model', HIST = 'platform-results', FORM = 'platform-form';
   let toolId = 'plan', lastResult = '', lastTitle = '';
-  // الذكاء: الوسيط الخلفي أولًا (المفتاح سر على الخادم)، ثم مفتاح المستخدم المتقدم، وإلا قالب محلي
-  async function callAI(body) {
-    const proxy = PlatformCore.buildProxyRequest({ proxyUrl: window.TAWWAR_AI_PROXY_URL || '', body });
-    if (proxy) {
-      const resp = await fetch(proxy.url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(proxy.body) });
+  // الذكاء بمسارات: نموذج خاص متوافق OpenAI / Claude وOpenRouter عبر وسيط خلفي / قالب محلي
+  const MODEL_SETTINGS = 'platform-model-settings', OWN_KEY = 'platform-own-model-key';
+  function loadModelSettings() {
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(MODEL_SETTINGS) || 'null'); } catch (_) {}
+    if (saved) return PlatformCore.normalizeModelSettings(saved);
+    // توافق خلفي: وسيط مضبوط في ai-config أو مفتاح قديم محفوظ
+    if (window.TAWWAR_AI_PROXY_URL) return PlatformCore.normalizeModelSettings({ provider: 'openrouter' });
+    return PlatformCore.normalizeModelSettings({ provider: 'local' });
+  }
+  function saveModelSettings(settings) {
+    const clean = PlatformCore.normalizeModelSettings(settings);
+    try { localStorage.setItem(MODEL_SETTINGS, JSON.stringify(clean)); } catch (_) {}
+    return clean;
+  }
+  async function fetchWithTimeout(url, opts, timeoutMs, signal) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(new Error('مهلة الاتصال انتهت')), timeoutMs || 60000);
+    const onAbort = () => controller.abort(signal && signal.reason);
+    if (signal) { if (signal.aborted) controller.abort(signal.reason); else signal.addEventListener('abort', onAbort, { once: true }); }
+    try { return await fetch(url, { ...(opts || {}), signal: controller.signal }); }
+    finally { clearTimeout(timer); if (signal) signal.removeEventListener('abort', onAbort); }
+  }
+  async function callAI(body, opts) {
+    const o = opts || {};
+    const settings = loadModelSettings();
+    let hasSaved = false;
+    try { hasSaved = !!localStorage.getItem(MODEL_SETTINGS); } catch (_) {}
+    if (settings.provider === 'own') {
+      const req = PlatformCore.buildOwnModelRequest({ baseUrl: settings.ownBaseUrl, model: settings.ownModel, body });
+      if (!req) throw new Error('رابط نموذجك الخاص غير صالح — راجعه في إعدادات النموذج.');
+      const headers = { 'Content-Type': 'application/json' };
+      const ownKey = localStorage.getItem(OWN_KEY) || '';
+      if (ownKey) headers.Authorization = 'Bearer ' + ownKey;
+      let resp;
+      try { resp = await fetchWithTimeout(req.url, { method: 'POST', headers, body: JSON.stringify(req.body) }, o.timeoutMs || 90000, o.signal); }
+      catch (e) { throw new Error(PlatformCore.modelErrorHint(e, settings.ownBaseUrl, location.protocol)); }
+      if (!resp.ok) throw new Error('خادم نموذجك رد بخطأ HTTP ' + resp.status + ' — تأكد من اسم النموذج والمفتاح الاختياري. القالب المحلي جاهز بديلًا.');
+      return PlatformCore.parseOpenRouterResponse(await resp.json());
+    }
+    if (settings.provider === 'claude' || settings.provider === 'openrouter') {
+      const proxyUrl = settings.proxyUrl || window.TAWWAR_AI_PROXY_URL || '';
+      const model = settings.provider === 'claude' ? settings.claudeModel : settings.openrouterModel;
+      const proxy = PlatformCore.buildProxyRequest({ proxyUrl, body, provider: settings.provider, model });
+      if (!proxy) throw new Error('رابط الوسيط الخلفي غير مضبوط بعد — انشر الوسيط وضع رابطه في إعدادات النموذج، أو استخدم القالب المحلي.');
+      let resp;
+      try { resp = await fetchWithTimeout(proxy.url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(proxy.body) }, o.timeoutMs || 60000, o.signal); }
+      catch (e) { throw new Error(PlatformCore.modelErrorHint(e, proxyUrl, location.protocol)); }
       const data = await resp.json().catch(() => ({}));
       if (!resp.ok) throw new Error((data.error && data.error.message) || 'HTTP ' + resp.status);
       return PlatformCore.parseProxyResponse(data);
     }
-    const key = localStorage.getItem(AI_KEY) || '';
-    if (!key) return null;
-    const resp = await fetch('https://openrouter.ai/api/v1/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify(body) });
-    if (!resp.ok) throw new Error('HTTP ' + resp.status);
-    return PlatformCore.parseOpenRouterResponse(await resp.json());
+    // قالب محلي — مع توافق خلفي لمفتاح OpenRouter المباشر القديم إن لم تُحفظ إعدادات بعد
+    if (!hasSaved) {
+      const key = localStorage.getItem(AI_KEY) || '';
+      if (key) {
+        const resp = await fetchWithTimeout('https://openrouter.ai/api/v1/chat/completions',
+          { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify(body) },
+          o.timeoutMs || 60000, o.signal);
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        return PlatformCore.parseOpenRouterResponse(await resp.json());
+      }
+    }
+    return null;
+  }
+  // اختبار اتصال بلا أي بيانات نشاط: قائمة نماذج للخاص، وhealth للوسيط
+  async function testModelConnection(settingsInput, signal) {
+    const settings = PlatformCore.normalizeModelSettings(settingsInput || loadModelSettings());
+    if (settings.provider === 'local') return { ok: true, message: 'القالب المحلي جاهز دائمًا دون اتصال.' };
+    if (settings.provider === 'own') {
+      const url = PlatformCore.ownModelEndpoint(settings.ownBaseUrl, 'models');
+      if (!url) throw new Error('رابط نموذجك الخاص غير صالح.');
+      const headers = {};
+      const ownKey = localStorage.getItem(OWN_KEY) || '';
+      if (ownKey) headers.Authorization = 'Bearer ' + ownKey;
+      let resp;
+      try { resp = await fetchWithTimeout(url, { method: 'GET', headers }, 15000, signal); }
+      catch (e) { throw new Error(PlatformCore.modelErrorHint(e, settings.ownBaseUrl, location.protocol)); }
+      if (!resp.ok) throw new Error('خادمك رد HTTP ' + resp.status + ' على قائمة النماذج — قد لا يدعمها أو يحتاج مفتاحًا. جرّب التوليد مباشرة أو راجع الإعدادات.');
+      const models = PlatformCore.parseModelList(await resp.json().catch(() => ({})));
+      return { ok: true, models, message: models.length
+        ? 'متصل بنموذجك الخاص. النماذج المتاحة: ' + models.slice(0, 12).join('، ') + (models.includes(settings.ownModel) ? ' — ونموذجك المختار موجود.' : ' — تنبيه: نموذجك المختار ليس في القائمة.')
+        : 'متصل بخادمك، لكنه لم يرجع قائمة نماذج مفهومة.' };
+    }
+    const proxyUrl = settings.proxyUrl || window.TAWWAR_AI_PROXY_URL || '';
+    const endpoint = PlatformCore.proxyEndpoint(proxyUrl);
+    if (!endpoint) throw new Error('رابط الوسيط غير مضبوط بعد — انشره وضع رابطه أولًا.');
+    const healthUrl = endpoint.replace(/\/api\/ai$/, '/health');
+    let resp;
+    try { resp = await fetchWithTimeout(healthUrl, { method: 'GET' }, 15000, signal); }
+    catch (e) { throw new Error(PlatformCore.modelErrorHint(e, proxyUrl, location.protocol)); }
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok || !data.ok) throw new Error('الوسيط رد دون تأكيد سلامة — راجع رابط Worker ونشره.');
+    const prov = settings.provider === 'claude' ? 'anthropic' : 'openrouter';
+    const configured = data.providers ? !!data.providers[prov] : !!data.aiConfigured;
+    return { ok: configured, message: configured
+      ? 'الوسيط يعمل و' + (prov === 'anthropic' ? 'Claude' : 'OpenRouter') + ' مهيأ عليه بمفتاح سر على الخادم.'
+      : 'الوسيط يعمل لكن ' + (prov === 'anthropic' ? 'ANTHROPIC_API_KEY' : 'OPENROUTER_API_KEY') + ' غير مضبوط كسر عليه بعد.' };
   }
   window.TawwarCallAI = callAI;
+  window.TawwarModelSettings = { load: loadModelSettings, save: saveModelSettings, test: testModelConnection, OWN_KEY };
   const grid = $('#toolGrid');
   PlatformCore.TOOLS.forEach(t => {
     const b = document.createElement('button');
@@ -89,7 +174,7 @@
       const text = await callAI(req.body);
       if (text == null) {
         show(PlatformCore.templateResult(toolId, fields()), t.title);
-        $('#genStatus').textContent = 'ذكاء المنصة غير مفعّل بعد، فأنشأت لك قالبًا محليًا فوريًا كاملًا.';
+        $('#genStatus').textContent = 'المسار الحالي قالب محلي، فأنشأت لك قالبًا فوريًا كاملًا. اربط نموذجك أو Claude من وجهة «نموذجي» للتوليد الذكي.';
       } else {
         show(text, t.title);
         $('#genStatus').textContent = 'تم التوليد وحُفظت النتيجة في متصفحك.';
@@ -552,7 +637,7 @@
     try {
       const req = PlatformCore.buildReportPolishRequest({ model: localStorage.getItem('shop-openrouter-model') || undefined, report: lastReport });
       const text = await window.TawwarCallAI(req.body);
-      if (text == null) { $('#reportStatus').textContent = 'ذكاء المنصة غير مفعّل بعد — التقرير المحلي كامل كما هو.'; return; }
+      if (text == null) { $('#reportStatus').textContent = 'المسار الحالي قالب محلي — التقرير المحلي كامل كما هو. اربط نموذجًا من وجهة «نموذجي» لتحسين الصياغة.'; return; }
       const check = PlatformCore.validatePolishedReport(lastReport, text);
       if (!check.ok) { $('#reportStatus').textContent = 'رفض المدقق نسخة الذكاء لأنها أضافت أرقامًا أو روابط جديدة — تقريرك المحلي سليم كما هو.'; return; }
       lastReport = text;
@@ -594,11 +679,11 @@
       $('#simProgressText').textContent = `اتختبر ${fmt(done)} من ${fmt(total)} احتمال (${pct.toFixed(1)}%) في ${secs} ثانية${extra || ''}`;
     }
     function simMarkdownSim(r, cur, elapsedMs) {
-      return `### محاكاة عميقة بملايين الاحتمالات — خطتك الحالية\n- اتختبر **${fmt(r.trials)} احتمال**${r.partial ? ' (جزئية — أُوقفت قبل الاكتمال)' : ''} ببذرة ${r.seed} في ${(elapsedMs / 1000).toFixed(1)} ثانية على جهازك.\n- صافي شهري: P10 ${fmt(r.netP10)}، وسيط P50 ${fmt(r.netP50)}، P90 ${fmt(r.netP90)} ${cur}؛ متوسط ${fmt(r.netMean)} ± خطأ معياري ${fmt(r.netSeMean)}.\n- احتمال شهر خاسر **${r.lossProbability}%** (فاصل ثقة 95%: ${r.lossCi95[0]}–${r.lossCi95[1]}%)، واحتمال نقد سالب خلال سنة **${r.cashNegativeProbability}%** (فاصل ${r.cashNegCi95[0]}–${r.cashNegCi95[1]}%).\n- نقد بعد 12 شهرًا: وسيط ${fmt(r.cashP50)} ${cur}. نسبة تلبية الطلب ${r.fillRate}%.\n> ${r.assumptions} كثرة الاحتمالات تخفض خطأ المعاينة فقط ولا تصحح مدخلات أو افتراضات خاطئة — راجع قسم ثقة البيانات.`;
+      return `### محاكاة عميقة بملايين الاحتمالات — خطتك الحالية\n- اتختبر **${fmt(r.trials)} احتمال**${r.partial ? ' (جزئية — أُوقفت قبل الاكتمال)' : ''} ببذرة ${r.seed} في ${(elapsedMs / 1000).toFixed(1)} ثانية على جهازك.\n- صافي شهري: P10 ${fmt(r.netP10)}، وسيط P50 ${fmt(r.netP50)}، P90 ${fmt(r.netP90)} ${cur}؛ متوسط ${fmt(r.netMean)} ± خطأ معياري ${fmt(r.netSeMean)}.\n- احتمال شهر خاسر **${r.lossProbability}%** (فاصل ثقة 95%: ${r.lossCi95[0]}–${r.lossCi95[1]}%)، واحتمال نقد سالب خلال سنة **${r.cashNegativeProbability}%** (فاصل ${r.cashNegCi95[0]}–${r.cashNegCi95[1]}%).\n- نقد بعد 12 شهرًا: وسيط ${fmt(r.cashP50)} ${cur}. نسبة تلبية الطلب ${r.fillRate}%.\n- سيولة شهرية: معدل أشهر نقد سالب ${r.monthlyCashNegativeRate}% (متوقع ${r.expectedNegativeCashMonths} شهر/سنة)، وأدنى نقد وسيط ${fmt(r.minCashP50)} ${cur}.\n${r.hijriApplied ? '- موسمية هجرية مطبقة داخل المحاكاة بعوامل شهرية: ' + r.monthlyFactors.join('، ') + (r.hijriEvents.length ? ' — أحداث: ' + r.hijriEvents.map(e => e.event + ' شهر ' + e.month + ' ×' + e.factor).join('، ') : '') + '.\n' : ''}> ${r.assumptions} كثرة الاحتمالات تخفض خطأ المعاينة فقط ولا تصحح مدخلات أو افتراضات خاطئة — راجع قسم ثقة البيانات.`;
     }
     function simMarkdownSearch(r, cur, elapsedMs) {
       const line = (name, e) => e ? `- **${name}**: سعر ${fmt(e.derived.sellPrice)} ${cur}، تسويق ${fmt(e.derived.marketingBudget)} ${cur}/شهر، تغطية مخزون ${e.derived.coverDays} يوم (مستهدف ${fmt(e.derived.stockTarget)} وحدة)، وسيط صافي ${fmt(e.summary.netP50)} ${cur}/شهر، احتمال خسارة ${e.summary.lossProbability}%، نقد سالب ${e.summary.cashNegativeProbability}%.` : '';
-      return `### محاكاة عميقة بملايين الاحتمالات — بحث أفضل خطة\n- اتختبر **${fmt(r.trialsTested)} احتمال** على **${fmt(r.plansTested)} خطة**${r.partial ? ' (جزئي — أُوقف قبل الاكتمال)' : ''} ببذرة ${r.seed} في ${(elapsedMs / 1000).toFixed(1)} ثانية: غربلة آلاف الخطط بمحاكاة مختصرة، تطوير الأفضل، ثم تقييم عميق للنهائيين.\n${line('أفضل خطة', r.best)}\n${line('بديل محافظ', r.conservative)}\n${line('بديل نمو', r.growth)}\n${line('خطتك الحالية للمقارنة', r.current)}\n- دالة الهدف: ${r.objective}\n> ${r.assumptions} أفضل خطة هنا أفضل داخل افتراضاتك وقيودك المعلنة، لا وعد سوق؛ جرّب تغيير السعر تدريجيًا وقِس المرونة الفعلية قبل قفزة كبيرة، خصوصًا إن لم تدخل مرونة سعر من اختبار حقيقي.`;
+      return `### محاكاة عميقة بملايين الاحتمالات — بحث أفضل خطة\n- اتختبر **${fmt(r.trialsTested)} احتمال** على **${fmt(r.plansTested)} خطة**${r.partial ? ' (جزئي — أُوقف قبل الاكتمال)' : ''} ببذرة ${r.seed} في ${(elapsedMs / 1000).toFixed(1)} ثانية: غربلة آلاف الخطط بمحاكاة مختصرة، تطوير الأفضل، ثم تقييم عميق للنهائيين.\n${line('أفضل خطة', r.best)}\n${line('بديل محافظ', r.conservative)}\n${line('بديل نمو', r.growth)}\n${line('خطتك الحالية للمقارنة', r.current)}\n- جبهة باريتو (ربح/مخاطرة، لا خطة تهيمن عليها أخرى): ${(r.pareto || []).map(e => e.plan.label + ' (وسيط ' + fmt(e.summary.netP50) + '، نقد سالب ' + e.summary.cashNegativeProbability + '%، أشهر سالبة ' + e.summary.monthlyCashNegativeRate + '%)').join('؛ ') || '—'}.\n- حساسية Morris لترتيب الروافع: ${r.sensitivity ? r.sensitivity.ranked.slice(0, 5).map(x => x.label + ' μ*=' + fmt(x.muStar)).join('، ') : '—'}. ${r.sensitivity ? r.sensitivity.method : ''}\n- دالة الهدف: ${r.objective}\n> ${r.assumptions} أفضل خطة هنا أفضل داخل افتراضاتك وقيودك المعلنة، لا وعد سوق؛ جرّب تغيير السعر تدريجيًا وقِس المرونة الفعلية قبل قفزة كبيرة، خصوصًا إن لم تدخل مرونة سعر من اختبار حقيقي.`;
     }
     function attachToReport(md) {
       window.__simMarkdown = md;
@@ -613,11 +698,12 @@
            <div class="kpi"><small>احتمال شهر خاسر</small><b>${r.lossProbability}%</b></div>
            <div class="kpi"><small>احتمال نقد سالب خلال سنة</small><b>${r.cashNegativeProbability}%</b></div>
          </div>
-         <div class="sim-table-wrap"><table class="sim-table"><thead><tr><th>المقياس</th><th>P5</th><th>P10</th><th>P25</th><th>P50 وسيط</th><th>P75</th><th>P90</th><th>P95</th></tr></thead>
+         <div class="sim-table-wrap" role="region" aria-label="جدول نتائج المحاكاة — مرّر داخليًا عند الحاجة" tabindex="0"><table class="sim-table"><thead><tr><th>المقياس</th><th>P5</th><th>P10</th><th>P25</th><th>P50 وسيط</th><th>P75</th><th>P90</th><th>P95</th></tr></thead>
          <tbody>
            <tr><td>صافي شهري (${cur})</td><td>${fmt(r.netP5)}</td><td>${fmt(r.netP10)}</td><td>${fmt(r.netP25)}</td><td>${fmt(r.netP50)}</td><td>${fmt(r.netP75)}</td><td>${fmt(r.netP90)}</td><td>${fmt(r.netP95)}</td></tr>
            <tr><td>نقد بعد 12 شهرًا (${cur})</td><td>${fmt(r.cashP5)}</td><td>${fmt(r.cashP10)}</td><td>—</td><td>${fmt(r.cashP50)}</td><td>—</td><td>${fmt(r.cashP90)}</td><td>${fmt(r.cashP95)}</td></tr>
          </tbody></table></div>
+         <p class="note">سيولة شهرية: أشهر نقد سالب ${r.monthlyCashNegativeRate}% من الأشهر (متوقع ${r.expectedNegativeCashMonths} شهر/سنة)، أدنى نقد خلال السنة وسيطه ${fmt(r.minCashP50)} ${cur} وP10 ${fmt(r.minCashP10)} ${cur}.${r.hijriApplied ? ' موسمية هجرية مطبقة بعوامل: ' + r.monthlyFactors.join('، ') + '.' : ''}</p>
          <p class="note">فاصل ثقة 95% لاحتمال الخسارة: ${r.lossCi95[0]}–${r.lossCi95[1]}%، وللنقد السالب: ${r.cashNegCi95[0]}–${r.cashNegCi95[1]}%. متوسط أسوأ 5% (CVaR) ${fmt(r.netCvar5)} ${cur}/شهر. تلبية طلب ${r.fillRate}%، مبيعات متوقعة ${fmt(r.expectedSalesMonthly)}/شهر. الزمن ${(elapsedMs / 1000).toFixed(1)} ثانية على جهازك.</p>
          <p class="note">${r.assumptions} كثرة الاحتمالات تخفض خطأ المعاينة فقط ولا تصحح مدخلات خاطئة.</p>`;
       attachToReport(simMarkdownSim(r, cur, elapsedMs));
@@ -631,13 +717,14 @@
         <li>مخزون: تغطية ${d.coverDays} يوم، مستهدف ${fmt(d.stockTarget)} وحدة، خدمة ${d.serviceLevel}%</li>
         <li>طلب متوقع: ${fmt(d.expectedDemand)}/شهر</li>
         <li>وسيط صافي: <b>${fmt(sm.netP50)} ${cur}/شهر</b> (P10 ${fmt(sm.netP10)} — P90 ${fmt(sm.netP90)})</li>
-        <li>خسارة ${sm.lossProbability}% · نقد سالب ${sm.cashNegativeProbability}% · درجة ${fmt(e.score)}</li>
+        <li>خسارة ${sm.lossProbability}% · نقد سالب ${sm.cashNegativeProbability}% · أشهر سالبة ${sm.monthlyCashNegativeRate}% · درجة ${fmt(e.score)}</li>
         </ul><p class="note">${why}</p>
         <button class="btn btn-small${key === 'best' ? ' btn-primary' : ' btn-ghost'}" type="button" data-apply-plan="${key}">طبّق هذه الخطة على التقرير</button></div>`;
     }
     function renderSearchResult(r, cur, elapsedMs) {
       lastSearch = r;
-      const rows = r.finalists.map(e => `<tr${r.best && e === r.best ? ' class="best-row"' : ''}><td>${e.plan.label}</td><td>${fmt(e.derived.sellPrice)}</td><td>${fmt(e.derived.marketingBudget)}</td><td>${e.derived.coverDays} يوم / ${fmt(e.derived.stockTarget)}</td><td>${fmt(e.summary.netP50)}</td><td>${fmt(e.summary.netP10)} – ${fmt(e.summary.netP90)}</td><td>${e.summary.lossProbability}%</td><td>${e.summary.cashNegativeProbability}%</td><td>${fmt(e.score)}</td></tr>`).join('');
+      const paretoSet = new Set(r.pareto || []);
+      const rows = r.finalists.map(e => `<tr${r.best && e === r.best ? ' class="best-row"' : ''}><td>${e.plan.label}${paretoSet.has(e) ? ' <span class="badge badge-soft">باريتو</span>' : ''}</td><td>${fmt(e.derived.sellPrice)}</td><td>${fmt(e.derived.marketingBudget)}</td><td>${e.derived.coverDays} يوم / ${fmt(e.derived.stockTarget)}</td><td>${fmt(e.summary.netP50)}</td><td>${fmt(e.summary.netP10)} – ${fmt(e.summary.netP90)}</td><td>${e.summary.lossProbability}%</td><td>${e.summary.cashNegativeProbability}%</td><td>${e.summary.monthlyCashNegativeRate}%</td><td>${fmt(e.score)}</td></tr>`).join('');
       $('#simOut').innerHTML =
         `<div class="kpi-grid">
            <div class="kpi kpi-hero"><small>احتمالات مختبرة فعلًا${r.partial ? ' (بحث جزئي)' : ''} — بذرة ${r.seed}</small><b>${fmt(r.trialsTested)}</b></div>
@@ -649,7 +736,9 @@
            ${planCard('🛡️ بديل محافظ', r.conservative, cur, 'conservative', 'أقل احتمال نقد سالب بين النهائيين مع ربح مقبول.')}
            ${planCard('🚀 بديل نمو', r.growth, cur, 'growth', 'أعلى سقف متفائل P90 — مخاطرة أعلى عادة.')}
          </div>
-         <div class="sim-table-wrap"><table class="sim-table"><thead><tr><th>الخطة النهائية</th><th>سعر (${cur})</th><th>تسويق/شهر</th><th>مخزون</th><th>وسيط صافي/شهر</th><th>P10–P90</th><th>خسارة</th><th>نقد سالب</th><th>درجة</th></tr></thead><tbody>${rows}</tbody></table></div>
+         <div class="sim-table-wrap" role="region" aria-label="جدول نتائج المحاكاة — مرّر داخليًا عند الحاجة" tabindex="0"><table class="sim-table"><thead><tr><th>الخطة النهائية</th><th>سعر (${cur})</th><th>تسويق/شهر</th><th>مخزون</th><th>وسيط صافي/شهر</th><th>P10–P90</th><th>خسارة</th><th>نقد سالب</th><th>أشهر سالبة</th><th>درجة</th></tr></thead><tbody>${rows}</tbody></table></div>
+         <div class="pareto-note"><h4>جبهة باريتو — اختر مقايضتك</h4><p class="note">خطط لا تهيمن عليها أخرى في الربح والمخاطرة معًا: ${(r.pareto || []).map(e => e.plan.label + ' (وسيط ' + fmt(e.summary.netP50) + ' ' + cur + '، نقد سالب ' + e.summary.cashNegativeProbability + '%)').join('؛ ') || '—'}. الأعلى ربحًا على الجبهة يقبل مخاطرة أعلى عادة.</p></div>
+         <div class="morris-note"><h4>ترتيب الروافع — حساسية Morris</h4><ol class="morris-list">${r.sensitivity ? r.sensitivity.ranked.map(x => '<li>' + x.label + ' — μ* ' + fmt(x.muStar) + '، σ ' + fmt(x.sigma) + '</li>').join('') : ''}</ol><p class="note">${r.sensitivity ? r.sensitivity.method : ''}</p></div>
          <p class="note">دالة الهدف: ${r.objective}</p>
          <p class="note">${r.assumptions}</p>
          <p class="note">⚠️ أفضل خطة أفضل داخل افتراضاتك فقط. إن لم تدخل مرونة سعر من اختبار فعلي فهي افتراضية (−1.2): غيّر السعر تدريجيًا وقِس قبل أي قفزة كبيرة، وحدّث بياناتك ثم أعد البحث.</p>`;
@@ -794,7 +883,7 @@
 (function () {
   'use strict';
   const $ = s => document.querySelector(s);
-  const TITLES = { home: 'الرئيسية', report: 'تقرير المشروع الكامل', pricing: 'حاسبة التسعير', messages: 'رسائل واتساب', week: 'خطة الأسبوع', weekly: 'التسجيل الأسبوعي', tools: 'أدوات التطوير', tool: 'أداة تطوير', profile: 'ملف نشاطي', advanced: 'متقدم وPro' };
+  const TITLES = { home: 'الرئيسية', report: 'تقرير المشروع الكامل', pricing: 'حاسبة التسعير', messages: 'رسائل واتساب', week: 'خطة الأسبوع', weekly: 'التسجيل الأسبوعي', tools: 'أدوات التطوير', tool: 'أداة تطوير', profile: 'ملف نشاطي', model: 'إعدادات النموذج', advanced: 'متقدم وPro' };
   const LEGACY = { '#pricing': '#/pricing', '#messages': '#/messages', '#week': '#/week', '#report': '#/report', '#otherTools': '#/tools', '#profile': '#/profile', '#advanced': '#/advanced', '#pro': '#/advanced' };
   function parseRoute() {
     let h = location.hash || '#/';
@@ -836,7 +925,7 @@
 (function () {
   'use strict';
   const $ = s => document.querySelector(s);
-  const BACKUP_KEYS = ['platform-profile','platform-products','platform-events','platform-results','platform-form','platform-project','platform-report-versions','platform-weekly-log','shop-manager-v1','shop-openrouter-model'];
+  const BACKUP_KEYS = ['platform-profile','platform-products','platform-events','platform-results','platform-form','platform-project','platform-report-versions','platform-weekly-log','shop-manager-v1','shop-openrouter-model','platform-model-settings'];
   function collectBackup() {
     const entries = {};
     BACKUP_KEYS.forEach(k => { const v = localStorage.getItem(k); if (v != null) entries[k] = v; });
@@ -900,4 +989,79 @@
       }).catch(()=>{});
     });
   }
+})();
+
+// ===== وجهة إعدادات النموذج: خاص / Claude / OpenRouter عبر وسيط / محلي =====
+(function () {
+  'use strict';
+  const $ = s => document.querySelector(s);
+  const form = $('#modelForm'); if (!form || !window.TawwarModelSettings) return;
+  const status = $('#modelStatus'), badge = $('#modelStatusBadge');
+  const labels = { local: 'قالب محلي', own: 'نموذجي الخاص', claude: 'Claude عبر الوسيط', openrouter: 'OpenRouter عبر الوسيط' };
+  function fill(settings) {
+    const s = PlatformCore.normalizeModelSettings(settings);
+    form.querySelectorAll('input[name="modelProvider"]').forEach(r => { r.checked = r.value === s.provider; });
+    $('#ownBaseUrl').value = s.ownBaseUrl; $('#ownModel').value = s.ownModel;
+    $('#proxyUrl').value = s.proxyUrl; $('#claudeModel').value = s.claudeModel; $('#openrouterModel').value = s.openrouterModel;
+    $('#ownModelKey').value = localStorage.getItem(window.TawwarModelSettings.OWN_KEY) || '';
+    if (badge) badge.textContent = labels[s.provider];
+    return s;
+  }
+  function collect() {
+    const provider = (form.querySelector('input[name="modelProvider"]:checked') || {}).value || 'local';
+    return PlatformCore.normalizeModelSettings({
+      provider, ownBaseUrl: $('#ownBaseUrl').value, ownModel: $('#ownModel').value,
+      proxyUrl: $('#proxyUrl').value, claudeModel: $('#claudeModel').value, openrouterModel: $('#openrouterModel').value,
+    });
+  }
+  fill(window.TawwarModelSettings.load());
+  form.querySelectorAll('input[name="modelProvider"]').forEach(r => r.addEventListener('change', () => {
+    if (badge) badge.textContent = labels[collect().provider];
+    status.textContent = 'اخترت «' + labels[collect().provider] + '» — احفظ الإعدادات لتفعيله في كل الأدوات.';
+  }));
+  const presets = {
+    ollama: ['http://localhost:11434/v1', 'qwen2.5:3b'],
+    lmstudio: ['http://localhost:1234/v1', 'qwen2.5:3b'],
+    vllm: ['http://localhost:8000/v1', 'qwen2.5:3b'],
+  };
+  document.querySelectorAll('[data-own-preset]').forEach(btn => {
+    btn.onclick = () => {
+      const [url, model] = presets[btn.dataset.ownPreset] || presets.ollama;
+      $('#ownBaseUrl').value = url; if (!$('#ownModel').value.trim()) $('#ownModel').value = model;
+      form.querySelector('input[name="modelProvider"][value="own"]').checked = true;
+      if (badge) badge.textContent = labels.own;
+      status.textContent = 'اتعبّى مثال ' + btn.textContent.replace('مثال ', '') + ' — عدّل اسم النموذج لما عندك فعلًا ثم اختبر الاتصال واحفظ.';
+    };
+  });
+  form.addEventListener('submit', e => {
+    e.preventDefault();
+    const saved = window.TawwarModelSettings.save(collect());
+    const key = $('#ownModelKey').value.trim();
+    if (key) localStorage.setItem(window.TawwarModelSettings.OWN_KEY, key);
+    else localStorage.removeItem(window.TawwarModelSettings.OWN_KEY);
+    fill(saved);
+    status.className = 'note ok';
+    status.textContent = 'اتحفظت إعدادات «' + labels[saved.provider] + '» على جهازك فقط. أي مفتاح خاص بقى في جهازك ولا يدخل النسخ الاحتياطي.';
+  });
+  let testController = null;
+  $('#modelTestBtn').onclick = async () => {
+    const btn = $('#modelTestBtn'), cancel = $('#modelCancelBtn');
+    testController = new AbortController();
+    btn.disabled = true; cancel.hidden = false;
+    status.className = 'note'; status.textContent = 'جارٍ اختبار الاتصال دون أي بيانات نشاط…';
+    try {
+      const result = await window.TawwarModelSettings.test(collect(), testController.signal);
+      status.className = 'note' + (result.ok ? ' ok' : '');
+      status.textContent = result.message;
+      if (result.models && result.models.length) {
+        const dl = $('#ownModelList'); dl.innerHTML = '';
+        result.models.forEach(m => { const o = document.createElement('option'); o.value = m; dl.appendChild(o); });
+        $('#ownModelListNote').textContent = 'قائمة نماذج خادمك اتعبّت في حقل اسم النموذج (' + result.models.length + ' نموذجًا).';
+      }
+    } catch (e) {
+      status.className = 'note';
+      status.textContent = (e && e.name === 'AbortError') ? 'أُلغي اختبار الاتصال.' : (e.message || 'تعذر اختبار الاتصال.');
+    } finally { btn.disabled = false; cancel.hidden = true; testController = null; }
+  };
+  $('#modelCancelBtn').onclick = () => { if (testController) testController.abort(); };
 })();

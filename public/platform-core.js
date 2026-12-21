@@ -1020,10 +1020,63 @@
     if (!/^https:\/\//i.test(u) && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(u)) return '';
     return /\/api\/ai$/i.test(u) ? u : u + '/api/ai';
   }
-  function buildProxyRequest({ proxyUrl, body }) {
+  function buildProxyRequest({ proxyUrl, body, provider, model }) {
     const url = proxyEndpoint(proxyUrl);
     if (!url) return null;
-    return { url, body: { model: body && body.model, messages: body && body.messages, temperature: body && body.temperature, max_tokens: body && body.max_tokens } };
+    const prov = provider === 'claude' || provider === 'anthropic' ? 'anthropic' : 'openrouter';
+    return { url, body: { provider: prov, model: model || (body && body.model), messages: body && body.messages, temperature: body && body.temperature, max_tokens: body && body.max_tokens } };
+  }
+  // ===== مسارات النموذج: خاص متوافق OpenAI / Claude وOpenRouter عبر الوسيط / قالب محلي =====
+  const MODEL_PROVIDERS = [
+    { id: 'local', label: 'قالب محلي بلا نموذج', desc: 'يعمل فورًا دون اتصال أو مفتاح.' },
+    { id: 'own', label: 'نموذجي الخاص', desc: 'أي خادم متوافق OpenAI: Ollama أو LM Studio أو vLLM أو خادمك.' },
+    { id: 'claude', label: 'Claude عبر الوسيط الخلفي', desc: 'المفتاح سر على خادم الوسيط فقط، لا في متصفحك.' },
+    { id: 'openrouter', label: 'OpenRouter عبر الوسيط الخلفي', desc: 'المفتاح سر على خادم الوسيط فقط، لا في متصفحك.' },
+  ];
+  const CLAUDE_MODEL_SUGGESTIONS = ['claude-sonnet-4-5', 'claude-haiku-4-5', 'claude-opus-4-5'];
+  const OWN_MODEL_SUGGESTIONS = ['qwen2.5:3b', 'qwen2.5-coder:1.5b'];
+  function normalizeModelSettings(input) {
+    const i = input || {};
+    const provider = MODEL_PROVIDERS.some(x => x.id === i.provider) ? i.provider : 'local';
+    return {
+      provider,
+      ownBaseUrl: s(i.ownBaseUrl, 'http://localhost:11434/v1'),
+      ownModel: s(i.ownModel, 'qwen2.5:3b'),
+      proxyUrl: s(i.proxyUrl),
+      claudeModel: s(i.claudeModel, CLAUDE_MODEL_SUGGESTIONS[0]),
+      openrouterModel: s(i.openrouterModel, 'meta-llama/llama-3.3-70b-instruct:free'),
+    };
+  }
+  function ownModelEndpoint(baseUrl, kind) {
+    let u = s(baseUrl).replace(/\/+$/, '');
+    if (!/^https?:\/\/[^\s]+$/i.test(u)) return '';
+    const path = kind === 'models' ? 'models' : 'chat/completions';
+    if (/\/chat\/completions$/i.test(u)) u = u.replace(/\/chat\/completions$/i, '');
+    if (/\/models$/i.test(u)) u = u.replace(/\/models$/i, '');
+    if (!/\/v1$/i.test(u)) u += '/v1';
+    return u + '/' + path;
+  }
+  function buildOwnModelRequest({ baseUrl, model, body }) {
+    const url = ownModelEndpoint(baseUrl, 'chat');
+    if (!url) return null;
+    return { url, body: { model: s(model, 'qwen2.5:3b'), messages: body && body.messages,
+      temperature: body && body.temperature, max_tokens: body && body.max_tokens, stream: false } };
+  }
+  function parseModelList(json) {
+    const list = json && Array.isArray(json.data) ? json.data : (json && Array.isArray(json.models) ? json.models : []);
+    return list.map(x => s(x && (x.id || x.name))).filter(Boolean).slice(0, 100);
+  }
+  function modelErrorHint(error, baseUrl, pageProtocol) {
+    const msg = String((error && error.message) || error || '');
+    if (/abort|timeout|timed out|مهلة/i.test(msg)) return 'انتهت المهلة: النموذج بطيء أو الخادم لا يرد. جرّب نموذجًا أصغر أو ارفع المهلة من إعدادات خادمك، والقالب المحلي جاهز بديلًا.';
+    const isLocal = /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])/i.test(s(baseUrl));
+    if (pageProtocol === 'https:' && /^http:/i.test(s(baseUrl)) && !isLocal)
+      return 'محتوى مختلط: صفحة HTTPS لا تستطيع مناداة خادم HTTP عادي في أغلب المتصفحات. استخدم نفق HTTPS لخادمك أو شغّل المنصة محليًا، والقالب المحلي جاهز بديلًا.';
+    if (/failed to fetch|network|cors|load failed/i.test(msg))
+      return isLocal
+        ? 'تعذر الوصول لنموذجك المحلي: تأكد أنه يعمل، وفعّل CORS لصالح أصل المنصة في خادمك (Ollama: OLLAMA_ORIGINS)، ولاحظ أن صفحة HTTPS قد تُحجب عن localhost في بعض المتصفحات — الحل تشغيل المنصة محليًا أو نفق HTTPS أو الوسيط الخلفي. القالب المحلي جاهز بديلًا.'
+        : 'تعذر الوصول للخادم (شبكة أو CORS): تأكد من الرابط وأن خادمك يسمح CORS لأصل المنصة، والقالب المحلي جاهز بديلًا.';
+    return msg || 'تعذر الاتصال بالنموذج، والقالب المحلي جاهز بديلًا.';
   }
   function parseProxyResponse(json) {
     const text = json && json.ok && json.text;
@@ -1065,7 +1118,7 @@
     catch (_) { throw new Error('كلمة السر خاطئة أو الملف تالف — لم يتغير أي شيء'); }
     return JSON.parse(new TextDecoder().decode(plain));
   }
-  const api = { TOOLS, buildPrompt, templateResult, pricingMath, buildOpenRouterRequest, parseOpenRouterResponse, pricingCalc, MESSAGE_TEMPLATES, renderMessage, weeklyPlan, proInterestText, normalizeProject, allocateBudget, channelPlan, scoreSuppliers, decisionEngine, searchLinks, buildProjectReport, buildReportPolishRequest, dataConfidence, consistencyWarnings, productEconomics, healthScores, demandForecast, cashflow12, sensitivity, importShopData, validatePolishedReport, compareReportVersions, monteCarlo, productMixOptimization, priceElasticityTest, exponentialSmoothingForecast, reorderServiceLevel, restockPriority, diminishingReturnsAllocation, analyzeWeeklyLog, splitReportSections, seededRng, invNorm, proxyEndpoint, buildProxyRequest, parseProxyResponse, SECTOR_PACKS, sectorPackFor, WIZARD_DEPTHS, wizardDepthPlan, hijriSeasonality, hijriMonthOf, makeVsBuy, encryptBackup, decryptBackup, BACKUP_FORMAT };
+  const api = { TOOLS, buildPrompt, templateResult, pricingMath, buildOpenRouterRequest, parseOpenRouterResponse, pricingCalc, MESSAGE_TEMPLATES, renderMessage, weeklyPlan, proInterestText, normalizeProject, allocateBudget, channelPlan, scoreSuppliers, decisionEngine, searchLinks, buildProjectReport, buildReportPolishRequest, dataConfidence, consistencyWarnings, productEconomics, healthScores, demandForecast, cashflow12, sensitivity, importShopData, validatePolishedReport, compareReportVersions, monteCarlo, productMixOptimization, priceElasticityTest, exponentialSmoothingForecast, reorderServiceLevel, restockPriority, diminishingReturnsAllocation, analyzeWeeklyLog, splitReportSections, seededRng, invNorm, proxyEndpoint, buildProxyRequest, parseProxyResponse, MODEL_PROVIDERS, CLAUDE_MODEL_SUGGESTIONS, OWN_MODEL_SUGGESTIONS, normalizeModelSettings, ownModelEndpoint, buildOwnModelRequest, parseModelList, modelErrorHint, SECTOR_PACKS, sectorPackFor, WIZARD_DEPTHS, wizardDepthPlan, hijriSeasonality, hijriMonthOf, makeVsBuy, encryptBackup, decryptBackup, BACKUP_FORMAT };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.PlatformCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);

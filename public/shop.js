@@ -569,24 +569,44 @@ $('#aiClearKey').addEventListener('click', () => {
 });
 $('#aiRun').addEventListener('click', async () => {
   const key = ($('#aiKey').value.trim() || localStorage.getItem(AI_KEY) || '');
-  const proxyUrl = String(window.TAWWAR_AI_PROXY_URL || '').replace(/\/+$/, '');
   const status = $('#aiStatus'), result = $('#aiResult'), btn = $('#aiRun');
-  if (!proxyUrl && !key) { status.textContent = 'ذكاء المنصة غير مفعّل بعد — باقي النظام يعمل كاملًا بدونه، أو أضف مفتاحك من الإعداد المتقدم.'; return; }
+  // مسار النموذج من وجهة «نموذجي» بالمنصة: خاص / Claude / OpenRouter عبر وسيط / محلي
+  let settings = null, hasSaved = false;
+  try { const raw = localStorage.getItem('platform-model-settings'); hasSaved = !!raw; settings = PlatformCore.normalizeModelSettings(raw ? JSON.parse(raw) : { provider: window.TAWWAR_AI_PROXY_URL ? 'openrouter' : 'local' }); }
+  catch (_) { settings = PlatformCore.normalizeModelSettings({ provider: 'local' }); }
+  if (settings.provider === 'local' && (hasSaved || !key)) {
+    status.textContent = 'مسار النموذج الحالي «قالب محلي» — اربط نموذجك الخاص أو Claude من وجهة «نموذجي» بالمنصة الرئيسية. باقي النظام يعمل كاملًا بدونه.'; return;
+  }
   const task = $('#aiTask').value, question = $('#aiQuestion').value.trim();
   if ((task === 'message' || task === 'free') && !question) { status.textContent = 'اكتب طلبك أو سؤالك أولًا.'; return; }
   const req = ShopCore.buildOpenRouterRequest({ model: $('#aiModel').value, task, question, summary: ShopCore.aiSummary(state) });
   btn.disabled = true; status.textContent = 'جارٍ سؤال المساعد…'; result.hidden = true;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(new Error('مهلة الاتصال انتهت')), 90000);
   try {
     let text;
-    if (proxyUrl) {
-      // الوسيط الخلفي: المفتاح سر مشفر على الخادم، لا يصل للمتصفح
-      const endpoint = /\/api\/ai$/i.test(proxyUrl) ? proxyUrl : proxyUrl + '/api/ai';
-      const res = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(req.body) });
+    if (settings.provider === 'own') {
+      const own = PlatformCore.buildOwnModelRequest({ baseUrl: settings.ownBaseUrl, model: settings.ownModel, body: req.body });
+      if (!own) throw new Error('رابط نموذجك الخاص غير صالح — راجعه في إعدادات النموذج.');
+      const headers = { 'Content-Type': 'application/json' };
+      const ownKey = localStorage.getItem('platform-own-model-key') || '';
+      if (ownKey) headers.Authorization = 'Bearer ' + ownKey;
+      let res;
+      try { res = await fetch(own.url, { method: 'POST', headers, body: JSON.stringify(own.body), signal: controller.signal }); }
+      catch (e) { throw new Error(PlatformCore.modelErrorHint(e, settings.ownBaseUrl, location.protocol)); }
+      if (!res.ok) throw new Error('خادم نموذجك رد HTTP ' + res.status);
+      text = PlatformCore.parseOpenRouterResponse(await res.json());
+    } else if (settings.provider === 'claude' || settings.provider === 'openrouter') {
+      const proxy = PlatformCore.buildProxyRequest({ proxyUrl: settings.proxyUrl || window.TAWWAR_AI_PROXY_URL || '', body: req.body,
+        provider: settings.provider, model: settings.provider === 'claude' ? settings.claudeModel : settings.openrouterModel });
+      if (!proxy) throw new Error('رابط الوسيط الخلفي غير مضبوط بعد — ضعه في إعدادات النموذج.');
+      const res = await fetch(proxy.url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(proxy.body), signal: controller.signal });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error((data.error && data.error.message) || `HTTP ${res.status}`);
-      text = data.ok && data.text;
+      text = PlatformCore.parseProxyResponse(data);
     } else {
-      const res = await fetch(req.url, { method: 'POST',
+      // توافق خلفي: مفتاح OpenRouter المباشر القديم
+      const res = await fetch(req.url, { method: 'POST', signal: controller.signal,
         headers: { 'Authorization': `Bearer ${key}`, 'Content-Type': 'application/json',
           'HTTP-Referer': location.href, 'X-Title': 'Shop Manager AI' },
         body: JSON.stringify(req.body) });
@@ -598,9 +618,8 @@ $('#aiRun').addEventListener('click', async () => {
     result.textContent = text; result.hidden = false; status.textContent = 'تم.';
   } catch (err) {
     status.textContent = `تعذّر الاتصال بالمساعد: ${err.message}. باقي النظام يعمل كاملًا.`;
-  } finally { btn.disabled = false; }
+  } finally { clearTimeout(timer); btn.disabled = false; }
 });
-
 $('#bugForm').addEventListener('submit', e => {
   e.preventDefault();
   const f = new FormData(e.target);

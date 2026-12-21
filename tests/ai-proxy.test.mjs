@@ -5,10 +5,18 @@ const require = createRequire(import.meta.url);
 const P = require('../public/platform-core.js');
 
 const ORIGIN = 'https://abdualrhmano.github.io';
-const env = { OPENROUTER_API_KEY: 'test-secret-not-real', RATE_LIMIT_PER_MINUTE: '2', DAILY_LIMIT: '10' };
-let upstreamCalls = 0, lastAuth = '', failUpstream = false;
+const env = { OPENROUTER_API_KEY: 'test-secret-not-real', ANTHROPIC_API_KEY: 'test-anthropic-not-real', RATE_LIMIT_PER_MINUTE: '2' };
+let upstreamCalls = 0, lastAuth = '', lastAnthropicKey = '', lastAnthropicBody = null, failUpstream = false;
 const fakeFetch = async (url, opts) => {
-  upstreamCalls++; lastAuth = opts.headers.Authorization;
+  upstreamCalls++;
+  if (url === 'https://api.anthropic.com/v1/messages') {
+    lastAnthropicKey = opts.headers['x-api-key'];
+    assert.strictEqual(opts.headers['anthropic-version'], '2023-06-01');
+    lastAnthropicBody = JSON.parse(opts.body);
+    if (failUpstream) return new Response(JSON.stringify({ error: { message: 'leak test-anthropic-not-real' } }), { status: 500 });
+    return new Response(JSON.stringify({ content: [{ type: 'text', text: ' رد Claude ' }] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  }
+  lastAuth = opts.headers.Authorization;
   assert.strictEqual(url, 'https://openrouter.ai/api/v1/chat/completions');
   const body = JSON.parse(opts.body);
   assert.ok(body.messages.length >= 1);
@@ -83,5 +91,42 @@ const pr = P.buildProxyRequest({ proxyUrl: 'https://x.workers.dev', body: { mode
 assert.ok(!JSON.stringify(pr).match(/sk-or-|Authorization/), 'no auth in proxy request');
 assert.strictEqual(P.parseProxyResponse({ ok: true, text: ' تمام ' }), 'تمام');
 assert.throws(() => P.parseProxyResponse({ ok: false, error: { message: 'x' } }));
+
+// Claude عبر الوسيط: مفتاح Anthropic على الخادم فقط، نظام منفصل، رد نصي
+h = createHandler({ fetch: fakeFetch });
+r = await h(req({ provider: 'claude', model: 'claude-sonnet-4-5', messages: [{ role: 'system', content: 'حرر' }, { role: 'user', content: 'حسّن' }] }), env);
+assert.strictEqual(r.status, 200);
+j = await r.json();
+assert.strictEqual(j.text, 'رد Claude'); assert.strictEqual(j.provider, 'anthropic');
+assert.strictEqual(lastAnthropicKey, 'test-anthropic-not-real');
+assert.ok(!JSON.stringify(j).includes('test-anthropic'), 'anthropic key never in response');
+assert.strictEqual(lastAnthropicBody.system, 'حرر');
+assert.deepStrictEqual(lastAnthropicBody.messages, [{ role: 'user', content: 'حسّن' }]);
+// health يوضح المزودين دون أسرار
+r = await h(req(null, ORIGIN, '/health', 'GET'), env);
+j = await r.json();
+assert.deepStrictEqual(j.providers, { openrouter: true, anthropic: true });
+assert.ok(!JSON.stringify(j).includes('test-'));
+// نموذج Claude غير مسموح + مزود غير مهيأ
+h = createHandler({ fetch: fakeFetch });
+r = await h(req({ provider: 'anthropic', model: 'claude-unknown', messages: good.messages }), env);
+assert.strictEqual(r.status, 400);
+h = createHandler({ fetch: fakeFetch });
+r = await h(req({ provider: 'anthropic', messages: good.messages }), { OPENROUTER_API_KEY: 'x' });
+assert.strictEqual(r.status, 503);
+assert.strictEqual((await r.json()).error.code, 'provider_not_configured');
+// خطأ Claude دون تسريب
+failUpstream = true;
+h = createHandler({ fetch: fakeFetch });
+r = await h(req({ provider: 'claude', messages: good.messages }), env);
+assert.strictEqual(r.status, 502);
+assert.ok(!(await r.text()).includes('test-anthropic'), 'anthropic upstream error never leaked');
+failUpstream = false;
+// طلب وسيط Claude من الواجهة بلا مفتاح + نموذج خاص
+const cpr = P.buildProxyRequest({ proxyUrl: 'https://x.workers.dev', provider: 'claude', model: 'claude-haiku-4-5', body: { messages: good.messages } });
+assert.strictEqual(cpr.body.provider, 'anthropic');
+assert.ok(!JSON.stringify(cpr).match(/api[_-]?key|Authorization/i));
+assert.strictEqual(P.ownModelEndpoint('http://localhost:11434/v1', 'chat'), 'http://localhost:11434/v1/chat/completions');
+assert.ok(P.modelErrorHint(new Error('Failed to fetch'), 'http://localhost:11434/v1', 'https:').includes('CORS'));
 
 console.log('ai-proxy: all tests passed, upstreamCalls=' + upstreamCalls);

@@ -8,7 +8,8 @@
 <meta name="theme-color" content="#070d1f">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="icon.svg">
+<link rel="icon" href="icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="icon-192.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="stylesheet" href="platform.css">
@@ -31,6 +32,7 @@
       <a href="#/tools">أدوات أخرى</a>
       <a href="#/weekly">التسجيل الأسبوعي</a>
       <a href="#/profile">ملف نشاطي</a>
+      <a href="#/model">نموذجي</a>
     </nav>
     <a class="btn btn-primary btn-header" href="#/pricing">ابدأ الحساب</a>
   </div>
@@ -107,6 +109,12 @@
         <p>ذكاء المنصة الخلفي ومفتاحك الاختياري وعدادات استخدامك واهتمام Pro.</p>
         <span class="task-link">افتح متقدم ←</span>
       </a>
+      <a class="task task-model" href="#/model">
+        <span class="task-top"><span class="task-num">10</span><span class="task-ic" aria-hidden="true">🤖</span></span>
+        <h2>نموذجي الخاص أو Claude</h2>
+        <p>اربط نموذجك على جهازك (Ollama وغيره) أو Claude وOpenRouter عبر الوسيط الخلفي — أو اكتفِ بالقالب المحلي.</p>
+        <span class="task-link">إعدادات النموذج ←</span>
+      </a>
     </div>
   </section>
 
@@ -125,6 +133,7 @@
       <a href="#/weekly" data-tab="weekly">📈 التسجيل</a>
       <a href="#/tools" data-tab="tools">🧰 الأدوات</a>
       <a href="#/profile" data-tab="profile">👤 ملفي</a>
+      <a href="#/model" data-tab="model">🤖 نموذجي</a>
       <a href="#/advanced" data-tab="advanced">⚙️ متقدم</a>
     </nav>
 
@@ -469,6 +478,7 @@
           <label>قوة ارتباط الصدمات <small>(0 = مستقلة، 1 = الافتراضي)</small><input id="simCorr" type="number" inputmode="decimal" value="1" min="0" max="1.5" step="0.1"></label>
         </div>
         <p class="note" id="simDeviceNote" role="status"></p>
+        <p class="note">الموسمية الهجرية (عند تفعيلها في المعالج) تدخل المحاكاة وبحث أفضل خطة بعوامل شهرية لرمضان والعيدين بنسبك، مع قيد سيولة شهري وحساسية Morris لترتيب الروافع وجبهة باريتو ربح/مخاطرة في النتائج.</p>
         <div class="actions">
           <button class="btn btn-ghost" id="simRunBtn" type="button">حاكِ خطتي الحالية</button>
           <button class="btn btn-primary" id="simSearchBtn" type="button">ابحث عن أفضل خطة</button>
@@ -597,6 +607,65 @@
       </form>
     </section>
 
+    <!-- ===== إعدادات النموذج ===== -->
+    <section class="section view" id="modelView" data-view="model" aria-labelledby="modelTitle">
+      <div class="section-head">
+        <span class="section-ic" aria-hidden="true">🤖</span>
+        <div>
+          <h2 id="modelTitle">نموذجي الخاص أو Claude</h2>
+          <p class="sub">اختر مسار التوليد الذكي. الأرقام دائمًا بالكود، والنموذج للصياغة فقط ويخضع لمدقق يرفض أي أرقام أو روابط جديدة في تحسين التقرير.</p>
+        </div>
+        <span class="badge" id="modelStatusBadge">قالب محلي</span>
+      </div>
+      <form id="modelForm" class="model-grid">
+        <fieldset class="panel model-card">
+          <legend><label class="model-choice"><input type="radio" name="modelProvider" value="local"> <strong>قالب محلي بلا نموذج</strong></label></legend>
+          <p class="note">يعمل فورًا دون اتصال أو مفتاح، وهو البديل دائمًا عند أي فشل.</p>
+        </fieldset>
+        <fieldset class="panel model-card">
+          <legend><label class="model-choice"><input type="radio" name="modelProvider" value="own"> <strong>نموذجي الخاص (متوافق OpenAI)</strong></label></legend>
+          <p class="note">Ollama أو LM Studio أو vLLM أو أي خادمك. بياناتك تذهب لخادمك أنت فقط عند ضغط التوليد.</p>
+          <div class="row">
+            <label>الرابط الأساسي<input id="ownBaseUrl" dir="ltr" value="http://localhost:11434/v1" autocomplete="off" spellcheck="false"></label>
+            <label>اسم النموذج<input id="ownModel" dir="ltr" value="qwen2.5:3b" list="ownModelList" autocomplete="off" spellcheck="false"></label>
+          </div>
+          <datalist id="ownModelList"><option value="qwen2.5:3b"></option><option value="qwen2.5-coder:1.5b"></option></datalist>
+          <label>مفتاح اختياري لخادمك <small>(يبقى في جهازك فقط، لا يدخل النسخ الاحتياطي)</small><input id="ownModelKey" type="password" dir="ltr" autocomplete="off" placeholder="اتركه فارغًا لـOllama المحلي غالبًا"></label>
+          <div class="actions">
+            <button class="btn btn-ghost btn-small" type="button" data-own-preset="ollama">مثال Ollama</button>
+            <button class="btn btn-ghost btn-small" type="button" data-own-preset="lmstudio">مثال LM Studio</button>
+            <button class="btn btn-ghost btn-small" type="button" data-own-preset="vllm">مثال vLLM</button>
+          </div>
+          <p class="note">بصدق: صفحة HTTPS قد تُحجب عن <span dir="ltr">localhost</span> في بعض المتصفحات (محتوى مختلط/CORS). فعّل CORS في خادمك لأصل المنصة (Ollama: <span dir="ltr">OLLAMA_ORIGINS</span>)، أو شغّل المنصة محليًا، أو استخدم نفق HTTPS لخادمك، أو الوسيط الخلفي.</p>
+          <p class="note" id="ownModelListNote" role="status"></p>
+        </fieldset>
+        <fieldset class="panel model-card">
+          <legend><label class="model-choice"><input type="radio" name="modelProvider" value="claude"> <strong>Claude عبر الوسيط الخلفي</strong></label></legend>
+          <p class="note">مفتاح Anthropic سر مشفر على خادم الوسيط (<span dir="ltr">ANTHROPIC_API_KEY</span>) ولا يصل لمتصفحك أبدًا. لا يعمل حيًا قبل نشر الوسيط ووضع رابطه هنا.</p>
+          <label>نموذج Claude<input id="claudeModel" dir="ltr" value="claude-sonnet-4-5" list="claudeModelList" autocomplete="off" spellcheck="false"></label>
+          <datalist id="claudeModelList"><option value="claude-sonnet-4-5"></option><option value="claude-haiku-4-5"></option><option value="claude-opus-4-5"></option></datalist>
+        </fieldset>
+        <fieldset class="panel model-card">
+          <legend><label class="model-choice"><input type="radio" name="modelProvider" value="openrouter"> <strong>OpenRouter عبر الوسيط الخلفي</strong></label></legend>
+          <p class="note">مفتاح OpenRouter سر مشفر على خادم الوسيط (<span dir="ltr">OPENROUTER_API_KEY</span>) ولا يصل لمتصفحك أبدًا.</p>
+          <label>نموذج OpenRouter<input id="openrouterModel" dir="ltr" value="meta-llama/llama-3.3-70b-instruct:free" autocomplete="off" spellcheck="false"></label>
+        </fieldset>
+        <div class="panel model-card model-proxy">
+          <h3>رابط الوسيط الخلفي (لـClaude وOpenRouter)</h3>
+          <label>رابط Worker العام <small>(ليس سرًا)</small><input id="proxyUrl" dir="ltr" placeholder="https://tawwar-ai-proxy.example.workers.dev" autocomplete="off" spellcheck="false"></label>
+          <p class="note">إن تركته فارغًا يُستخدم رابط المنصة المضبوط في <span dir="ltr">ai-config.js</span> إن وُجد. خطوات النشر في دليل <span dir="ltr">docs/ai-proxy-deploy-ar.md</span> بالمستودع: أنشئ Worker، ضع المفتاح كسر بنفسك، ألغِ المفتاح القديم المكشوف في تاريخ المستودع، ثم ضع رابط Worker هنا.</p>
+        </div>
+        <div class="panel model-actions">
+          <div class="actions">
+            <button class="btn btn-primary" id="modelSaveBtn" type="submit">حفظ الإعدادات على جهازي</button>
+            <button class="btn btn-ghost" id="modelTestBtn" type="button">اختبار الاتصال</button>
+            <button class="btn btn-ghost" id="modelCancelBtn" type="button" hidden>إلغاء الاختبار</button>
+          </div>
+          <p class="note" id="modelStatus" role="status" aria-live="polite">اختبار الاتصال لا يرسل أي بيانات نشاط.</p>
+        </div>
+      </form>
+    </section>
+
     <!-- ===== متقدم ===== -->
     <section class="section view" id="advancedView" data-view="advanced" aria-labelledby="advancedTitle">
       <details id="advanced" class="details-card" open>
@@ -607,14 +676,15 @@
         </summary>
         <div class="details-body">
           <div class="panel advanced-panel">
-            <p>التوليد الذكي يعمل من خادم المنصة الخلفي والمفتاح سر مشفر على الخادم لا يصل لمتصفحك. كل الأدوات الأساسية تعمل أيضًا دون أي مفتاح بقوالب محلية. لو عندك مفتاح OpenRouter خاص وعايز تستخدمه بدل ذكاء المنصة، احفظه هنا اختياريًا — يبقى في متصفحك فقط.</p>
-            <button id="keyBtn" class="btn btn-ghost" type="button">🔑 إعداد المفتاح</button>
+            <p>إعدادات النموذج في وجهتها لوحدها: نموذجك الخاص على جهازك، أو Claude وOpenRouter عبر الوسيط الخلفي بمفتاح سر على الخادم، أو قالب محلي بلا نموذج.</p>
+            <a class="btn btn-ghost" href="#/model">🤖 إعدادات النموذج</a>
+            <button id="keyBtn" class="btn btn-ghost" type="button">🔑 مفتاح OpenRouter المباشر (قديم/اختياري)</button>
             <button id="installBtn" class="btn btn-ghost" type="button" hidden>📲 ثبّت المنصة على جهازك</button>
             <p class="note" id="pwaNote" role="status"></p>
             <p class="note" id="eventsNote"></p>
             <hr>
             <h3>نسخ احتياطي لكل بيانات المنصة المحلية</h3>
-            <p>النسخة المشفرة بكلمة سرك (AES-GCM + PBKDF2 محليًا): كلمة السر لا تُخزن ولا تُرسل، ولو نسيتها لا يمكن فتح النسخة. الاستيراد يستبدل بيانات المنصة المحلية بعد تأكيد، وكلمة خاطئة تفشل دون تغيير أي شيء. مفتاح OpenRouter الخاص لا يدخل النسخة أبدًا.</p>
+            <p>النسخة المشفرة بكلمة سرك (AES-GCM + PBKDF2 محليًا): كلمة السر لا تُخزن ولا تُرسل، ولو نسيتها لا يمكن فتح النسخة. الاستيراد يستبدل بيانات المنصة المحلية بعد تأكيد، وكلمة خاطئة تفشل دون تغيير أي شيء. مفاتيح النماذج الخاصة لا تدخل النسخة أبدًا (إعدادات النموذج غير السرية تدخل).</p>
             <div class="row">
               <label>كلمة سر النسخة <small>(8 أحرف فأكثر)</small><input id="backupPassword" type="password" autocomplete="new-password"></label>
               <label>استيراد نسخة<input id="backupFile" type="file" accept=".json,application/json"></label>
