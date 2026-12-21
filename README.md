@@ -11,14 +11,15 @@
 - **رسائل عملاء وموردين**: قوالب جاهزة للإرسال.
 - **مساعد أسئلة الأعمال**.
 
-تعمل الأدوات فورًا بقوالب محلية دون حساب، وتتعمق عبر OpenRouter بمفتاح يدخله المستخدم بنفسه ويُحفظ في متصفحه فقط — لا مفتاح في الكود أبدًا. النتائج تُحفظ محليًا وقابلة للنسخ والتنزيل.
+تعمل الأدوات فورًا بقوالب محلية دون حساب، والتوليد الذكي عبر وسيط خلفي (`worker/ai-proxy.mjs` على Cloudflare Worker) مفتاحه سر مشفر على الخادم لا يصل للمتصفح ولا للكود. مفتاح المستخدم الخاص خيار متقدم فقط. دليل النشر: `docs/ai-proxy-deploy-ar.md`. النتائج تُحفظ محليًا وقابلة للنسخ والتنزيل.
 
 ## أداة جانبية: إدارة المحل
 `public/shop.html` أداة إدارة مخزون وفواتير بيع/شراء وعملاء وموردين ومرتجعات وخزينة وتقارير ونسخ احتياطي محلي، ببياناتها واختباراتها كما هي. تفاصيلها في `SHOP-README.md`.
 
 ## التشغيل
 - نسخة الويب: افتح `public/index.html` أو انشر المستودع على GitHub Pages.
-- خادم اختياري: Node.js 18+ ثم `npm install express cors dotenv` و`node server.js`، مع `OPENROUTER_API_KEY` في متغيرات البيئة فقط لendpoint `/api/generate`.
+- وسيط ذكاء خلفي: انشر `worker/` على Cloudflare Worker وضع `OPENROUTER_API_KEY` كسر مشفر ثم رابط الـWorker في `public/ai-config.js` (دليل: `docs/ai-proxy-deploy-ar.md`).
+- بديل Express: Node.js 18+ ثم `npm install express cors dotenv` و`node server.js`، مع `OPENROUTER_API_KEY` في متغيرات البيئة فقط، والوسيط على `/api/ai` و`/api/health`.
 
 ## اختبارات
 ```bash

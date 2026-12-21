@@ -21,8 +21,9 @@ if (typeof fetch === 'undefined') {
   }
 }
 
-const CORS_ORIGIN = process.env.CORS_ORIGIN || true;
-app.use(cors({ origin: CORS_ORIGIN, methods: ['GET', 'POST'] }));
+const CORS_ORIGINS = (process.env.ALLOWED_ORIGINS || process.env.CORS_ORIGIN || 'https://abdualrhmano.github.io,http://localhost:3000')
+  .split(',').map(s => s.trim()).filter(Boolean);
+app.use(cors({ origin: (origin, cb) => cb(null, !origin || CORS_ORIGINS.includes(origin)), methods: ['GET', 'POST'] }));
 
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -32,12 +33,39 @@ app.use((req, res, next) => {
   next();
 });
 
-app.use(express.json({ limit: '200kb' }));
+app.use(express.json({ limit: '256kb' }));
 
-app.use((req, res, next) => {
-  console.info(`[${new Date().toISOString()}] ${req.method} ${req.url} - ${req.ip}`);
-  next();
-});
+// لا تسجيل لعناوين IP أو prompts أو مفاتيح
+
+// وسيط الذكاء الموحد: نفس منطق Cloudflare Worker، والمفتاح سر بيئة فقط
+let aiHandlerPromise = null;
+async function aiHandler() {
+  if (!aiHandlerPromise) {
+    aiHandlerPromise = import('./worker/ai-proxy.mjs').then(m => m.createHandler({
+      getClientIp: req => req.headers.get('x-proxy-client-ip') || 'unknown',
+    }));
+  }
+  return aiHandlerPromise;
+}
+async function proxyRoute(req, res) {
+  try {
+    const handler = await aiHandler();
+    const headers = { Origin: req.headers.origin || '', 'Content-Type': 'application/json', 'x-proxy-client-ip': req.ip || 'unknown' };
+    const request = new Request('http://localhost' + req.path, {
+      method: req.method, headers,
+      body: req.method === 'POST' ? JSON.stringify(req.body || {}) : undefined,
+    });
+    const response = await handler(request, process.env);
+    res.status(response.status);
+    response.headers.forEach((v, k) => res.setHeader(k, v));
+    const text = await response.text();
+    if (text) res.send(text); else res.end();
+  } catch (e) {
+    res.status(502).json({ ok: false, error: { code: 'proxy_error', message: 'تعذّر تشغيل وسيط الذكاء.' } });
+  }
+}
+app.get('/api/health', proxyRoute);
+app.all('/api/ai', proxyRoute);
 
 app.use(express.static(path.join(__dirname, 'public')));
 
@@ -183,8 +211,8 @@ app.post('/api/generate', rateLimitMiddleware, async (req, res) => {
         body: JSON.stringify(payload)
       }, 2, 800, 25000);
     } catch (err) {
-      console.error('AI fetch failed:', err);
-      return res.status(502).json({ error: 'AI service error', details: err.message || String(err) });
+      console.error('AI fetch failed');
+      return res.status(502).json({ error: 'AI service error' });
     }
 
     let aiJson;
@@ -192,8 +220,8 @@ app.post('/api/generate', rateLimitMiddleware, async (req, res) => {
       aiJson = await aiResp.json();
     } catch (err) {
       const txt = await aiResp.text().catch(() => '');
-      console.error('Failed to parse AI response as JSON:', err, txt);
-      return res.status(502).json({ error: 'Invalid AI response format', details: txt || err.message });
+      console.error('Failed to parse AI response as JSON');
+      return res.status(502).json({ error: 'Invalid AI response format' });
     }
 
     let fullText = (aiJson.choices && aiJson.choices[0] && aiJson.choices[0].message && aiJson.choices[0].message.content) || '';

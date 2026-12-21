@@ -401,7 +401,24 @@
       },
     };
   }
-  const api = { TOOLS, buildPrompt, templateResult, pricingMath, buildOpenRouterRequest, parseOpenRouterResponse, pricingCalc, MESSAGE_TEMPLATES, renderMessage, weeklyPlan, proInterestText, normalizeProject, allocateBudget, channelPlan, scoreSuppliers, decisionEngine, searchLinks, buildProjectReport, buildReportPolishRequest };
+  // وسيط خلفي: الواجهة تنادي الخادم فقط، والمفتاح سر مشفر على الخادم لا في المتصفح
+  function proxyEndpoint(proxyUrl) {
+    const u = s(proxyUrl).replace(/\/+$/, '');
+    if (!u) return '';
+    if (!/^https:\/\//i.test(u) && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(u)) return '';
+    return /\/api\/ai$/i.test(u) ? u : u + '/api/ai';
+  }
+  function buildProxyRequest({ proxyUrl, body }) {
+    const url = proxyEndpoint(proxyUrl);
+    if (!url) return null;
+    return { url, body: { model: body && body.model, messages: body && body.messages, temperature: body && body.temperature, max_tokens: body && body.max_tokens } };
+  }
+  function parseProxyResponse(json) {
+    const text = json && json.ok && json.text;
+    if (!text || !String(text).trim()) throw new Error((json && json.error && json.error.message) || 'رد فارغ من الوسيط');
+    return String(text).trim();
+  }
+  const api = { TOOLS, buildPrompt, templateResult, pricingMath, buildOpenRouterRequest, parseOpenRouterResponse, pricingCalc, MESSAGE_TEMPLATES, renderMessage, weeklyPlan, proInterestText, normalizeProject, allocateBudget, channelPlan, scoreSuppliers, decisionEngine, searchLinks, buildProjectReport, buildReportPolishRequest, proxyEndpoint, buildProxyRequest, parseProxyResponse };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.PlatformCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);

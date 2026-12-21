@@ -569,24 +569,35 @@ $('#aiClearKey').addEventListener('click', () => {
 });
 $('#aiRun').addEventListener('click', async () => {
   const key = ($('#aiKey').value.trim() || localStorage.getItem(AI_KEY) || '');
+  const proxyUrl = String(window.TAWWAR_AI_PROXY_URL || '').replace(/\/+$/, '');
   const status = $('#aiStatus'), result = $('#aiResult'), btn = $('#aiRun');
-  if (!key) { status.textContent = 'أدخل مفتاح OpenRouter الخاص بك أولًا — باقي النظام يعمل بدونه.'; return; }
+  if (!proxyUrl && !key) { status.textContent = 'ذكاء المنصة غير مفعّل بعد — باقي النظام يعمل كاملًا بدونه، أو أضف مفتاحك من الإعداد المتقدم.'; return; }
   const task = $('#aiTask').value, question = $('#aiQuestion').value.trim();
   if ((task === 'message' || task === 'free') && !question) { status.textContent = 'اكتب طلبك أو سؤالك أولًا.'; return; }
   const req = ShopCore.buildOpenRouterRequest({ model: $('#aiModel').value, task, question, summary: ShopCore.aiSummary(state) });
   btn.disabled = true; status.textContent = 'جارٍ سؤال المساعد…'; result.hidden = true;
   try {
-    const res = await fetch(req.url, { method: 'POST',
-      headers: { 'Authorization': `Bearer ${key}`, 'Content-Type': 'application/json',
-        'HTTP-Referer': location.href, 'X-Title': 'Shop Manager AI' },
-      body: JSON.stringify(req.body) });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error((data.error && data.error.message) || `HTTP ${res.status}`);
-    const text = data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
+    let text;
+    if (proxyUrl) {
+      // الوسيط الخلفي: المفتاح سر مشفر على الخادم، لا يصل للمتصفح
+      const endpoint = /\/api\/ai$/i.test(proxyUrl) ? proxyUrl : proxyUrl + '/api/ai';
+      const res = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(req.body) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error((data.error && data.error.message) || `HTTP ${res.status}`);
+      text = data.ok && data.text;
+    } else {
+      const res = await fetch(req.url, { method: 'POST',
+        headers: { 'Authorization': `Bearer ${key}`, 'Content-Type': 'application/json',
+          'HTTP-Referer': location.href, 'X-Title': 'Shop Manager AI' },
+        body: JSON.stringify(req.body) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error((data.error && data.error.message) || `HTTP ${res.status}`);
+      text = data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
+    }
     if (!text) throw new Error('رد فارغ من النموذج');
     result.textContent = text; result.hidden = false; status.textContent = 'تم.';
   } catch (err) {
-    status.textContent = `تعذّر الاتصال بالمساعد: ${err.message}. تحقق من المفتاح واسم النموذج والرصيد.`;
+    status.textContent = `تعذّر الاتصال بالمساعد: ${err.message}. باقي النظام يعمل كاملًا.`;
   } finally { btn.disabled = false; }
 });
 

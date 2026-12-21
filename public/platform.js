@@ -3,6 +3,22 @@
   const $ = s => document.querySelector(s);
   const AI_KEY = 'shop-openrouter-key', AI_MODEL = 'shop-openrouter-model', HIST = 'platform-results', FORM = 'platform-form';
   let toolId = 'plan', lastResult = '', lastTitle = '';
+  // الذكاء: الوسيط الخلفي أولًا (المفتاح سر على الخادم)، ثم مفتاح المستخدم المتقدم، وإلا قالب محلي
+  async function callAI(body) {
+    const proxy = PlatformCore.buildProxyRequest({ proxyUrl: window.TAWWAR_AI_PROXY_URL || '', body });
+    if (proxy) {
+      const resp = await fetch(proxy.url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(proxy.body) });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) throw new Error((data.error && data.error.message) || 'HTTP ' + resp.status);
+      return PlatformCore.parseProxyResponse(data);
+    }
+    const key = localStorage.getItem(AI_KEY) || '';
+    if (!key) return null;
+    const resp = await fetch('https://openrouter.ai/api/v1/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify(body) });
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    return PlatformCore.parseOpenRouterResponse(await resp.json());
+  }
+  window.TawwarCallAI = callAI;
   const grid = $('#toolGrid');
   PlatformCore.TOOLS.forEach(t => {
     const b = document.createElement('button');
@@ -61,27 +77,26 @@
   $('#templateBtn').onclick = () => {
     const t = PlatformCore.TOOLS.find(x => x.id === toolId);
     show(PlatformCore.templateResult(toolId, fields()), t.title);
-    $('#genStatus').textContent = 'تم إنشاء قالب محلي فوري. أدخل مفتاح OpenRouter لنسخة مخصصة أعمق.';
+    $('#genStatus').textContent = 'تم إنشاء قالب محلي فوري. زر التوليد يستخدم ذكاء المنصة الخلفي عند تفعيله.';
   };
   $('#bizForm').addEventListener('submit', async e => {
     e.preventDefault();
-    const key = localStorage.getItem(AI_KEY) || '';
     const t = PlatformCore.TOOLS.find(x => x.id === toolId);
-    if (!key) {
-      show(PlatformCore.templateResult(toolId, fields()), t.title);
-      $('#genStatus').textContent = 'لا مفتاح محفوظ بعد، فأنشأت لك قالبًا محليًا فوريًا. اضغط «مفتاح OpenRouter» بالأعلى لتفعيل التوليد الذكي.';
-      return;
-    }
     const btn = $('#genBtn'); btn.disabled = true; btn.textContent = 'جارٍ التوليد…';
-    $('#genStatus').textContent = 'يتصل بـ OpenRouter بمفتاحك المحلي…';
+    $('#genStatus').textContent = 'يتصل بذكاء المنصة…';
     try {
       const req = PlatformCore.buildOpenRouterRequest({ model: localStorage.getItem(AI_MODEL) || undefined, toolId, fields: fields() });
-      const resp = await fetch(req.url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify(req.body) });
-      if (!resp.ok) throw new Error('HTTP ' + resp.status);
-      show(PlatformCore.parseOpenRouterResponse(await resp.json()), t.title);
-      $('#genStatus').textContent = 'تم التوليد وحُفظت النتيجة في متصفحك.';
+      const text = await callAI(req.body);
+      if (text == null) {
+        show(PlatformCore.templateResult(toolId, fields()), t.title);
+        $('#genStatus').textContent = 'ذكاء المنصة غير مفعّل بعد، فأنشأت لك قالبًا محليًا فوريًا كاملًا.';
+      } else {
+        show(text, t.title);
+        $('#genStatus').textContent = 'تم التوليد وحُفظت النتيجة في متصفحك.';
+      }
     } catch (err) {
-      $('#genStatus').textContent = 'تعذر التوليد (' + err.message + '). تحقق من المفتاح والنموذج، أو استخدم القالب الفوري.';
+      show(PlatformCore.templateResult(toolId, fields()), t.title);
+      $('#genStatus').textContent = 'تعذر التوليد الذكي (' + err.message + ')، فعرضت القالب المحلي بدلًا منه.';
     } finally { btn.disabled = false; selectTool(toolId, false); }
   });
   $('#copyBtn').onclick = async () => { try { await navigator.clipboard.writeText(lastResult); $('#genStatus').textContent = 'نُسخت النتيجة.'; } catch (_) { $('#genStatus').textContent = 'تعذر النسخ التلقائي، حدد النص وانسخه يدويًا.'; } };
@@ -406,16 +421,14 @@
   };
   $('#reportPrintBtn').onclick = () => { document.body.classList.add('printing-report'); window.print(); setTimeout(() => document.body.classList.remove('printing-report'), 500); };
   $('#reportPolishBtn').onclick = async () => {
-    const key = localStorage.getItem('shop-openrouter-key') || '';
-    if (!key) { $('#reportStatus').textContent = 'لا مفتاح محفوظ — التقرير المحلي كامل كما هو. أضف مفتاحك من «متقدم» لتحسين الصياغة فقط.'; return; }
     const btn = $('#reportPolishBtn'); btn.disabled = true; btn.textContent = 'جارٍ تحسين الصياغة…';
     try {
       const req = PlatformCore.buildReportPolishRequest({ model: localStorage.getItem('shop-openrouter-model') || undefined, report: lastReport });
-      const resp = await fetch(req.url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify(req.body) });
-      if (!resp.ok) throw new Error('HTTP ' + resp.status);
-      lastReport = PlatformCore.parseOpenRouterResponse(await resp.json());
+      const text = await window.TawwarCallAI(req.body);
+      if (text == null) { $('#reportStatus').textContent = 'ذكاء المنصة غير مفعّل بعد — التقرير المحلي كامل كما هو.'; return; }
+      lastReport = text;
       $('#reportOut').textContent = lastReport;
-      $('#reportStatus').textContent = 'اتحسنت الصياغة بالمفتاح بتاعك — راجع الأرقام قبل الاعتماد.';
+      $('#reportStatus').textContent = 'اتحسنت الصياغة — راجع الأرقام قبل الاعتماد.';
     } catch (err) {
       $('#reportStatus').textContent = 'تعذر تحسين الصياغة (' + err.message + ') — تقريرك المحلي سليم كما هو.';
     } finally { btn.disabled = false; btn.textContent = 'تحسين صياغة بالذكاء'; }

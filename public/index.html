@@ -408,12 +408,12 @@
       <details id="advanced" class="details-card">
         <summary class="details-title">
           <span class="section-ic" aria-hidden="true">⚙️</span>
-          <span><span id="advancedTitle">متقدم</span><small>مفتاح OpenRouter الخاص بك (اختياري) وعدادات استخدامك المحلية</small></span>
+          <span><span id="advancedTitle">متقدم</span><small>ذكاء المنصة الخلفي ومفتاحك الخاص اختياريًا وعدادات استخدامك</small></span>
           <span class="details-chevron" aria-hidden="true">⌄</span>
         </summary>
         <div class="details-body">
           <div class="panel advanced-panel">
-            <p>كل الأدوات الأساسية تعمل دون أي مفتاح. لو عندك مفتاح OpenRouter وعايز توليدًا أعمق في «أدوات أخرى»، احفظه هنا — يبقى في متصفحك فقط ولا يوضع في كود المنصة أبدًا.</p>
+            <p>التوليد الذكي يعمل من خادم المنصة الخلفي والمفتاح سر مشفر على الخادم لا يصل لمتصفحك. كل الأدوات الأساسية تعمل أيضًا دون أي مفتاح بقوالب محلية. لو عندك مفتاح OpenRouter خاص وعايز تستخدمه بدل ذكاء المنصة، احفظه هنا اختياريًا — يبقى في متصفحك فقط.</p>
             <button id="keyBtn" class="btn btn-ghost" type="button">🔑 إعداد المفتاح</button>
             <p class="note" id="eventsNote"></p>
           </div>
@@ -465,7 +465,7 @@
 <dialog id="keyDialog" aria-labelledby="keyDialogTitle">
   <form method="dialog" class="key-form">
     <h2 id="keyDialogTitle">مفتاح OpenRouter الخاص بك</h2>
-    <p>يُحفظ المفتاح في متصفحك فقط ولا يوضع في كود المنصة أبدًا. بدونه تعمل كل الأدوات الأساسية والقوالب المحلية.</p>
+    <p>هذا خيار متقدم فقط: ذكاء المنصة الخلفي لا يحتاج مفتاحك. إن حفظت مفتاحك يُحفظ في متصفحك فقط ولا يوضع في كود المنصة أبدًا.</p>
     <label>المفتاح<input id="aiKey" type="password" placeholder="sk-or-…" autocomplete="off"></label>
     <label>النموذج<input id="aiModel" value="meta-llama/llama-3.3-70b-instruct:free" autocomplete="off"></label>
     <div class="actions">
@@ -477,6 +477,7 @@
   </form>
 </dialog>
 
+<script src="ai-config.js"></script>
 <script src="platform-core.js"></script>
 <script src="platform.js"></script>
 </body>
