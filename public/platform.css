@@ -550,8 +550,8 @@ html[data-theme="light"] .badge-gold{color:#92400e}html[data-theme="light"] .day
 .header-actions{flex:0 0 auto;margin-inline-start:0}
 .header-actions .icon-btn{width:44px;height:44px;min-width:44px;padding:0;border-radius:50%}
 .btn-header{flex:0 0 auto;white-space:nowrap;min-height:44px;padding:9px 18px}
-/* حالة الحفظ تطفو تحت الهيدر حتى لا تزحم الصف ولا تزيح العناصر عند ظهورها */
-.save-state{position:absolute;top:calc(100% + 8px);inset-inline-end:16px;z-index:45;box-shadow:var(--shadow-sm)}
+/* حالة الحفظ أسفل الشاشة فوق شريط الهاتف حتى لا تغطي التبويبات ولا تعترض اللمس */
+.save-state{position:fixed;bottom:calc(84px + env(safe-area-inset-bottom,0px));inset-inline-end:16px;z-index:45;box-shadow:var(--shadow-sm);pointer-events:none}
 @media(max-width:1023px){.main-nav a{padding:8px 9px}.main-nav a.active{padding:7px 8px}}
 @media(min-width:1180px){.main-nav .nav-tier-2{display:inline-flex}}
 @media(min-width:1280px){.brand-text small{display:block}}

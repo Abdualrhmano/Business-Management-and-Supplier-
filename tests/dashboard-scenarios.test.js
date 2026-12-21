@@ -83,8 +83,8 @@ const html = read('public/index.html'), js = read('public/platform.js'), sw = re
 for (const id of ['homeDashboard', 'homeDashboardBody', 'scenarioPanel', 'scenarioCompare', 'calcPriceAlert', 'reportPriceAlert'])
   assert.ok(html.includes('id="' + id + '"'), id + ' in html');
 assert.ok((html.match(/<script defer /g) || []).length === 3, 'three deferred scripts');
-assert.ok(html.includes('platform.css?v=dash1') && html.includes('platform.js?v=dash1'), 'cache bust dash1');
-assert.ok(sw.includes('tawwar-shell-v6'), 'sw v6');
+assert.ok(html.includes('platform.css?v=dash2') && html.includes('platform.js?v=dash2'), 'cache bust dash2');
+assert.ok(sw.includes('tawwar-shell-v7'), 'sw v6');
 assert.ok(js.includes('dashboardSummary') && js.includes('compareScenarios') && js.includes('breakEvenAlert'), 'ui wired');
 assert.ok(js.includes("sc.src = 'sim-engine.js'"), 'sim engine still lazy');
 assert.ok(!html.includes('<script src="sim-engine.js"'), 'sim engine not in initial html');
@@ -92,3 +92,24 @@ const ids = [...html.matchAll(/ id="([^"]+)"/g)].map(m => m[1]);
 assert.strictEqual(ids.length, new Set(ids).size, 'no duplicate ids');
 assert.ok(!/100vw/.test(read('public/platform.css')), 'no 100vw frame break');
 console.log('dashboard-scenarios: all tests passed');
+
+// عيوب اختبار متصفح المستخدم: أرقام غربية، عنوان رسم، إشعار حفظ، Esc، إيموجي
+assert.strictEqual((50000).toLocaleString('ar-EG-u-nu-latn'), '50,000', 'western digits render');
+for (const f of ['public/platform.js', 'public/platform-core.js', 'public/shop.js'])
+  assert.ok(!read(f).includes("'ar-EG'"), f + ' no bare ar-EG (arabic-indic digits)');
+const chart = P.chartBarsSvg([{ label: 'P50', value: 16276 }], { title: 'توزيع الصافي الشهري', unit: 'ج.م' });
+assert.ok(chart.includes('<text x="624" y="16" text-anchor="start"'), 'RTL chart title inside frame');
+const chart2 = P.chartLineSvg([{ label: 'شهر 1', value: 5 }], { title: 'النقد', unit: 'ج.م' });
+assert.ok(chart2.includes('<text x="624" y="16" text-anchor="start"'), 'line chart title inside frame');
+const css = read('public/platform.css');
+assert.ok(css.includes('.save-state{position:fixed;bottom:calc(84px'), 'save toast bottom, not over tabs');
+assert.ok(css.includes('pointer-events:none}'), 'save toast never blocks touch');
+const pjs = read('public/platform.js');
+assert.ok(pjs.includes("e.key === 'Escape'") && pjs.includes('dialog.close()'), 'Esc closes search');
+for (const f of ['public/index.html', 'public/platform.js', 'public/platform-core.js', 'public/shop.js']) {
+  const src = read(f);
+  assert.ok(!/[⚠✅\u{1F000}-\u{1FAFF}]/u.test(src), f + ' no remaining content emoji');
+}
+assert.ok(P.TOOLS.every(t => /^ic-/.test(t.icon)), 'tool icons are SVG symbols');
+assert.ok(pjs.includes('<use href="#${t.icon}">'), 'tool grid renders SVG icons');
+console.log('browser-defect-fixes: ok');

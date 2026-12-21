@@ -43,7 +43,7 @@ for (const rule of [
   '.topbar-inner{max-width:1320px;flex-wrap:nowrap',
   '.brand{flex:0 0 auto',
   '.header-actions{flex:0 0 auto;margin-inline-start:0}',
-  '.save-state{position:absolute;top:calc(100% + 8px)',
+  '.save-state{position:fixed;bottom:calc(84px',
 ]) assert.ok(css.includes(rule), 'css rule ' + rule);
 assert.ok(!/\.main-nav\{[^}]*overflow-x:auto/.test(css.slice(css.lastIndexOf('إصلاح الهيدر'))), 'header nav does not silently scroll');
 
@@ -63,8 +63,8 @@ for (const marker of ['TawwarTabbarScroll', 'tabbarPrev', "scrollIntoView({ inli
 // شريط الرجوع والعنوان كبسولة متناسقة، وعامل خدمة محدث وكسر كاش
 assert.ok(html.includes('class="view-home"') && html.includes('view-bar-sep'), 'view bar pill');
 assert.ok(css.includes('.view-bar{') && css.includes('border-radius:999px'), 'view bar css');
-assert.ok(read('public/sw.js').includes('tawwar-shell-v6'), 'sw v5');
-assert.ok(html.includes('platform.css?v=dash1') && html.includes('platform.js?v=dash1'), 'cache-busting query');
+assert.ok(read('public/sw.js').includes('tawwar-shell-v7'), 'sw v5');
+assert.ok(html.includes('platform.css?v=dash2') && html.includes('platform.js?v=dash2'), 'cache-busting query');
 assert.ok(!/sk-or-[A-Za-z0-9]/.test(html + css + js), 'no key material');
 
 console.log('header-nav: ok');

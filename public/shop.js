@@ -1,8 +1,8 @@
 'use strict';
 const KEY = 'shop-manager-v1';
 const $ = (s) => document.querySelector(s);
-const money = (v) => { try { return new Intl.NumberFormat('ar-EG', { style:'currency', currency: state.settings.currency }).format(Number(v)||0); }
-  catch (_) { return (Number(v)||0).toLocaleString('ar-EG') + ' ' + ShopCore.currencySymbol(state.settings); } };
+const money = (v) => { try { return new Intl.NumberFormat('ar-EG-u-nu-latn', { style:'currency', currency: state.settings.currency }).format(Number(v)||0); }
+  catch (_) { return (Number(v)||0).toLocaleString('ar-EG-u-nu-latn') + ' ' + ShopCore.currencySymbol(state.settings); } };
 const invLabel = (n) => ShopCore.invoiceLabel(state.settings, n);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid = (prefix='id') => ShopCore.makeId(prefix);
@@ -280,7 +280,7 @@ function render() {
   badge.textContent = state.dataMode === 'demo' ? 'وضع تجريبي — بيانات مثال' : 'وضع حقيقي';
   badge.classList.toggle('real', state.dataMode !== 'demo');
   $('#exportReminder').textContent = ShopCore.exportReminderDue(meta().lastExportAt, new Date().toISOString(), 7)
-    ? '⚠ مر وقت دون تصدير خارجي — صدّر نسخة JSON' : '';
+    ? 'تنبيه: مر وقت دون تصدير خارجي — صدّر نسخة JSON' : '';
   $('#modeText').textContent = state.dataMode === 'demo'
     ? 'أنت في الوضع التجريبي: الصفوف الظاهرة بيانات مثال للتجربة.'
     : 'أنت في الوضع الحقيقي: الصفوف الظاهرة بيانات محلك.';
@@ -292,10 +292,10 @@ function render() {
   }
   const backups = readBackups();
   $('#backupStatus').textContent = backups.length
-    ? `آخر لقطة: ${new Date(backups[0].createdAt).toLocaleString('ar-EG')} — ${backups.length} لقطة محفوظة محليًا.`
+    ? `آخر لقطة: ${new Date(backups[0].createdAt).toLocaleString('ar-EG-u-nu-latn')} — ${backups.length} لقطة محفوظة محليًا.`
     : 'لا لقطات بعد؛ ستؤخذ أول لقطة مع أول حفظ.';
   $('#backupRows').innerHTML = backups.map(b =>
-    `<div class="backupRow"><span>${new Date(b.createdAt).toLocaleString('ar-EG')}</span>
+    `<div class="backupRow"><span>${new Date(b.createdAt).toLocaleString('ar-EG-u-nu-latn')}</span>
      <span>${b.dataMode === 'demo' ? 'تجريبية' : 'حقيقية'}</span><span>${(b.sizeBytes/1024).toFixed(1)} KB</span>
      <span>${b.counts.products} منتج / ${b.counts.invoices} فاتورة</span><small dir="ltr">${esc(b.checksum)}</small>
      <span>${esc(b.reason||'')}</span>
@@ -341,7 +341,7 @@ function render() {
   const iq = $('#invoiceSearch').value.trim();
   $('#invoiceRows').innerHTML = state.invoices
     .filter(i => !iq || `${i.number} ${i.customer}`.includes(iq))
-    .map(i => `<tr><td>${esc(invLabel(i.number))}</td><td>${new Date(i.date).toLocaleString('ar-EG')}</td><td>${esc(i.customer)}</td>
+    .map(i => `<tr><td>${esc(invLabel(i.number))}</td><td>${new Date(i.date).toLocaleString('ar-EG-u-nu-latn')}</td><td>${esc(i.customer)}</td>
       <td>${money(ShopCore.invoiceNet(state,i).effectiveTotal)}${ShopCore.invoiceNet(state,i).returned ? `<br><small>مرتجع ${money(ShopCore.invoiceNet(state,i).returned)}</small>` : ''}</td><td>${money(ShopCore.invoiceNet(state,i).paidNet)}</td><td>${money(ShopCore.invoiceNet(state,i).due)}</td><td>${money(ShopCore.invoiceNet(state,i).profit)}</td>
       <td><button onclick="printInvoice('${i.id}')">طباعة</button> ${i.status === 'cancelled' ? '<span class="badge out">ملغاة</span>' : `<button class="danger" onclick="removeInvoice('${i.id}')">إلغاء بحركة عكسية</button>`}</td></tr>`).join('')
     || '<tr><td colspan="8" class="empty">لا فواتير مطابقة.</td></tr>';
@@ -361,7 +361,7 @@ function render() {
   $('#purchaseProduct').innerHTML = state.products.filter(p => !p.archived).map(p =>
     `<option value="${p.id}">${esc(p.name)} — مخزون ${p.stock}</option>`).join('');
   $('#purchaseRows').innerHTML = state.purchases.map(p =>
-    `<tr><td>${new Date(p.date).toLocaleString('ar-EG')}</td><td>${esc(supplierName(p.supplierId))}</td><td>${esc(p.productName)}</td>
+    `<tr><td>${new Date(p.date).toLocaleString('ar-EG-u-nu-latn')}</td><td>${esc(supplierName(p.supplierId))}</td><td>${esc(p.productName)}</td>
      <td>${p.qty}</td><td>${money(p.total)}</td><td>${money(p.paid)}</td><td>${money(ShopCore.purchaseDue(p))}</td>
      <td>${p.status === 'cancelled' ? '<span class="badge out">ملغاة</span>' : `<button class="danger" onclick="removePurchase('${p.id}')">إلغاء بحركة عكسية</button>`}</td></tr>`).join('')
     || '<tr><td colspan="8" class="empty">لا فواتير شراء بعد.</td></tr>';
@@ -399,7 +399,7 @@ function render() {
   $('#movementRows').innerHTML = state.movements
     .filter(m => (!keepP || m.productId === keepP) && (!keepT || m.type === keepT))
     .slice(0, 300)
-    .map(m => `<tr><td>${new Date(m.date).toLocaleString('ar-EG')}</td><td>${esc(m.productName)}</td>
+    .map(m => `<tr><td>${new Date(m.date).toLocaleString('ar-EG-u-nu-latn')}</td><td>${esc(m.productName)}</td>
       <td>${esc(ShopCore.MOVEMENT_TYPES[m.type] || m.type)}</td>
       <td dir="ltr">${m.delta > 0 ? '+' : ''}${m.delta}</td><td>${m.balanceAfter ?? '—'}</td>
       <td>${esc(m.reason || '—')}${m.refId ? `<br><small dir="ltr">${esc(m.refId)}</small>` : ''}</td>
@@ -431,7 +431,7 @@ function render() {
   $('#cashRows').innerHTML = state.payments
     .filter(p => (!cd || p.direction === cd) && (!cq2 || `${p.category} ${p.partyName} ${p.note}`.includes(cq2)))
     .slice(0, 300)
-    .map(p => `<tr><td>${new Date(p.date).toLocaleString('ar-EG')}</td>
+    .map(p => `<tr><td>${new Date(p.date).toLocaleString('ar-EG-u-nu-latn')}</td>
       <td><span class="badge ${p.direction === 'in' ? '' : 'low'}">${p.direction === 'in' ? 'قبض' : 'صرف'}</span></td>
       <td>${esc(p.category)}</td><td>${esc(p.partyName || '—')}</td><td>${money(p.amount)}</td>
       <td>${esc(p.method)}</td><td>${esc(p.note || '—')}</td></tr>`).join('')
@@ -513,7 +513,7 @@ $('#backupNow').addEventListener('click', () => {
 });
 window.restoreBackupById = (id) => {
   const snap = readBackups().find(b => b.id === id); if (!snap) return;
-  if (!confirm(`استعادة لقطة ${new Date(snap.createdAt).toLocaleString('ar-EG')}؟ ستؤخذ لقطة من الحالي أولًا ثم يُستبدل.`)) return;
+  if (!confirm(`استعادة لقطة ${new Date(snap.createdAt).toLocaleString('ar-EG-u-nu-latn')}؟ ستؤخذ لقطة من الحالي أولًا ثم يُستبدل.`)) return;
   try { const restored = ShopCore.restoreBackup(snap); takeBackup('قبل الاستعادة'); state = restored; }
   catch (err) { return toast(err.message); }
   $('#invoiceLines').innerHTML = ''; addLine(); save(); toast('استُعيدت النسخة الاحتياطية بعد التحقق من بصمتها');
@@ -528,7 +528,7 @@ window.printInvoice = (id) => {
   const customer = state.customers.find(c => c.name === inv.customer);
   $('#printInvoice').innerHTML = `<div class="invoiceDoc">
     <header><div><h1>${esc(st.shopName)}</h1><p>${esc(st.address)}</p><p dir="ltr">${esc(st.phone)}</p></div>
-    <div><h2>فاتورة بيع ${esc(invLabel(inv.number))}</h2><p>${new Date(inv.date).toLocaleString('ar-EG')}</p>
+    <div><h2>فاتورة بيع ${esc(invLabel(inv.number))}</h2><p>${new Date(inv.date).toLocaleString('ar-EG-u-nu-latn')}</p>
     ${inv.status === 'cancelled' ? '<p><b>ملغاة</b></p>' : ''}</div></header>
     <p><b>العميل:</b> ${esc(inv.customer)}${customer && customer.phone ? ` — <span dir="ltr">${esc(customer.phone)}</span>` : ''}</p>
     <table><thead><tr><th>المنتج</th><th>الكمية</th><th>سعر الوحدة</th><th>الإجمالي</th></tr></thead>

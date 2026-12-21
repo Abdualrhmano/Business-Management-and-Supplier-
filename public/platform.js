@@ -145,7 +145,7 @@
   PlatformCore.TOOLS.forEach(t => {
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'tool' + (t.id === toolId ? ' active' : ''); b.dataset.id = t.id;
-    b.innerHTML = `<span class="ic">${t.icon}</span><h3>${t.title}</h3><p>${t.desc}</p>`;
+    b.innerHTML = `<span class="ic" aria-hidden="true"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#${t.icon}"></use></svg></span><h3>${t.title}</h3><p>${t.desc}</p>`;
     b.onclick = () => { location.hash = '#/tool/' + t.id; };
     grid.appendChild(b);
   });
@@ -153,7 +153,7 @@
     toolId = id;
     document.querySelectorAll('.tool').forEach(el => el.classList.toggle('active', el.dataset.id === id));
     const t = PlatformCore.TOOLS.find(x => x.id === id);
-    $('#formTitle').textContent = t.icon + ' ' + t.title;
+    $('#formTitle').textContent = t.title;
     $('#formDesc').textContent = t.desc;
     $('#genBtn').textContent = t.cta + ' بالذكاء الاصطناعي';
     $('#priceRow').hidden = id !== 'pricing';
@@ -189,7 +189,7 @@
       const li = document.createElement('li');
       const b = document.createElement('button'); b.type = 'button'; b.textContent = h.title;
       b.onclick = () => { lastResult = h.text; lastTitle = h.title; const r = $('#result'); r.textContent = h.text; r.classList.remove('empty'); $('#copyBtn').disabled = $('#dlBtn').disabled = false; };
-      const sm = document.createElement('small'); sm.textContent = new Date(h.at).toLocaleDateString('ar-EG');
+      const sm = document.createElement('small'); sm.textContent = new Date(h.at).toLocaleDateString('ar-EG-u-nu-latn');
       const del = document.createElement('button'); del.type = 'button'; del.textContent = 'حذف'; del.setAttribute('aria-label', 'حذف النتيجة');
       del.onclick = () => { const l = history(); l.splice(i, 1); try { localStorage.setItem(HIST, JSON.stringify(l)); } catch (_) {} renderHistory(); };
       li.append(b, sm, del); ul.appendChild(li);
@@ -282,7 +282,7 @@
 
   // حاسبة التسعير
   const calcForm = $('#calcForm');
-  const fmt = n => (Math.round(n * 100) / 100).toLocaleString('ar-EG') + ' ' + currency();
+  const fmt = n => (Math.round(n * 100) / 100).toLocaleString('ar-EG-u-nu-latn') + ' ' + currency();
   function calcInputs() {
     const o = {};
     for (const [k, v] of new FormData(calcForm).entries()) o[k] = k === 'productName' ? v : Number(v) || 0;
@@ -299,8 +299,8 @@
     const meterPct = Math.max(0, Math.min(100, c.marginPercent));
     box.innerHTML =
       (c.losing
-        ? `<p class="loss-line">⚠️ تحت ${fmt(c.breakEven)} بتخسر. سعرك الحالي بيخسّرك ${fmt(Math.abs(c.profit))} في كل بيعة.</p>`
-        : `<p class="ok-line">✅ سعرك فوق التعادل — تحت ${fmt(c.breakEven)} بس تبدأ تخسر.</p>`) +
+        ? `<p class="loss-line">تنبيه: تحت ${fmt(c.breakEven)} بتخسر. سعرك الحالي بيخسّرك ${fmt(Math.abs(c.profit))} في كل بيعة.</p>`
+        : `<p class="ok-line">✓ سعرك فوق التعادل — تحت ${fmt(c.breakEven)} بس تبدأ تخسر.</p>`) +
       `<div class="kpi-grid">
          <div class="kpi kpi-hero"><small>سعر التعادل — خط الخسارة</small><b>${fmt(c.breakEven)}</b></div>
          <div class="kpi"><small>ربح كل بيعة</small><b class="${c.losing ? 'neg' : 'pos'}">${fmt(c.profit)}</b></div>
@@ -361,7 +361,7 @@
     g.fillText('سعري: ' + fmt(lastInputs.sellPrice) + ' · ربح البيعة: ' + fmt(c.profit), 540, 590);
     g.fillText('الهامش: ' + c.marginPercent + '%', 540, 680);
     g.font = '40px system-ui, Tahoma, sans-serif'; g.fillStyle = '#a7b3d1';
-    g.fillText((profile.business || 'طوّر شغلك') + ' ✦ طوّر شغلك', 540, 960);
+    g.fillText((profile.business || 'طوّر شغلك') + ' — طوّر شغلك', 540, 960);
     const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
     const file = new File([blob], 'بطاقة-تسعير.png', { type: 'image/png' });
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
@@ -709,7 +709,7 @@
       });
       return simLoading;
     }
-    const fmt = n => n == null ? '—' : Number(n).toLocaleString('ar-EG');
+    const fmt = n => n == null ? '—' : Number(n).toLocaleString('ar-EG-u-nu-latn');
     const cores = navigator.hardwareConcurrency || 0, mem = navigator.deviceMemory || 0;
     const weak = (cores && cores <= 4) || (mem && mem <= 4);
     levelSel.value = weak ? 'fast' : 'deep';
@@ -784,16 +784,16 @@
            <div class="kpi"><small>الزمن على جهازك</small><b>${(elapsedMs / 1000).toFixed(1)} ث</b></div>
          </div>
          <div class="plan-cards">
-           ${planCard('🏆 أفضل خطة', r.best, cur, 'best', 'أعلى درجة توازن ربحًا ومخاطرة داخل قيودك.')}
-           ${planCard('🛡️ بديل محافظ', r.conservative, cur, 'conservative', 'أقل احتمال نقد سالب بين النهائيين مع ربح مقبول.')}
-           ${planCard('🚀 بديل نمو', r.growth, cur, 'growth', 'أعلى سقف متفائل P90 — مخاطرة أعلى عادة.')}
+           ${planCard('أفضل خطة', r.best, cur, 'best', 'أعلى درجة توازن ربحًا ومخاطرة داخل قيودك.')}
+           ${planCard('بديل محافظ', r.conservative, cur, 'conservative', 'أقل احتمال نقد سالب بين النهائيين مع ربح مقبول.')}
+           ${planCard('بديل نمو', r.growth, cur, 'growth', 'أعلى سقف متفائل P90 — مخاطرة أعلى عادة.')}
          </div>
          <div class="sim-table-wrap" role="region" aria-label="جدول نتائج المحاكاة — مرّر داخليًا عند الحاجة" tabindex="0"><table class="sim-table"><thead><tr><th>الخطة النهائية</th><th>سعر (${cur})</th><th>تسويق/شهر</th><th>مخزون</th><th>وسيط صافي/شهر</th><th>P10–P90</th><th>خسارة</th><th>نقد سالب</th><th>أشهر سالبة</th><th>درجة</th></tr></thead><tbody>${rows}</tbody></table></div>
          <div class="pareto-note"><h4>جبهة باريتو — اختر مقايضتك</h4><p class="note">خطط لا تهيمن عليها أخرى في الربح والمخاطرة معًا: ${(r.pareto || []).map(e => e.plan.label + ' (وسيط ' + fmt(e.summary.netP50) + ' ' + cur + '، نقد سالب ' + e.summary.cashNegativeProbability + '%)').join('؛ ') || '—'}. الأعلى ربحًا على الجبهة يقبل مخاطرة أعلى عادة.</p></div>
          <div class="morris-note"><h4>ترتيب الروافع — حساسية Morris</h4><ol class="morris-list">${r.sensitivity ? r.sensitivity.ranked.map(x => '<li>' + x.label + ' — μ* ' + fmt(x.muStar) + '، σ ' + fmt(x.sigma) + '</li>').join('') : ''}</ol><p class="note">${r.sensitivity ? r.sensitivity.method : ''}</p></div>
          <p class="note">دالة الهدف: ${r.objective}</p>
          <p class="note">${r.assumptions}</p>
-         <p class="note">⚠️ أفضل خطة أفضل داخل افتراضاتك فقط. إن لم تدخل مرونة سعر من اختبار فعلي فهي افتراضية (−1.2): غيّر السعر تدريجيًا وقِس قبل أي قفزة كبيرة، وحدّث بياناتك ثم أعد البحث.</p>`;
+         <p class="note">تنبيه: أفضل خطة أفضل داخل افتراضاتك فقط. إن لم تدخل مرونة سعر من اختبار فعلي فهي افتراضية (−1.2): غيّر السعر تدريجيًا وقِس قبل أي قفزة كبيرة، وحدّث بياناتك ثم أعد البحث.</p>`;
       document.querySelectorAll('[data-apply-plan]').forEach(btn => {
         btn.onclick = () => {
           const e = lastSearch && lastSearch[btn.dataset.applyPlan];
@@ -917,7 +917,7 @@
       '<div class="kpi"><small>CAC فعلي</small><b>' + (a.cacActual == null ? '—' : a.cacActual + ' ' + cur) + '</b></div>' +
       '<div class="kpi"><small>اتجاه طلبات/أسبوع</small><b>' + (a.trendOrdersPerWeek == null ? 'يحتاج 3 أسابيع' : (a.trendOrdersPerWeek >= 0 ? '+' : '') + a.trendOrdersPerWeek) + '</b></div>' +
       '</div>' +
-      (a.alerts.length ? a.alerts.map(x => '<p class="loss-line">⚠️ ' + x + '</p>').join('') : '<p class="ok-line">✅ لا تنبيهات حادة من سجلك الحالي.</p>') +
+      (a.alerts.length ? a.alerts.map(x => '<p class="loss-line">تنبيه: ' + x + '</p>').join('') : '<p class="ok-line">✓ لا تنبيهات حادة من سجلك الحالي.</p>') +
       '<p class="note">الخطة من طلبك الشهري المتوقع في تقرير المشروع ÷ 4.33 أسبوعًا؛ إن لم تعمل تقريرًا بعد فالمقارنة غير متاحة والأرقام الفعلية وحدها تظهر.</p>';
   }
   form.addEventListener('submit', e => {
@@ -1199,7 +1199,7 @@
     lastDecision=d; lastReportText=report||'';
     const cover=$('#reportPrintCover'), toc=$('#reportPrintToc');
     if(cover&&d){
-      const when=new Date().toLocaleDateString('ar-EG',{year:'numeric',month:'long',day:'numeric'});
+      const when=new Date().toLocaleDateString('ar-EG-u-nu-latn',{year:'numeric',month:'long',day:'numeric'});
       cover.innerHTML='<div class="print-brand">طوّر شغلك</div><h2>تقرير مشروع<br>'+esc(d.project.business||'نشاطي')+'</h2>'
         +'<p>'+esc([d.project.industry,d.project.city,d.project.country].filter(Boolean).join(' · '))+'</p>'
         +'<p>درجة الجاهزية '+esc(d.readiness)+'/100 — '+esc(d.readinessLabel)+'</p><p>'+esc(when)+'</p>'
@@ -1298,7 +1298,7 @@
         undo.expenses=localStorage.getItem('platform-expenses');
         const all=[...load('platform-expenses',[]),...recs]; save('platform-expenses',all);
         const total=all.reduce((a,r)=>a+(Number(r.amount)||0),0);
-        $('#importStatus').textContent='اتسجلت '+recs.length+' مصروفات؛ إجمالي مصروفاتك المسجلة '+total.toLocaleString('ar-EG')+'. راجعها قبل اعتمادها ثابتًا شهريًا في التقرير.';
+        $('#importStatus').textContent='اتسجلت '+recs.length+' مصروفات؛ إجمالي مصروفاتك المسجلة '+total.toLocaleString('ar-EG-u-nu-latn')+'. راجعها قبل اعتمادها ثابتًا شهريًا في التقرير.';
       }
       save('platform-import-undo',undo);
       $('#importUndoBtn').disabled=false; $('#importApplyBtn').disabled=true;
@@ -1551,7 +1551,8 @@
   if (input) {
     input.addEventListener('input', () => { activeIdx = 0; renderSearch(); });
     input.addEventListener('keydown', e => {
-      if (e.key === 'ArrowDown') { e.preventDefault(); activeIdx = Math.min(searchResults.length - 1, activeIdx + 1); renderSearch(); }
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (dialog && dialog.open) dialog.close(); }
+      else if (e.key === 'ArrowDown') { e.preventDefault(); activeIdx = Math.min(searchResults.length - 1, activeIdx + 1); renderSearch(); }
       else if (e.key === 'ArrowUp') { e.preventDefault(); activeIdx = Math.max(0, activeIdx - 1); renderSearch(); }
       else if (e.key === 'Enter') { e.preventDefault(); openSearchResult(activeIdx); }
     });
@@ -1658,7 +1659,7 @@
   const $ = s => document.querySelector(s);
   const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || 'null') ?? d; } catch (_) { return d; } };
   const esc = v => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-  const fmtVal = c => c.value == null ? '—' : (Number(c.value).toLocaleString('ar-EG') + (c.unit ? ' ' + c.unit : ''));
+  const fmtVal = c => c.value == null ? '—' : (Number(c.value).toLocaleString('ar-EG-u-nu-latn') + (c.unit ? ' ' + c.unit : ''));
 
   function renderDashboard() {
     const body = $('#homeDashboardBody'); if (!body) return;
@@ -1673,7 +1674,7 @@
       return;
     }
     body.innerHTML =
-      (d.example ? '<p class="note">⚠️ المؤشرات دي من المثال المصري التوضيحي المحمّل — استبدله بأرقامك قبل أي قرار.</p>' : '')
+      (d.example ? '<p class="note">تنبيه: المؤشرات دي من المثال المصري التوضيحي المحمّل — استبدله بأرقامك قبل أي قرار.</p>' : '')
       + '<div class="dash-grid">' + d.cards.map(c =>
           '<a class="dash-card state-' + c.state + '" href="' + c.route + '"><small>' + esc(c.label) + '</small>'
           + '<b>' + esc(fmtVal(c)) + '</b><span class="dash-sub">' + esc(c.sub) + '</span></a>').join('') + '</div>'
@@ -1699,7 +1700,7 @@
     const head = '<tr><th>المؤشر</th>' + cmp.columns.map(c => '<th>' + esc(c.label) + '<span class="delta">' + esc(c.date) + '</span></th>').join('') + '</tr>';
     const rows = cmp.rows.map(r => '<tr><th>' + esc(r.label) + '</th>' + r.values.map((v, i) =>
       '<td' + (r.bestIndex === i ? ' class="best" title="الأفضل في هذا الصف"' : '') + '>'
-      + (v == null ? '—' : Number(v).toLocaleString('ar-EG') + (r.unit ? ' ' + esc(r.unit) : '') + (r.bestIndex === i ? ' ✓' : ''))
+      + (v == null ? '—' : Number(v).toLocaleString('ar-EG-u-nu-latn') + (r.unit ? ' ' + esc(r.unit) : '') + (r.bestIndex === i ? ' ✓' : ''))
       + (r.deltas[i] != null ? '<span class="delta">مقابل العمود قبله: ' + (r.deltas[i] >= 0 ? '+' : '') + r.deltas[i] + '</span>' : '')
       + '</td>').join('') + '</tr>').join('');
     box.innerHTML = pickHtml

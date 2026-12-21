@@ -2,13 +2,13 @@
 (function (root) {
   'use strict';
   const TOOLS = [
-    { id: 'plan', icon: '🧭', title: 'خطة عمل كاملة', desc: 'استراتيجية وتسويق وخارطة 90 يومًا لنشاطك', cta: 'أنشئ الخطة' },
-    { id: 'swot', icon: '⚖️', title: 'تحليل فكرة وSWOT', desc: 'نقاط قوة وضعف وفرص وتهديدات وحكم عملي', cta: 'حلّل الفكرة' },
-    { id: 'marketing', icon: '📣', title: 'خطة تسويق ومحتوى', desc: 'قنوات ورسائل وتقويم محتوى 30 يومًا', cta: 'ابنِ خطة التسويق' },
-    { id: 'competitors', icon: '🎯', title: 'دراسة منافسين', desc: 'كيف تتميز وتسعّر وتكسب عميل المنافس', cta: 'ادرس المنافسين' },
-    { id: 'pricing', icon: '💰', title: 'تسعير وهامش ربح', desc: 'سعر مقترح وسيناريوهات ونقطة تعادل', cta: 'احسب التسعير' },
-    { id: 'messages', icon: '✉️', title: 'رسائل عملاء وموردين', desc: 'رسائل جاهزة للإرسال بلهجة مهنية', cta: 'اكتب الرسائل' },
-    { id: 'ask', icon: '💬', title: 'مساعد أسئلة الأعمال', desc: 'اسأل أي سؤال عن تطوير شغلك', cta: 'اسأل المساعد' },
+    { id: 'plan', icon: 'ic-report', title: 'خطة عمل كاملة', desc: 'استراتيجية وتسويق وخارطة 90 يومًا لنشاطك', cta: 'أنشئ الخطة' },
+    { id: 'swot', icon: 'ic-chart', title: 'تحليل فكرة وSWOT', desc: 'نقاط قوة وضعف وفرص وتهديدات وحكم عملي', cta: 'حلّل الفكرة' },
+    { id: 'marketing', icon: 'ic-spark', title: 'خطة تسويق ومحتوى', desc: 'قنوات ورسائل وتقويم محتوى 30 يومًا', cta: 'ابنِ خطة التسويق' },
+    { id: 'competitors', icon: 'ic-search', title: 'دراسة منافسين', desc: 'كيف تتميز وتسعّر وتكسب عميل المنافس', cta: 'ادرس المنافسين' },
+    { id: 'pricing', icon: 'ic-calc', title: 'تسعير وهامش ربح', desc: 'سعر مقترح وسيناريوهات ونقطة تعادل', cta: 'احسب التسعير' },
+    { id: 'messages', icon: 'ic-message', title: 'رسائل عملاء وموردين', desc: 'رسائل جاهزة للإرسال بلهجة مهنية', cta: 'اكتب الرسائل' },
+    { id: 'ask', icon: 'ic-bot', title: 'مساعد أسئلة الأعمال', desc: 'اسأل أي سؤال عن تطوير شغلك', cta: 'اسأل المساعد' },
   ];
   const s = (v, d) => String(v == null ? '' : v).trim() || d || '';
   function ctx(f) {
@@ -598,7 +598,7 @@
   }
   function buildProjectReport(input) {
     const d = decisionEngine(input), p = d.project, cur = p.currency;
-    const money = n => n == null ? 'غير محسوب (بيانات ناقصة)' : `${Number(n).toLocaleString('ar-EG')} ${cur}`;
+    const money = n => n == null ? 'غير محسوب (بيانات ناقصة)' : `${Number(n).toLocaleString('ar-EG-u-nu-latn')} ${cur}`;
     const links = searchLinks(p);
     const linkLines = type => links.filter(x => x.type === type).flatMap(x => x.links.map(l => `- [${l.label}](${l.url})`));
     const weeks = ['تثبيت العرض والسعر فوق خط التعادل وكتابة وعد قيمة واحد','بناء قائمة 30 عميلًا محتملًا والتواصل الشخصي معهم','محتوى قصير يومي: مشكلة/حل/دليل وسعر واضح','طلب عينات من 3 موردين ومقارنة موزونة','عرض افتتاحي محدود وقياس تحويل الاستفسار لبيع','شراكتان مكملتان وتبادل ترشيحات','مراجعة أرقام: هامش ومرتجعات وتكلفة عميل وتعديل قناة ضعيفة','تواصل مع 5 موزعين/وكلاء مرشحين بنموذج التواصل','حملة إعادة استهداف لزوار/سائلين لم يشتروا','تحسين صفحة/كتالوج واتساب وسرعة الرد','عرض للعملاء الحاليين وطلب ترشيحات وشهادات','تفاوض مورد على أجل دفع أو سعر كمية','مراجعة 90 يومًا: ما نجح يضاعف، ما فشل يوقف، وتحديث التقرير'];
@@ -622,7 +622,7 @@
     L.push(`| الحقل | الحالة |`); L.push(`|---|---|`);
     d.confidence.rows.forEach(r=>L.push(`| ${r.label} | ${r.state} |`));
     if(d.confidence.assumptions.length){ L.push(`\nافتراضات منخفضة الثقة:`); d.confidence.assumptions.forEach(a=>L.push(`- ${a}`)); }
-    if(d.warnings.length){ L.push(`\nتحذيرات اتساق (لا تمنع التقرير):`); d.warnings.forEach(w=>L.push(`- ⚠️ ${w}`)); }
+    if(d.warnings.length){ L.push(`\nتحذيرات اتساق (لا تمنع التقرير):`); d.warnings.forEach(w=>L.push(`- تنبيه: ${w}`)); }
     L.push(`- عمق المعالج: **${d.depth.label}** (${d.depth.minutes} تقريبًا) — ${d.depth.adds}. الأعمق يضيف حقولًا فقط ولا يمسح بياناتك.`);
     L.push(`- حزمة قطاع: **${d.sector.label}** (${d.sector.matchedBy}). افتراضات إرشادية منخفضة الثقة للاختبار لا حقائق سوق: مرتجعات ${d.sector.assumptions.returnRatePercent}%، رسوم ${d.sector.assumptions.feePercent}%، احتفاظ ${d.sector.assumptions.holdingRatePercent}%، مهلة ${d.sector.assumptions.leadTimeDays} يوم، تحويل ${d.sector.assumptions.conversionRatePercent}%، مرونة ${d.sector.assumptions.elasticity}. لم تُستبدل أرقامك بها؛ قارن واستبدل بفعليك.`);
     L.push(`- المحاكاة العميقة بملايين الاحتمالات (أسفل وجهة التقرير) تخفض خطأ المعاينة وتقيس التقارب بفاصل ثقة، لكنها لا تصحح مدخلًا مجهولًا أو افتراضًا خاطئًا: دقة التقرير الحقيقية على قد اكتمال البيانات هنا.`);
@@ -647,7 +647,7 @@
     L.push(`|---|---:|---:|---:|---:|---:|---:|---|---:|`);
     d.products.forEach(x=>L.push(`| ${x.name} | ${money(x.price)} | ${money(x.cost)} | ${x.units} | ${money(x.profit)} | ${x.marginPercent==null?'—':x.marginPercent+'%'} | ${money(x.contribution)} | ${x.abc} | ${x.stock} / ${x.stockDays==null?'—':x.stockDays} |`));
     const losers=d.products.filter(x=>x.profit<=0);
-    L.push(losers.length?`- ⚠️ منتجات خاسرة على أرقامك: ${losers.map(x=>x.name).join('، ')} — ارفع سعرها أو اخفض تكلفتها أو أوقفها؛ لا تعوّضها بحجم أكبر.`:'- لا منتج خاسر في القائمة المدخلة.');
+    L.push(losers.length?`- تنبيه: منتجات خاسرة على أرقامك: ${losers.map(x=>x.name).join('، ')} — ارفع سعرها أو اخفض تكلفتها أو أوقفها؛ لا تعوّضها بحجم أكبر.`:'- لا منتج خاسر في القائمة المدخلة.');
     L.push(`- توصية مزيج: ركّز تسويقًا ومخزونًا على A، حسّن B بسعر/تكلفة، وراجع C/الخاسر قبل إعادة طلبه. ABC هنا بالمساهمة الشهرية لا بالإيراد.`);
     if(d.mix){ L.push(`\n### مزيج منتجات مقيد (LP)`); L.push(`| المنتج | وحدات مقترحة/شهر | مساهمة | إنفاق مخزون |`); L.push(`|---|---:|---:|---:|`);
       d.mix.plan.forEach(x=>L.push(`| ${x.name} | ${x.units} | ${money(x.contribution)} | ${money(x.spend)} |`));
@@ -1282,7 +1282,7 @@
     return '<svg class="chart-svg" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+escHtml(o.title||'رسم بياني')+'" preserveAspectRatio="xMidYMid meet"><desc>'+escHtml(desc)+'</desc>'
       +'<line x1="'+L+'" y1="'+zeroY.toFixed(1)+'" x2="'+(W-R)+'" y2="'+zeroY.toFixed(1)+'" stroke="currentColor" opacity=".35"/>'
       +(pts.length?'<path d="'+line+'" fill="none" stroke="#22d3ee" stroke-width="3" stroke-linejoin="round"/>':'')
-      +dots+labels+'<text x="'+L+'" y="16" font-size="12" fill="currentColor">'+escHtml((o.title||'')+(o.unit?' ('+o.unit+')':''))+'</text></svg>'
+      +dots+labels+'<text x="'+(W-R)+'" y="16" text-anchor="start" font-size="12" font-weight="700" fill="currentColor">'+escHtml((o.title||'')+(o.unit?' ('+o.unit+')':''))+'</text></svg>'
       +'<p class="chart-alt">'+escHtml(desc||'لا بيانات للرسم بعد')+'</p>';
   }
   function chartBarsSvg(items,opts){
@@ -1297,7 +1297,7 @@
         +'<text x="'+cx.toFixed(1)+'" y="'+Math.max(14,top-5).toFixed(1)+'" text-anchor="middle" font-size="10.5" fill="currentColor">'+escHtml(x.value)+'</text>'; }).join('');
     return '<svg class="chart-svg" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+escHtml(o.title||'رسم أعمدة')+'" preserveAspectRatio="xMidYMid meet"><desc>'+escHtml(desc)+'</desc>'
       +'<line x1="'+L+'" y1="'+zeroY.toFixed(1)+'" x2="'+(W-R)+'" y2="'+zeroY.toFixed(1)+'" stroke="currentColor" opacity=".35"/>'+bars
-      +'<text x="'+L+'" y="16" font-size="12" fill="currentColor">'+escHtml((o.title||'')+(o.unit?' ('+o.unit+')':''))+'</text></svg>'
+      +'<text x="'+(W-R)+'" y="16" text-anchor="start" font-size="12" font-weight="700" fill="currentColor">'+escHtml((o.title||'')+(o.unit?' ('+o.unit+')':''))+'</text></svg>'
       +'<p class="chart-alt">'+escHtml(desc||'لا بيانات للرسم بعد')+'</p>';
   }
   // ===== تجربة بائع موجهة وملاحظات بلا إرسال =====
@@ -1499,9 +1499,9 @@
     const parts=['تغيّر: '+changedText+'.',
       'خط التعادل '+before.breakEven+' ← '+after.breakEven+' '+cur+' ('+(deltaBreakEven>=0?'+':'')+deltaBreakEven+')،',
       'الهامش '+before.marginPercent+'% ← '+after.marginPercent+'%.'];
-    if(crossedToLoss)parts.push('⚠️ سعرك صار تحت التعادل: كل بيعة تخسر '+Math.abs(after.profit)+' '+cur+'.');
-    else if(recovered)parts.push('✅ خرجت من الخسارة: ربح البيعة الآن '+after.profit+' '+cur+'.');
-    else if(after.losing)parts.push('⚠️ ما زلت تحت التعادل بخسارة '+Math.abs(after.profit)+' '+cur+' للبيعة.');
+    if(crossedToLoss)parts.push('تنبيه: سعرك صار تحت التعادل: كل بيعة تخسر '+Math.abs(after.profit)+' '+cur+'.');
+    else if(recovered)parts.push('✓ خرجت من الخسارة: ربح البيعة الآن '+after.profit+' '+cur+'.');
+    else if(after.losing)parts.push('تنبيه: ما زلت تحت التعادل بخسارة '+Math.abs(after.profit)+' '+cur+' للبيعة.');
     if(priceForSameMargin&&priceForSameMargin!==Number(next.sellPrice))
       parts.push('لاستعادة هامشك السابق سعّر حول '+priceForSameMargin+' '+cur+' (أو '+priceForSameProfit+' '+cur+' لنفس ربح البيعة) — جرّب تدريجيًا وقِس الطلب.');
     return {level,changed,changedText,before,after,deltaBreakEven,deltaMargin,
