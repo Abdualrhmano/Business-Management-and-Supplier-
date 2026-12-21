@@ -328,15 +328,68 @@
       criteria.map(([k, label]) => `<label>${label}<input name="sup${i}${k}" type="number" inputmode="numeric" min="0" max="5" step="1" placeholder="1–5"></label>`).join('');
     rowsBox.appendChild(row);
   }
-  // منتجات متعددة حتى 5
+  // منتجات حتى 30: بطاقات قابلة للطي/تكرار/حذف وبحث وفرز
   const productBox = $('#productRows');
-  if (productBox) for (let i = 0; i < 5; i++) {
-    const row = document.createElement('div'); row.className = 'product-row';
-    row.innerHTML = `<label>منتج ${i + 1}<input name="prod${i}name" placeholder="اسم المنتج" autocomplete="off"></label>` +
-      [['price','سعر'],['cost','تكلفة'],['units','وحدات/شهر'],['stock','مخزون']].map(([k,label]) =>
-        `<label>${label}<input name="prod${i}${k}" type="number" inputmode="decimal" min="0" step="any"></label>`).join('');
-    productBox.appendChild(row);
+  const MAX_PRODUCTS = 30;
+  function productCard(prod) {
+    const d = document.createElement('details'); d.className = 'product-card';
+    const v = prod || {};
+    d.innerHTML = `<summary><span class="product-card-title"></span><span class="note product-card-meta"></span></summary>
+      <div class="product-row">
+        <label>الاسم<input data-pfield="name" placeholder="اسم المنتج" autocomplete="off"></label>
+        <label>سعر<input data-pfield="price" type="number" inputmode="decimal" min="0" step="any"></label>
+        <label>تكلفة<input data-pfield="cost" type="number" inputmode="decimal" min="0" step="any"></label>
+        <label>وحدات/شهر<input data-pfield="units" type="number" inputmode="decimal" min="0" step="any"></label>
+        <label>مخزون<input data-pfield="stock" type="number" inputmode="decimal" min="0" step="any"></label>
+      </div>
+      <div class="actions">
+        <button class="btn btn-ghost btn-small" type="button" data-paction="duplicate">تكرار</button>
+        <button class="btn btn-ghost btn-small" type="button" data-paction="delete">حذف</button>
+      </div>`;
+    ['name','price','cost','units','stock'].forEach(k => { const el=d.querySelector(`[data-pfield="${k}"]`); if (v[k] != null && v[k] !== '') el.value=v[k]; });
+    const refresh=()=>{ const name=d.querySelector('[data-pfield="name"]').value.trim();
+      const idx=[...productBox.children].indexOf(d)+1;
+      d.querySelector('.product-card-title').textContent=name||('منتج '+idx);
+      const price=Number(d.querySelector('[data-pfield="price"]').value)||0, units=Number(d.querySelector('[data-pfield="units"]').value)||0;
+      d.querySelector('.product-card-meta').textContent=price?('سعر '+price+' · '+units+' وحدة/شهر'):''; };
+    d.addEventListener('input', refresh);
+    d.querySelector('[data-paction="delete"]').onclick=()=>{ d.remove(); updateProductCount(); collect(); };
+    d.querySelector('[data-paction="duplicate"]').onclick=()=>{ if(productBox.children.length>=MAX_PRODUCTS){updateProductCount('وصلت حد 30 منتجًا.');return;}
+      const copy=readProductCard(d); copy.name=(copy.name||'منتج')+' (نسخة)'; const c=productCard(copy); d.after(c); updateProductCount(); collect(); };
+    refresh();
+    return d;
   }
+  function readProductCard(d) {
+    const get=k=>d.querySelector(`[data-pfield="${k}"]`).value;
+    return { name:get('name')||'', price:Number(get('price'))||0, cost:Number(get('cost'))||0, units:Number(get('units'))||0, stock:Number(get('stock'))||0 };
+  }
+  function updateProductCount(msg) {
+    const n=productBox?productBox.children.length:0;
+    const el=$('#productCount'); if(el) el.textContent=msg||(n+' / 30 منتجًا');
+    const add=$('#addProductBtn'); if(add) add.disabled=n>=MAX_PRODUCTS;
+  }
+  function setProducts(list) {
+    if(!productBox) return;
+    productBox.innerHTML='';
+    (list||[]).slice(0,MAX_PRODUCTS).forEach(prod=>productBox.appendChild(productCard(prod)));
+    if(!productBox.children.length) productBox.appendChild(productCard({}));
+    updateProductCount();
+  }
+  setProducts([]);
+  const addProductBtn=$('#addProductBtn');
+  if(addProductBtn) addProductBtn.onclick=()=>{ if(productBox.children.length>=MAX_PRODUCTS){updateProductCount('وصلت حد 30 منتجًا.');return;}
+    const c=productCard({}); c.open=true; productBox.appendChild(c); updateProductCount(); c.querySelector('[data-pfield="name"]').focus(); };
+  const productSearch=$('#productSearch');
+  if(productSearch) productSearch.addEventListener('input',()=>{ const q=productSearch.value.trim();
+    [...productBox.children].forEach(d=>{ d.hidden=!!q && !readProductCard(d).name.includes(q); }); });
+  const productSort=$('#productSort');
+  if(productSort) productSort.addEventListener('change',()=>{ const mode=productSort.value; if(mode==='manual')return;
+    const cards=[...productBox.children];
+    cards.sort((a,b)=>{ const x=readProductCard(a),y=readProductCard(b);
+      if(mode==='name') return x.name.localeCompare(y.name,'ar');
+      if(mode==='units') return y.units-x.units;
+      return (y.price-y.cost)*y.units-(x.price-x.cost)*x.units; });
+    cards.forEach(c=>productBox.appendChild(c)); collect(); });
   // «مش عارف» لكل حقل رقمي أساسي — لا يمنع الإكمال
   const NUMERIC_FIELDS = ['capital','marketingBudget','sellPrice','productCost','packaging','shipping','adPerSale','fixedMonthly','feePercent','feeFixed','returnRatePercent','monthlyDemand','currentStock','capacity','leadTimeDays','orderCost','holdingRatePercent'];
   NUMERIC_FIELDS.forEach(name => {
@@ -353,11 +406,20 @@
     const el = form.elements[k]; if (el && v != null && v !== '') el.value = v;
   }
   NUMERIC_FIELDS.forEach(name => { const c = form.elements['unknown_' + name]; if (c && Array.isArray(saved.unknownFields)) c.checked = saved.unknownFields.includes(name); });
-  if (Array.isArray(saved.products)) saved.products.forEach((prod, i) => {
-    [['name','name'],['price','price'],['cost','cost'],['units','units'],['stock','stock']].forEach(([k]) => {
-      const el = form.elements[`prod${i}${k}`]; if (el && prod[k] != null && prod[k] !== '') el.value = prod[k];
-    });
-  });
+  if (Array.isArray(saved.products) && saved.products.length) setProducts(saved.products);
+  if (form.elements.hijriEnabled) form.elements.hijriEnabled.checked = saved.hijriEnabled === true || saved.hijriEnabled === 'on';
+  // أعماق المعالج: الأعمق يظهر حقولًا إضافية فقط، والقيم المخفية تبقى محفوظة
+  const DEPTH_RANK = { quick:0, standard:1, full:2 };
+  function applyDepth() {
+    const depth = (form.elements.depth && form.elements.depth.value) || 'standard';
+    const rank = DEPTH_RANK[depth] ?? 1;
+    form.querySelectorAll('[data-min-depth]').forEach(el => { el.hidden = (DEPTH_RANK[el.dataset.minDepth] ?? 0) > rank; });
+    const plan = PlatformCore.wizardDepthPlan(depth);
+    const note = $('#depthNote');
+    if (note) note.textContent = plan.label + ' (' + plan.minutes + '): ' + plan.adds + '. الأعمق يضيف حقولًا فقط ولا يمسح بياناتك، والحفظ تلقائي.';
+  }
+  if (form.elements.depth) form.elements.depth.addEventListener('change', () => { applyDepth(); collect(); });
+  applyDepth();
   function collect() {
     const o = Object.fromEntries(new FormData(form).entries());
     o.supplierCandidates = [0, 1, 2].map(i => ({
@@ -366,11 +428,8 @@
       leadTime: Number(o[`sup${i}leadTime`]) || 0, reliability: Number(o[`sup${i}reliability`]) || 0,
       payment: Number(o[`sup${i}payment`]) || 0,
     })).filter(c => c.name.trim());
-    o.products = [0,1,2,3,4].map(i => ({
-      name: o[`prod${i}name`] || '', price: Number(o[`prod${i}price`]) || 0,
-      cost: Number(o[`prod${i}cost`]) || 0, units: Number(o[`prod${i}units`]) || 0,
-      stock: Number(o[`prod${i}stock`]) || 0,
-    })).filter(x => x.name.trim() || x.price > 0);
+    o.products = productBox ? [...productBox.children].slice(0,30).map(readProductCard).filter(x => x.name.trim() || x.price > 0) : [];
+    o.hijriEnabled = !!(form.elements.hijriEnabled && form.elements.hijriEnabled.checked);
     o.unknownFields = NUMERIC_FIELDS.filter(name => { const c = form.elements['unknown_' + name]; return c && c.checked; });
     save(PROJECT, o);
     return o;
@@ -389,10 +448,7 @@
     if (imp.productCost) form.elements.productCost.value = imp.productCost;
     if (imp.currentStock) form.elements.currentStock.value = imp.currentStock;
     if (imp.suppliersText) form.elements.suppliers.value = imp.suppliersText;
-    imp.products.forEach((prod, i) => {
-      const set = (k, v) => { const el = form.elements[`prod${i}${k}`]; if (el) el.value = v; };
-      set('name', prod.name); set('price', prod.price); set('cost', prod.cost); set('stock', prod.stock);
-    });
+    if (imp.products.length) setProducts(imp.products);
     collect();
     status.textContent = `استوردت محليًا ${imp.products.length} منتجًا ومخزونًا وموردين من أداة المحل — راجع وحدات/شهر لكل منتج.`;
   };
@@ -773,4 +829,75 @@
   }
   window.addEventListener('hashchange', () => applyRoute(true));
   applyRoute(false);
+})();
+
+
+// ===== نسخ احتياطي مشفر + PWA آمن (هيكل فقط) =====
+(function () {
+  'use strict';
+  const $ = s => document.querySelector(s);
+  const BACKUP_KEYS = ['platform-profile','platform-products','platform-events','platform-results','platform-form','platform-project','platform-report-versions','platform-weekly-log','shop-manager-v1','shop-openrouter-model'];
+  function collectBackup() {
+    const entries = {};
+    BACKUP_KEYS.forEach(k => { const v = localStorage.getItem(k); if (v != null) entries[k] = v; });
+    return { app:'tawwar-shoghlak', version:1, createdAt:new Date().toISOString(), entries };
+  }
+  function download(name, text) {
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob([text],{type:'application/json;charset=utf-8'}));
+    a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  }
+  const status=$('#backupStatus');
+  const exportBtn=$('#backupExportBtn'), plainBtn=$('#backupPlainBtn'), importBtn=$('#backupImportBtn');
+  if (exportBtn) exportBtn.onclick=async()=>{
+    const pw=$('#backupPassword').value;
+    try { const enc=await PlatformCore.encryptBackup(collectBackup(), pw);
+      download('tawwar-backup-encrypted.json', JSON.stringify(enc,null,2));
+      status.className='note ok'; status.textContent='اتصدّرت نسخة مشفرة. احفظ كلمة السر منفصلة؛ بدونها لا تُفتح.';
+    } catch(e){ status.textContent=e.message; }
+    $('#backupPassword').value='';
+  };
+  if (plainBtn) plainBtn.onclick=()=>{
+    if(!confirm('النسخة غير المشفرة تحتوي بيانات نشاطك ومحلك مقروءة لأي من يملك الملف. تصديرها رغم ذلك؟')) return;
+    download('tawwar-backup-PLAIN.json', JSON.stringify(collectBackup(),null,2));
+    status.textContent='اتصدّرت نسخة غير مشفرة — خزّنها في مكان آمن فقط.';
+  };
+  if (importBtn) importBtn.onclick=async()=>{
+    const file=$('#backupFile').files[0];
+    if(!file){ status.textContent='اختر ملف النسخة أولًا.'; return; }
+    try {
+      const parsed=JSON.parse(await file.text());
+      let data;
+      if(parsed && parsed.format===PlatformCore.BACKUP_FORMAT) data=await PlatformCore.decryptBackup(parsed,$('#backupPassword').value);
+      else if(parsed && parsed.app==='tawwar-shoghlak' && parsed.entries) { if(!confirm('هذا ملف غير مشفر. استيراده؟')) return; data=parsed; }
+      else throw new Error('ملف غير معروف — لم يتغير أي شيء');
+      if(!data || data.app!=='tawwar-shoghlak' || !data.entries || typeof data.entries!=='object') throw new Error('محتوى نسخة غير صالح — لم يتغير أي شيء');
+      const keys=Object.keys(data.entries).filter(k=>BACKUP_KEYS.includes(k));
+      if(!confirm('سيُستبدل '+keys.length+' مفتاح بيانات محليًا من النسخة. تكمل؟')) return;
+      // تحقق كامل قبل أي كتابة حتى لا تفسد بيانات حالية
+      keys.forEach(k=>{ if(typeof data.entries[k]!=='string') throw new Error('قيمة تالفة في النسخة — لم يتغير أي شيء'); });
+      keys.forEach(k=>localStorage.setItem(k,data.entries[k]));
+      status.className='note ok'; status.textContent='اتستوردت النسخة. جارٍ إعادة التحميل لتظهر بياناتك…';
+      setTimeout(()=>location.reload(),600);
+    } catch(e){ status.textContent=e.message||'تعذر الاستيراد — لم يتغير أي شيء'; }
+    $('#backupPassword').value='';
+  };
+  // PWA: تسجيل عامل خدمة يخزن هيكل المنصة فقط
+  let deferredInstall=null;
+  window.addEventListener('beforeinstallprompt', e=>{ e.preventDefault(); deferredInstall=e;
+    const b=$('#installBtn'); if(b) b.hidden=false; });
+  const installBtn=$('#installBtn');
+  if(installBtn) installBtn.onclick=async()=>{ if(!deferredInstall) return;
+    deferredInstall.prompt(); const choice=await deferredInstall.userChoice.catch(()=>null);
+    deferredInstall=null; installBtn.hidden=true;
+    const n=$('#pwaNote'); if(n) n.textContent=choice&&choice.outcome==='accepted'?'اتثبتت المنصة على جهازك.':'لم يتم التثبيت؛ تقدر تثبتها لاحقًا من قائمة المتصفح.'; };
+  if('serviceWorker' in navigator && location.protocol!=='file:') {
+    window.addEventListener('load',()=>{
+      navigator.serviceWorker.register('sw.js').then(reg=>{
+        reg.addEventListener('updatefound',()=>{ const sw=reg.installing; if(!sw) return;
+          sw.addEventListener('statechange',()=>{ if(sw.state==='installed' && navigator.serviceWorker.controller){
+            const n=$('#pwaNote'); if(n) n.textContent='فيه تحديث جديد للمنصة — أعد التحميل لاستخدامه، بياناتك المحلية كما هي.'; } }); });
+      }).catch(()=>{});
+    });
+  }
 })();

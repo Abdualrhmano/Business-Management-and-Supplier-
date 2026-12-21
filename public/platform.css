@@ -346,3 +346,14 @@ dialog h2{margin-top:0}
 .plan-card ul{margin:0 0 12px;padding-inline-start:18px;line-height:1.9}
 @media(max-width:760px){.sim-controls,.plan-cards{grid-template-columns:1fr}}
 @media print{body.printing-report .sim-panel{display:none!important}}
+
+/* أعماق المعالج وبطاقات منتجات حتى 30 */
+.depth-bar{display:flex;gap:14px;align-items:end;flex-wrap:wrap;background:rgba(0,0,0,.24);border:1px solid var(--line);border-radius:var(--r-md);padding:14px;margin-bottom:16px}
+.depth-bar label{flex:1 1 260px;margin:0}
+.depth-bar .note{flex:2 1 260px;margin:0}
+.product-controls{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) auto auto;gap:10px;align-items:end;margin:10px 0}
+.product-controls label{margin:0}
+.product-card{background:rgba(0,0,0,.24);border:1px solid var(--line);border-radius:var(--r-md);padding:6px 14px 12px}
+.product-card summary{cursor:pointer;min-height:48px;display:flex;gap:12px;align-items:center;justify-content:space-between;font-weight:800}
+.product-card .product-row{border:0;background:transparent;padding:6px 0}
+@media(max-width:700px){.product-controls{grid-template-columns:1fr 1fr}}

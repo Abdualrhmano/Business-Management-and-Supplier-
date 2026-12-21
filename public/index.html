@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>طوّر شغلك — احسب سعرك، ابعت رسالتك، خطط أسبوعك</title>
 <meta name="description" content="عقل التسعير والهامش للبائع العربي الصغير: حاسبة سعر بالجنيه، رسائل واتساب جاهزة، وخطة أسبوعية — بالعربي ومن غير تسجيل.">
+<meta name="theme-color" content="#070d1f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="stylesheet" href="platform.css">
 </head>
 <body>
@@ -269,12 +275,30 @@
         </ol>
         <div class="wizard-progress" aria-hidden="true"><div id="wizardBar"></div></div>
         <form id="reportForm">
+          <div class="depth-bar" role="group" aria-label="عمق المعالج">
+            <label>عمق المعالج
+              <select name="depth" id="wizardDepth">
+                <option value="quick">سريع — أساسيات (~10 دقائق)</option>
+                <option value="standard" selected>قياسي — سوق وموردون وموسمية (~20 دقيقة)</option>
+                <option value="full">كامل — صنع أم شراء وتفاصيل (45+ دقيقة)</option>
+              </select>
+            </label>
+            <p class="note" id="depthNote">الأعمق يضيف حقولًا فقط ولا يمسح بياناتك. الحفظ تلقائي وتقدر تستأنف.</p>
+          </div>
           <fieldset class="wizard-step" data-step="1">
             <legend>بيانات النشاط أو الشركة</legend>
             <div class="actions"><button class="btn btn-ghost btn-small" id="importShopBtn" type="button">استيراد من أداة المحل المحلية</button><span class="note" id="importShopStatus" role="status"></span></div>
             <div class="row">
               <label>اسم المشروع / الشركة<input name="business" placeholder="مثال: بوتيك نور" autocomplete="off"></label>
               <label>القطاع<input name="industry" placeholder="مثال: ملابس حريمي" autocomplete="off"></label>
+              <label>حزمة القطاع <small>(افتراضات إرشادية منخفضة الثقة)</small>
+                <select name="sectorPack">
+                  <option value="auto">تلقائي من القطاع/المنتج</option>
+                  <option value="online">بيع أونلاين</option><option value="food">أغذية</option>
+                  <option value="beauty">تجميل وعناية</option><option value="clothing">ملابس</option>
+                  <option value="craft">حرفي/تصنيع خفيف</option><option value="services">خدمات</option>
+                </select>
+              </label>
             </div>
             <div class="row">
               <label>المنتج أو الخدمة الأساسية<input name="product" placeholder="مثال: فستان صيفي" autocomplete="off"></label>
@@ -316,14 +340,23 @@
               <label>رسوم ثابتة<input name="feeFixed" type="number" inputmode="decimal" min="0" step="any" value="5"></label>
             </div>
             <label>نسبة مرتجعات متوقعة %<input name="returnRatePercent" type="number" inputmode="decimal" min="0" step="any" value="10"></label>
-            <h3 class="hist-title">منتجاتك حتى 5 <small>(اختياري — اقتصاديات وABC لكل منتج)</small></h3>
+            <h3 class="hist-title">منتجاتك حتى 30 <small>(بطاقات قابلة للطي — اقتصاديات وABC وLP ومحاكاة مزيج)</small></h3>
+            <div class="product-controls">
+              <label>بحث منتج<input id="productSearch" placeholder="ابحث بالاسم…" autocomplete="off"></label>
+              <label>فرز
+                <select id="productSort"><option value="manual">يدوي</option><option value="name">الاسم</option><option value="units">وحدات/شهر</option><option value="contribution">مساهمة تقريبية</option></select>
+              </label>
+              <button class="btn btn-ghost btn-small" id="addProductBtn" type="button">+ أضف منتجًا</button>
+              <span class="note" id="productCount" role="status"></span>
+            </div>
+            <p class="note">حد أداء معلن: 30 منتجًا كحد أقصى؛ LP والمحاكاة يعملان عليها مجمعة، وبحث أفضل خطة يبقى في عامل خلفي فلا يجمد الواجهة.</p>
             <div class="product-rows" id="productRows"></div>
           </fieldset>
           <fieldset class="wizard-step" data-step="3" hidden>
             <legend>السوق والعميل والمنافسون</legend>
             <label>العميل المستهدف بدقة<input name="audience" placeholder="مثال: سيدات 25–40 في القاهرة يشترين أونلاين" autocomplete="off"></label>
             <label>قنوات البيع الحالية<input name="channels" placeholder="مثال: واتساب وإنستجرام ومحل صغير" autocomplete="off"></label>
-            <label>المنافسون كما تعرفهم<textarea name="competitors" rows="3" placeholder="أسماء أو أنواع منافسين وأسعارهم ونقاط قوتهم كما تعرفها أنت…"></textarea></label>
+            <label data-min-depth="standard">المنافسون كما تعرفهم<textarea name="competitors" rows="3" placeholder="أسماء أو أنواع منافسين وأسعارهم ونقاط قوتهم كما تعرفها أنت…"></textarea></label>
             <label>طلب شهري متوقع (وحدة)<input name="monthlyDemand" type="number" inputmode="decimal" min="0" step="any" value="300"></label>
             <div class="row">
               <label>هدف وحدات 90 يومًا<input name="goalUnits" type="number" inputmode="decimal" min="0" step="any" placeholder="900"></label>
@@ -332,12 +365,22 @@
             <div class="row">
               <label>متوسط طلبات العميل الواحد<input name="repeatOrders" type="number" inputmode="decimal" min="0" step="any" placeholder="1"></label>
               <label>الموسمية
-                <select name="seasonality"><option>ثابتة</option><option>صيفية</option><option>شتوية</option><option>رمضانية/مواسم</option></select>
+                <select name="seasonality"><option>ثابتة</option><option>صيفية</option><option>شتوية</option><option>قطاعية</option><option>هجرية (رمضان/عيدان)</option><option>رمضانية/مواسم</option></select>
               </label>
             </div>
             <div class="row">
               <label>مبيعات شهرية فعلية سابقة <small>(وحدات، مفصولة بفواصل — لتوقع التمهيد الأسي)</small><input name="salesHistory" placeholder="مثال: 200, 220, 260, 300" autocomplete="off"></label>
               <label>مرونة سعر الطلب <small>(سالبة، اختياري — افتراضي −1.2)</small><input name="elasticity" type="number" inputmode="decimal" step="any" placeholder="-1.2"></label>
+            </div>
+            <div data-min-depth="standard">
+              <h3 class="hist-title">موسمية هجرية <small>(رمضان/عيدان — أم القرى عبر Intl)</small></h3>
+              <label class="unknown-toggle"><input type="checkbox" name="hijriEnabled"> طبّق الموسمية الهجرية في توقع 12 شهرًا</label>
+              <div class="row">
+                <label>بداية التوقع <small>(شهر-سنة)</small><input name="forecastStart" type="month"></label>
+                <label>أثر رمضان على الطلب %<input name="ramadanBoostPercent" type="number" inputmode="decimal" step="any" placeholder="مثال: 30 أو -20"></label>
+                <label>أثر العيدين على الطلب %<input name="eidBoostPercent" type="number" inputmode="decimal" step="any" placeholder="مثال: 20"></label>
+              </div>
+              <p class="note">صفر = لا أثر مفترض. النسبة من خبرتك/مبيعاتك، ليست حقيقة سوق.</p>
             </div>
           </fieldset>
           <fieldset class="wizard-step" data-step="4" hidden>
@@ -355,14 +398,36 @@
               <label>ميزانية مخزون متاحة <small>(للمزيج وإعادة التموين)</small><input name="inventoryBudget" type="number" inputmode="decimal" min="0" step="any" placeholder="30000"></label>
               <label>مستوى خدمة مستهدف %<input name="serviceLevelPercent" type="number" inputmode="decimal" min="50" max="99" step="any" value="95"></label>
             </div>
+            <div data-min-depth="full">
+              <h3 class="hist-title">صنع أم شراء <small>(عمق كامل — تعادل حجم وجودة ومخاطرة)</small></h3>
+              <div class="row">
+                <label>تكلفة صنع وحدة<input name="makeUnitCost" type="number" inputmode="decimal" min="0" step="any" placeholder="120"></label>
+                <label>تكلفة شراء وحدة <small>(فارغ = تكلفة المنتج)</small><input name="buyUnitCost" type="number" inputmode="decimal" min="0" step="any" placeholder="180"></label>
+              </div>
+              <div class="row">
+                <label>ثابت شهري للصنع<input name="makeFixedMonthly" type="number" inputmode="decimal" min="0" step="any" placeholder="10000"></label>
+                <label>ثابت شهري للشراء<input name="buyFixedMonthly" type="number" inputmode="decimal" min="0" step="any" placeholder="0"></label>
+              </div>
+              <div class="row">
+                <label>طاقة صنع شهرية<input name="makeCapacity" type="number" inputmode="decimal" min="0" step="any"></label>
+                <label>عيوب صنع %<input name="makeDefectPercent" type="number" inputmode="decimal" min="0" step="any"></label>
+                <label>عيوب شراء %<input name="buyDefectPercent" type="number" inputmode="decimal" min="0" step="any"></label>
+              </div>
+              <div class="row">
+                <label>جودة صنع /5<input name="makeQualityScore" type="number" inputmode="decimal" min="0" max="5" step="any"></label>
+                <label>جودة شراء /5<input name="buyQualityScore" type="number" inputmode="decimal" min="0" max="5" step="any"></label>
+                <label>مخاطرة صنع /5<input name="makeRiskScore" type="number" inputmode="decimal" min="0" max="5" step="any"></label>
+                <label>مخاطرة شراء /5<input name="buyRiskScore" type="number" inputmode="decimal" min="0" max="5" step="any"></label>
+              </div>
+            </div>
             <label>الموردون الحاليون<textarea name="suppliers" rows="2" placeholder="من يورّد لك الآن وشروطه ومشاكله…"></textarea></label>
-            <h3 class="hist-title">قيّم موردين مرشحين <small>(اختياري، 1–5 لكل معيار)</small></h3>
-            <div class="supplier-rows" id="supplierRows"></div>
+            <h3 class="hist-title" data-min-depth="standard">قيّم موردين مرشحين <small>(اختياري، 1–5 لكل معيار)</small></h3>
+            <div class="supplier-rows" id="supplierRows" data-min-depth="standard"></div>
           </fieldset>
           <fieldset class="wizard-step" data-step="5" hidden>
             <legend>هدف 90 يومًا والقيود</legend>
             <label>هدفك خلال 90 يومًا<input name="goal90" placeholder="مثال: بيع 900 قطعة بهامش فوق 20%" autocomplete="off"></label>
-            <label>قيودك الحقيقية<textarea name="constraints" rows="3" placeholder="سيولة، وقت، مساحة تخزين، مورد وحيد، موسمية…"></textarea></label>
+            <label data-min-depth="full">قيودك الحقيقية<textarea name="constraints" rows="3" placeholder="سيولة، وقت، مساحة تخزين، مورد وحيد، موسمية…"></textarea></label>
             <p class="note">بياناتك تُحفظ في متصفحك فقط لتستأنف لاحقًا، والتقرير يُبنى محليًا دون مفتاح. النسخة الذكية الاختيارية تحسّن الصياغة فقط ولا تغيّر رقمًا.</p>
           </fieldset>
           <div class="actions wizard-actions">
@@ -544,7 +609,22 @@
           <div class="panel advanced-panel">
             <p>التوليد الذكي يعمل من خادم المنصة الخلفي والمفتاح سر مشفر على الخادم لا يصل لمتصفحك. كل الأدوات الأساسية تعمل أيضًا دون أي مفتاح بقوالب محلية. لو عندك مفتاح OpenRouter خاص وعايز تستخدمه بدل ذكاء المنصة، احفظه هنا اختياريًا — يبقى في متصفحك فقط.</p>
             <button id="keyBtn" class="btn btn-ghost" type="button">🔑 إعداد المفتاح</button>
+            <button id="installBtn" class="btn btn-ghost" type="button" hidden>📲 ثبّت المنصة على جهازك</button>
+            <p class="note" id="pwaNote" role="status"></p>
             <p class="note" id="eventsNote"></p>
+            <hr>
+            <h3>نسخ احتياطي لكل بيانات المنصة المحلية</h3>
+            <p>النسخة المشفرة بكلمة سرك (AES-GCM + PBKDF2 محليًا): كلمة السر لا تُخزن ولا تُرسل، ولو نسيتها لا يمكن فتح النسخة. الاستيراد يستبدل بيانات المنصة المحلية بعد تأكيد، وكلمة خاطئة تفشل دون تغيير أي شيء. مفتاح OpenRouter الخاص لا يدخل النسخة أبدًا.</p>
+            <div class="row">
+              <label>كلمة سر النسخة <small>(8 أحرف فأكثر)</small><input id="backupPassword" type="password" autocomplete="new-password"></label>
+              <label>استيراد نسخة<input id="backupFile" type="file" accept=".json,application/json"></label>
+            </div>
+            <div class="actions">
+              <button id="backupExportBtn" class="btn btn-primary" type="button">صدّر نسخة مشفرة</button>
+              <button id="backupPlainBtn" class="btn btn-ghost" type="button">صدّر غير مشفرة (غير آمنة)</button>
+              <button id="backupImportBtn" class="btn btn-ghost" type="button">استورد النسخة المختارة</button>
+            </div>
+            <p class="note" id="backupStatus" role="status"></p>
           </div>
         </div>
       </details>

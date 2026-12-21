@@ -245,3 +245,77 @@ const simReport = P.buildProjectReport(simProj);
 assert.strictEqual((simReport.match(/^## \d+\)/gm) || []).length, 23, 'still 23 sections after sim panel');
 assert.ok(simReport.includes('محاكاة ملايين الاحتمالات') && simReport.includes('لا تصحح'), 'report mentions deep sim and honesty limit');
 console.log('million-simulation: all tests passed');
+
+// ===== دفعة خطة Claude المؤجلة: أعماق/30 منتجًا/قطاعات/صنع-شراء/هجرية/نسخ مشفر/PWA =====
+assert.deepStrictEqual(Object.keys(P.WIZARD_DEPTHS), ['quick','standard','full'], 'three wizard depths');
+assert.ok(P.wizardDepthPlan('full').adds.includes('صنع'), 'full depth adds make-buy');
+assert.strictEqual(P.wizardDepthPlan('bogus').id, 'standard', 'depth fallback standard');
+assert.strictEqual(P.normalizeProject({ depth:'quick' }).depth, 'quick');
+assert.strictEqual(P.normalizeProject({}).depth, 'standard', 'old data defaults standard');
+// 30 منتجًا: اقتصاديات وABC وLP ضمن قيود
+const manyProducts = Array.from({length:35}, (_,i)=>({name:'منتج '+(i+1), price:200+i*10, cost:80+i*3, units:10+i, stock:20}));
+const manyProj = { ...algoProj, products:manyProducts, capacity:1000, inventoryBudget:100000 };
+const manyDec = P.decisionEngine(manyProj);
+assert.strictEqual(manyDec.products.length, 30, 'products capped at 30: '+manyDec.products.length);
+assert.ok(manyDec.products.some(x=>x.abc==='A') && manyDec.products.every(x=>['A','B','C','خاسر'].includes(x.abc)), 'ABC over 30');
+assert.ok(manyDec.mix && manyDec.mix.totalUnits <= 1000+0.01 && manyDec.mix.totalSpend <= 100000+0.01, 'LP constraints with 30 products');
+assert.strictEqual(P.importShopData({products:manyProducts}).products.length, 30, 'shop import up to 30');
+// قطاعات
+assert.deepStrictEqual(Object.keys(P.SECTOR_PACKS), ['online','food','beauty','clothing','craft','services'], 'six sector packs');
+for (const pack of Object.values(P.SECTOR_PACKS)) {
+  assert.ok(pack.customerSegments.length && pack.supplierCategories.length && pack.distributorTypes.length, pack.id+' taxonomy');
+  assert.ok(pack.searchTemplates.customers.length && pack.searchTemplates.suppliers.length, pack.id+' search templates');
+  assert.ok(pack.monthlyFactors.length===12, pack.id+' seasons');
+}
+assert.strictEqual(P.sectorPackFor({industry:'ملابس حريمي'}).id, 'clothing', 'sector inferred clothing');
+assert.strictEqual(P.sectorPackFor({sectorPack:'food', industry:'ملابس'}).id, 'food', 'explicit sector wins');
+const sectorLinks = P.searchLinks({ ...algoProj, sectorPack:'clothing' });
+assert.ok(sectorLinks[0].links.some(l=>decodeURIComponent(l.label).includes('قالب قطاع ملابس')), 'sector supplier search template');
+// صنع أم شراء
+const mb = P.makeVsBuy({ monthlyDemand:300, productCost:180, makeUnitCost:120, makeFixedMonthly:10000,
+  makeCapacity:500, makeQualityScore:4, buyQualityScore:3, makeRiskScore:2, buyRiskScore:3 });
+assert.strictEqual(mb.makeTotal, 46000); assert.strictEqual(mb.buyTotal, 54000);
+assert.strictEqual(mb.breakEvenUnits, 167, 'make-buy break-even volume');
+assert.ok(mb.recommendation.includes('الصنع أرخص') && mb.makeScore > mb.buyScore, 'make-buy recommendation/scores');
+const mbCap = P.makeVsBuy({ monthlyDemand:900, productCost:180, makeUnitCost:100, makeCapacity:500 });
+assert.ok(mbCap.capacityOk===false && mbCap.recommendation.includes('طاقة'), 'make capacity constraint');
+const mbDefect = P.makeVsBuy({ monthlyDemand:100, productCost:100, makeUnitCost:90, makeDefectPercent:10 });
+assert.strictEqual(mbDefect.makeEff, 100, 'defect-adjusted unit cost');
+// موسمية هجرية أم القرى
+const hijri = P.hijriSeasonality({ monthlyDemand:100, forecastStart:'2026-01', ramadanBoostPercent:30, eidBoostPercent:20 });
+assert.strictEqual(hijri.rows.length, 12);
+assert.ok(hijri.rows.some(r=>r.hijriName==='رمضان' && r.factor===1.3), 'ramadan factor from user boost');
+assert.ok(hijri.rows.some(r=>r.event.includes('عيد الفطر') && r.factor===1.2), 'eid factor');
+assert.ok(hijri.source.includes('أم القرى') || hijri.source.includes('جدولي'), 'hijri source documented: '+hijri.source);
+const hijriForecast = P.demandForecast(P.normalizeProject({ monthlyDemand:100, seasonality:'هجرية (رمضان/عيدان)', forecastStart:'2026-01', ramadanBoostPercent:30, eidBoostPercent:20 }));
+assert.ok(hijriForecast.some(m=>m.factor===1.3), 'hijri applied in 12m forecast');
+const sectorForecast = P.demandForecast(P.normalizeProject({ monthlyDemand:100, seasonality:'قطاعية', sectorPack:'clothing' }));
+assert.strictEqual(sectorForecast.length, 12);
+// تقرير يربط الكل ويبقى 23 قسمًا
+const fullReport = P.buildProjectReport({ ...algoProj, depth:'full', sectorPack:'clothing', hijriEnabled:true,
+  forecastStart:'2026-01', ramadanBoostPercent:30, eidBoostPercent:20,
+  makeUnitCost:120, makeFixedMonthly:10000, makeQualityScore:4, buyQualityScore:3, makeRiskScore:2, buyRiskScore:3 });
+assert.strictEqual((fullReport.match(/^## \d+\)/gm)||[]).length, 23, 'still 23 sections full depth');
+for (const marker of ['عمق المعالج','حزمة قطاع','صنع أم شراء','موسمية هجرية','رمضان','قالب قطاع'])
+  assert.ok(fullReport.includes(marker), 'full report marker '+marker);
+// PWA ملفات آمنة
+const fs = require('fs');
+const manifest = JSON.parse(fs.readFileSync(__dirname + '/../public/manifest.webmanifest','utf8'));
+assert.strictEqual(manifest.display, 'standalone'); assert.ok(manifest.icons.length && manifest.start_url.includes('#/'));
+const sw = fs.readFileSync(__dirname + '/../public/sw.js','utf8');
+assert.ok(sw.includes('SHELL') && sw.includes("req.method !== 'GET'"), 'sw shell-only GET');
+assert.ok(!sw.includes('localStorage') && !sw.includes('openrouter') && !sw.includes('ai-config.js\','), 'sw caches no data/keys/api');
+const indexHtml = fs.readFileSync(__dirname + '/../public/index.html','utf8');
+for (const marker of ['manifest.webmanifest','wizardDepth','منتجاتك حتى 30','backupExportBtn','installBtn','makeUnitCost','hijriEnabled'])
+  assert.ok(indexHtml.includes(marker), 'index marker '+marker);
+// نسخ مشفر: دورة كاملة وكلمة خاطئة تفشل
+(async () => {
+  const payload = { app:'tawwar-shoghlak', entries:{ 'platform-project':'{"business":"نور"}' } };
+  const enc = await P.encryptBackup(payload, 'correct-password');
+  assert.strictEqual(enc.format, P.BACKUP_FORMAT);
+  assert.ok(!JSON.stringify(enc).includes('نور') && !JSON.stringify(enc).includes('correct-password'), 'ciphertext hides data/password');
+  assert.deepStrictEqual(await P.decryptBackup(enc, 'correct-password'), payload, 'backup roundtrip');
+  await assert.rejects(() => P.decryptBackup(enc, 'wrong-password'), /خاطئة/, 'wrong password fails');
+  await assert.rejects(() => P.encryptBackup(payload, 'short'), /8/, 'short password rejected');
+  console.log('claude-plan-deferred: all tests passed');
+})().catch(e => { console.error(e); process.exit(1); });
