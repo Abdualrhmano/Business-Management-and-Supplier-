@@ -24,7 +24,7 @@
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'tool' + (t.id === toolId ? ' active' : ''); b.dataset.id = t.id;
     b.innerHTML = `<span class="ic">${t.icon}</span><h3>${t.title}</h3><p>${t.desc}</p>`;
-    b.onclick = () => selectTool(t.id, true);
+    b.onclick = () => { location.hash = '#/tool/' + t.id; };
     grid.appendChild(b);
   });
   function selectTool(id, scroll) {
@@ -35,7 +35,7 @@
     $('#formDesc').textContent = t.desc;
     $('#genBtn').textContent = t.cta + ' بالذكاء الاصطناعي';
     $('#priceRow').hidden = id !== 'pricing';
-    if (scroll) $('#workspace').scrollIntoView({ behavior: 'smooth' });
+    
   }
   function fields() {
     const f = new FormData($('#bizForm')), o = {};
@@ -73,7 +73,7 @@
       li.append(b, sm, del); ul.appendChild(li);
     });
   }
-  renderHistory(); selectTool('plan', false);
+  renderHistory(); selectTool('plan', false); window.TawwarSelectTool = id => selectTool(id, false);
   $('#templateBtn').onclick = () => {
     const t = PlatformCore.TOOLS.find(x => x.id === toolId);
     show(PlatformCore.templateResult(toolId, fields()), t.title);
@@ -305,23 +305,7 @@
     catch (_) { $('#proStatus').textContent = text; }
   };
 
-  // فتح «أدوات أخرى» عند اختيار أداة، وتتبع نسخ النتائج
-  document.querySelectorAll('.tool').forEach(el => el.addEventListener('click', () => { $('#otherTools').open = true; }));
-  const copyBtn = $('#copyBtn'); if (copyBtn) copyBtn.addEventListener('click', () => track('copy'));
-
-  // حالة التبويب النشط حسب القسم الظاهر
-  const tabLinks = document.querySelectorAll('.tabbar a[data-tab]');
-  const setActiveTab = id => tabLinks.forEach(a => a.classList.toggle('active', a.dataset.tab === id));
-  tabLinks.forEach(a => a.addEventListener('click', () => { setActiveTab(a.dataset.tab); const t = document.getElementById(a.dataset.tab); if (t && t.tagName === 'DETAILS') t.open = true; }));
-  if ('IntersectionObserver' in window) {
-    const seen = new IntersectionObserver(entries => {
-      entries.forEach(en => { if (en.isIntersecting) setActiveTab(en.target.id); });
-    }, { rootMargin: '-35% 0px -55% 0px' });
-    ['report', 'pricing', 'messages', 'week', 'otherTools', 'profile', 'advanced'].forEach(id => {
-      const el = document.getElementById(id); if (el) seen.observe(el);
-    });
-  }
-  setActiveTab('pricing');
+  const copyBtn2 = $('#copyBtn'); if (copyBtn2) copyBtn2.addEventListener('click', () => track('copy'));
 
   applyProfile();
 })();
@@ -432,6 +416,34 @@
   showStep(1);
   // توليد التقرير
   let lastReport = '';
+  let reportSections = [], reportSecIdx = 0;
+  function renderLinkedText(out, text) {
+    out.textContent = '';
+    text.split(/(\[[^\]]+\]\(https?:\/\/[^)]+\))/g).forEach(part => {
+      const m = part.match(/^\[([^\]]+)\]\((https?:\/\/[^)]+)\)$/);
+      if (m) { const a = document.createElement('a'); a.href = m[2]; a.target = '_blank'; a.rel = 'noopener'; a.textContent = m[1]; out.appendChild(a); }
+      else out.appendChild(document.createTextNode(part));
+    });
+  }
+  function showReportSection(i) {
+    if (!reportSections.length) return;
+    reportSecIdx = Math.max(0, Math.min(reportSections.length - 1, i));
+    renderLinkedText($('#reportOut'), reportSections[reportSecIdx].body);
+    document.querySelectorAll('#reportNav button').forEach((b, j) => { b.classList.toggle('active', j === reportSecIdx); b.setAttribute('aria-pressed', j === reportSecIdx ? 'true' : 'false'); });
+    $('#reportSecPos').textContent = 'قسم ' + (reportSecIdx + 1) + ' من ' + reportSections.length + ': ' + reportSections[reportSecIdx].title;
+    $('#reportPrevSec').disabled = reportSecIdx === 0;
+    $('#reportNextSec').disabled = reportSecIdx === reportSections.length - 1;
+  }
+  function renderReportSections(text) {
+    reportSections = PlatformCore.splitReportSections(text);
+    const nav = $('#reportNav'); nav.innerHTML = '';
+    reportSections.forEach((sec, i) => {
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = sec.title;
+      b.onclick = () => showReportSection(i); nav.appendChild(b);
+    });
+    showReportSection(0);
+  }
+  window.TawwarRenderReportSections = renderReportSections;
   function renderReport() {
     const data = collect();
     const d = PlatformCore.decisionEngine(data);
@@ -456,18 +468,10 @@
     $('#reportCompare').textContent = cmp
       ? `مقارنة بالإصدار السابق (${String(prev.at).slice(0,10)}): جاهزية ${cmp.readiness >= 0 ? '+' : ''}${cmp.readiness}، تعادل ${cmp.breakEven == null ? '—' : (cmp.breakEven >= 0 ? '+' : '') + cmp.breakEven} ${cur}، هامش ${cmp.margin == null ? '—' : (cmp.margin >= 0 ? '+' : '') + cmp.margin + '%'}، صافي شهري ${cmp.netMonthly == null ? '—' : (cmp.netMonthly >= 0 ? '+' : '') + cmp.netMonthly + ' ' + cur}. حُفظ إصدارك محليًا (آخر 5).`
       : 'حُفظ هذا الإصدار محليًا؛ التقرير القادم سيقارن به تلقائيًا.';
-    // عرض مع روابط قابلة للضغط دون حقن HTML من مدخلات المستخدم
-    const out = $('#reportOut'); out.textContent = '';
-    lastReport.split(/(\[[^\]]+\]\(https?:\/\/[^)]+\))/g).forEach(part => {
-      const m = part.match(/^\[([^\]]+)\]\((https?:\/\/[^)]+)\)$/);
-      if (m) {
-        const a = document.createElement('a'); a.href = m[2]; a.target = '_blank'; a.rel = 'noopener'; a.textContent = m[1];
-        out.appendChild(a);
-      } else out.appendChild(document.createTextNode(part));
-    });
+    renderReportSections(lastReport);
     $('#reportStatus').className = 'note ok';
     $('#reportStatus').textContent = 'اتعمل تقريرك الكامل من بياناتك — انسخه أو نزّله أو اطبعه.';
-    $('#reportPanel').scrollIntoView({ behavior: 'smooth' });
+    $('#reportPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
   form.addEventListener('submit', e => { e.preventDefault(); renderReport(); });
   $('#reportCopyBtn').onclick = async () => {
@@ -479,7 +483,13 @@
     a.href = URL.createObjectURL(new Blob([lastReport], { type: 'text/markdown;charset=utf-8' }));
     a.download = 'تقرير-المشروع-الكامل.md'; a.click(); URL.revokeObjectURL(a.href);
   };
-  $('#reportPrintBtn').onclick = () => { document.body.classList.add('printing-report'); window.print(); setTimeout(() => document.body.classList.remove('printing-report'), 500); };
+  $('#reportPrevSec').onclick = () => showReportSection(reportSecIdx - 1);
+  $('#reportNextSec').onclick = () => showReportSection(reportSecIdx + 1);
+  $('#reportPrintBtn').onclick = () => {
+    renderLinkedText($('#reportOut'), lastReport); // طباعة التقرير الكامل لا القسم الظاهر فقط
+    document.body.classList.add('printing-report'); window.print();
+    setTimeout(() => { document.body.classList.remove('printing-report'); showReportSection(reportSecIdx); }, 500);
+  };
   $('#reportPolishBtn').onclick = async () => {
     const btn = $('#reportPolishBtn'); btn.disabled = true; btn.textContent = 'جارٍ تحسين الصياغة…';
     try {
@@ -489,10 +499,104 @@
       const check = PlatformCore.validatePolishedReport(lastReport, text);
       if (!check.ok) { $('#reportStatus').textContent = 'رفض المدقق نسخة الذكاء لأنها أضافت أرقامًا أو روابط جديدة — تقريرك المحلي سليم كما هو.'; return; }
       lastReport = text;
-      $('#reportOut').textContent = lastReport;
+      renderReportSections(lastReport);
       $('#reportStatus').textContent = 'اتحسنت الصياغة واجتازت مدقق الأرقام والروابط — راجع قبل الاعتماد.';
     } catch (err) {
       $('#reportStatus').textContent = 'تعذر تحسين الصياغة (' + err.message + ') — تقريرك المحلي سليم كما هو.';
     } finally { btn.disabled = false; btn.textContent = 'تحسين صياغة بالذكاء'; }
   };
+})();
+
+// ===== التسجيل الأسبوعي: خطة مقابل فعلي محليًا =====
+(function () {
+  'use strict';
+  const $ = s => document.querySelector(s);
+  const KEY = 'platform-weekly-log';
+  const load = () => { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (_) { return []; } };
+  const save = v => { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (_) {} };
+  const form = $('#weeklyForm'); if (!form) return;
+  function plan() {
+    let proj = {}; try { proj = JSON.parse(localStorage.getItem('platform-project') || '{}'); } catch (_) {}
+    const monthly = Number(proj.monthlyDemand) || 0, price = Number(proj.sellPrice) || 0;
+    const d = monthly && price ? PlatformCore.decisionEngine(proj) : null;
+    return { weeklyOrders: monthly ? monthly / 4.33 : 0, weeklySales: monthly && price ? monthly * price / 4.33 : 0,
+      profitUnit: d ? d.profitUnit : null, currency: proj.currency || 'ج.م' };
+  }
+  function render() {
+    const entries = load(), ul = $('#weeklyList'); ul.innerHTML = '';
+    if (!entries.length) ul.innerHTML = '<li><small>لا أسابيع مسجلة بعد</small></li>';
+    entries.forEach((e, i) => {
+      const li = document.createElement('li');
+      const b = document.createElement('span'); b.textContent = (e.week || 'أسبوع') + ' — طلبات ' + (e.orders || 0) + '، مبيعات ' + (e.sales || 0);
+      const del = document.createElement('button'); del.type = 'button'; del.textContent = 'حذف';
+      del.onclick = () => { const l = load(); l.splice(i, 1); save(l); render(); };
+      li.append(b, del); ul.appendChild(li);
+    });
+    const pl = plan(), a = PlatformCore.analyzeWeeklyLog(entries, pl), out = $('#weeklyOut');
+    if (!a) { out.innerHTML = '<p class="note">لا أسابيع مسجلة بعد — سجّل أول أسبوع وسيظهر الانحراف والاتجاه وتكلفة الطلب الفعلية.</p>'; return; }
+    const cur = pl.currency;
+    out.innerHTML =
+      '<div class="kpi-grid">' +
+      '<div class="kpi kpi-hero"><small>متوسط طلبات/أسبوع</small><b>' + a.avgOrders + '</b></div>' +
+      '<div class="kpi"><small>طلبات مقابل الخطة</small><b>' + (a.ordersVsPlanPercent == null ? 'لا خطة بعد' : a.ordersVsPlanPercent + '%') + '</b></div>' +
+      '<div class="kpi"><small>مبيعات مقابل الخطة</small><b>' + (a.salesVsPlanPercent == null ? 'لا خطة بعد' : a.salesVsPlanPercent + '%') + '</b></div>' +
+      '<div class="kpi"><small>متوسط قيمة طلب</small><b>' + (a.avgOrderValue == null ? '—' : a.avgOrderValue + ' ' + cur) + '</b></div>' +
+      '<div class="kpi"><small>CAC فعلي</small><b>' + (a.cacActual == null ? '—' : a.cacActual + ' ' + cur) + '</b></div>' +
+      '<div class="kpi"><small>اتجاه طلبات/أسبوع</small><b>' + (a.trendOrdersPerWeek == null ? 'يحتاج 3 أسابيع' : (a.trendOrdersPerWeek >= 0 ? '+' : '') + a.trendOrdersPerWeek) + '</b></div>' +
+      '</div>' +
+      (a.alerts.length ? a.alerts.map(x => '<p class="loss-line">⚠️ ' + x + '</p>').join('') : '<p class="ok-line">✅ لا تنبيهات حادة من سجلك الحالي.</p>') +
+      '<p class="note">الخطة من طلبك الشهري المتوقع في تقرير المشروع ÷ 4.33 أسبوعًا؛ إن لم تعمل تقريرًا بعد فالمقارنة غير متاحة والأرقام الفعلية وحدها تظهر.</p>';
+  }
+  form.addEventListener('submit', e => {
+    e.preventDefault();
+    const o = Object.fromEntries(new FormData(form).entries());
+    if (!(Number(o.orders) > 0) && !(Number(o.sales) > 0)) { $('#weeklyStatus').textContent = 'دخّل طلبات أو مبيعات الأسبوع على الأقل.'; return; }
+    const list = load(); list.push({ week: o.week || ('أسبوع ' + (list.length + 1)), sales: Number(o.sales) || 0, orders: Number(o.orders) || 0, cash: Number(o.cash) || 0, spend: Number(o.spend) || 0, at: new Date().toISOString() });
+    save(list.slice(-52)); form.reset();
+    $('#weeklyStatus').className = 'note ok'; $('#weeklyStatus').textContent = 'اتسجل الأسبوع في متصفحك.';
+    render();
+  });
+  $('#weeklyClearBtn').onclick = () => { if (confirm('مسح سجل الأسابيع كله من متصفحك؟')) { save([]); render(); } };
+  render();
+})();
+
+// ===== توجيه الوجهات: كل أداة في وجهتها لوحدها برابط قابل للمشاركة والرجوع =====
+(function () {
+  'use strict';
+  const $ = s => document.querySelector(s);
+  const TITLES = { home: 'الرئيسية', report: 'تقرير المشروع الكامل', pricing: 'حاسبة التسعير', messages: 'رسائل واتساب', week: 'خطة الأسبوع', weekly: 'التسجيل الأسبوعي', tools: 'أدوات التطوير', tool: 'أداة تطوير', profile: 'ملف نشاطي', advanced: 'متقدم وPro' };
+  const LEGACY = { '#pricing': '#/pricing', '#messages': '#/messages', '#week': '#/week', '#report': '#/report', '#otherTools': '#/tools', '#profile': '#/profile', '#advanced': '#/advanced', '#pro': '#/advanced' };
+  function parseRoute() {
+    let h = location.hash || '#/';
+    if (LEGACY[h]) { history.replaceState(null, '', LEGACY[h]); h = LEGACY[h]; }
+    const m = h.match(/^#\/tool\/([\w-]+)/);
+    if (m && PlatformCore.TOOLS.some(t => t.id === m[1])) return { view: 'tools', tool: m[1], tab: 'tools', title: (PlatformCore.TOOLS.find(t => t.id === m[1]) || {}).title };
+    const name = h.replace(/^#\/?/, '') || 'home';
+    return TITLES[name] && name !== 'tool' ? { view: name, tab: name, title: TITLES[name] } : { view: 'home', tab: 'home', title: TITLES.home };
+  }
+  function applyRoute(focus) {
+    const r = parseRoute();
+    document.querySelectorAll('[data-view]').forEach(el => { el.hidden = el.dataset.view !== r.view; });
+    // داخل وجهة الأدوات: الشبكة لوحدها، والأداة المختارة لوحدها
+    const grid = $('#toolGrid'), ws = $('#workspace');
+    if (grid && ws) { grid.hidden = !!r.tool; ws.hidden = !r.tool; }
+    const det = $('#otherTools'); if (det) det.open = true;
+    const adv = $('#advanced'); if (adv) adv.open = true;
+    if (r.tool && window.TawwarSelectTool) window.TawwarSelectTool(r.tool);
+    document.querySelectorAll('.tabbar a[data-tab]').forEach(a => {
+      const on = a.dataset.tab === r.tab;
+      a.classList.toggle('active', on);
+      if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    });
+    const bar = $('#viewBar');
+    if (bar) { bar.hidden = r.view === 'home'; $('#viewTitle').textContent = r.title || ''; }
+    document.title = (r.view === 'home' ? 'طوّر شغلك — كل أداة في وجهتها' : r.title + ' — طوّر شغلك');
+    if (focus) {
+      window.scrollTo({ top: 0, behavior: 'instant' in window ? 'instant' : 'auto' });
+      const sec = document.querySelector('[data-view="' + r.view + '"]:not([hidden]) h1, [data-view="' + r.view + '"]:not([hidden]) h2');
+      if (sec) { sec.setAttribute('tabindex', '-1'); sec.focus({ preventScroll: true }); }
+    }
+  }
+  window.addEventListener('hashchange', () => applyRoute(true));
+  applyRoute(false);
 })();

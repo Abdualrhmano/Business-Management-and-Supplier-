@@ -128,3 +128,57 @@ const cmp = P.compareReportVersions({readiness:50,breakEven:300,margin:20,netMon
 assert.deepStrictEqual(cmp, {readiness:10,breakEven:-10,margin:5,netMonthly:500});
 assert.strictEqual(P.compareReportVersions(null, {}), null);
 console.log('comprehensive-report: all tests passed');
+// ===== خوارزميات متقدمة + تقسيم أقسام التقرير =====
+const algoProj = { ...proj, salesHistory: [200, 220, 210, 260, 280, 300], inventoryBudget: 30000,
+  products: [ { name: 'أ', price: 399, cost: 180, units: 200, stock: 50 }, { name: 'ب', price: 250, cost: 90, units: 150, stock: 10 } ] };
+const ad = P.decisionEngine(algoProj);
+// مونت كارلو: بذرة ثابتة = نتيجة قابلة لإعادة الإنتاج، واحتمالات ونطاقات مرتبة
+const mc1 = P.monteCarlo(P.normalizeProject(algoProj), { trials: 500, seed: 7 });
+const mc2 = P.monteCarlo(P.normalizeProject(algoProj), { trials: 500, seed: 7 });
+assert.deepStrictEqual(mc1, mc2, 'monte carlo seeded reproducible');
+assert.ok(mc1.netP10 <= mc1.netP50 && mc1.netP50 <= mc1.netP90, 'percentiles ordered');
+assert.ok(mc1.lossProbability >= 0 && mc1.lossProbability <= 100 && mc1.trials === 500);
+assert.ok(ad.monteCarlo && ad.monteCarlo.trials === 2000 && ad.monteCarlo.seed === 42);
+// LP مزيج: قيود لا تُكسر
+assert.ok(ad.mix && ad.mix.totalSpend <= 30000 + 0.01, 'LP budget constraint ' + ad.mix.totalSpend);
+assert.ok(ad.mix.totalUnits <= 600 + 0.01, 'LP capacity constraint');
+for (const row of ad.mix.plan) assert.ok(row.units <= (row.name === 'أ' ? 200 : 150) + 0.01, 'LP demand cap ' + row.name);
+assert.ok(ad.mix.totalContribution > 0 && Array.isArray(ad.mix.shadowPrices));
+// مرونة سعر
+assert.ok(ad.elasticityTest.rows.length === 8 && ad.elasticityTest.assumed === true);
+const etRows = ad.elasticityTest.rows;
+assert.ok(etRows[0].units > etRows[7].units, 'higher price -> fewer units at negative elasticity');
+assert.ok(etRows.some(r => r.price === ad.elasticityTest.bestTestPrice));
+// تمهيد أسي
+assert.ok(ad.smoothing && ad.smoothing.points === 6 && ad.smoothing.forecast.length === 6);
+assert.ok(ad.smoothing.forecast[0].low <= ad.smoothing.forecast[0].units && ad.smoothing.forecast[0].units <= ad.smoothing.forecast[0].high);
+assert.strictEqual(P.exponentialSmoothingForecast([1, 2]), null, 'smoothing needs 3+ points');
+// مستوى خدمة واحتمال نفاد
+assert.ok(ad.reorderSL.levels.length === 4);
+assert.ok(ad.reorderSL.levels[3].reorderPoint >= ad.reorderSL.levels[0].reorderPoint, 'higher service -> more safety');
+assert.ok(ad.reorderSL.stockoutProbability >= 0 && ad.reorderSL.stockoutProbability <= 100);
+assert.strictEqual(ad.reorderSL.cvAssumed, false, 'CV from sales history');
+// إعادة تموين بميزانية
+assert.ok(ad.restock && ad.restock.spent <= 30000, 'restock within budget');
+for (const r of ad.restock.plan) assert.ok(r.buy <= r.need, 'restock buy <= need');
+// عوائد متناقصة: مجموع قريب من الميزانية وحدود محترمة
+assert.ok(ad.diminishing && Math.abs(ad.diminishing.total - 5000) <= 30, 'diminishing total ' + ad.diminishing.total);
+for (const r of ad.diminishing.rows) assert.ok(r.percent <= 41 && r.marginalCac > 0, 'diminishing bounds ' + r.id);
+// تسجيل أسبوعي
+const wl = P.analyzeWeeklyLog(
+  [ { week: '1', sales: 8000, orders: 20, spend: 1000 }, { week: '2', sales: 9000, orders: 24, spend: 1000 }, { week: '3', sales: 10000, orders: 28, spend: 1000 } ],
+  { weeklyOrders: 69, weeklySales: 27600, profitUnit: 84 });
+assert.ok(wl && wl.weeks === 3 && wl.avgOrders === 24 && wl.trendOrdersPerWeek > 0);
+assert.ok(wl.ordersVsPlanPercent < 70 && wl.alerts.length >= 1, 'weekly variance alert');
+assert.strictEqual(P.analyzeWeeklyLog([], {}), null);
+// شذوذ موسع
+const anom = P.decisionEngine({ ...proj, conversionRatePercent: 90, repeatOrders: 50 });
+assert.ok(anom.warnings.some(w => w.includes('تحويل')) && anom.warnings.some(w => w.includes('طلبات عميل')), 'anomaly warnings');
+// تقرير: 23 قسمًا + خوارزميات مذكورة + تقسيم أقسام
+const algoReport = P.buildProjectReport(algoProj);
+assert.strictEqual((algoReport.match(/^## \d+\)/gm) || []).length, 23, 'still 23 sections');
+for (const marker of ['مونت كارلو', 'مزيج منتجات مقيد', 'مرونة طلب', 'تمهيد أسي', 'مستوى خدمة', 'عوائد متناقصة', 'إعادة تموين', 'التسجيل الأسبوعي'])
+  assert.ok(algoReport.includes(marker), 'report includes ' + marker);
+const secs = P.splitReportSections(algoReport);
+assert.ok(secs.length >= 24 && secs[1].title.includes('صفحة القرارات'), 'report sections split for UI nav: ' + secs.length);
+console.log('advanced-algorithms: all tests passed');
