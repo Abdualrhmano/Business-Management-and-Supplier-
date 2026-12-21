@@ -33,6 +33,9 @@
       <a href="#/weekly">التسجيل الأسبوعي</a>
       <a href="#/profile">ملف نشاطي</a>
       <a href="#/model">نموذجي</a>
+      <a href="#/data">بياناتي</a>
+      <a href="#/decisions">قراراتي</a>
+      <a href="#/trial">تجربة 5 دقائق</a>
     </nav>
     <a class="btn btn-primary btn-header" href="#/pricing">ابدأ الحساب</a>
   </div>
@@ -53,6 +56,7 @@
       <li><span aria-hidden="true">✓</span> بياناتك على جهازك فقط</li>
       <li><span aria-hidden="true">✓</span> الأرقام تُحسب بالكود لا بتخمين</li>
     </ul>
+    <div id="taskAlerts" class="task-alerts" role="status" hidden></div>
 
     <div class="task-grid" aria-label="وجهات المنصة">
       <a class="task task-pricing" href="#/pricing">
@@ -109,6 +113,24 @@
         <p>ذكاء المنصة الخلفي ومفتاحك الاختياري وعدادات استخدامك واهتمام Pro.</p>
         <span class="task-link">افتح متقدم ←</span>
       </a>
+      <a class="task task-data" href="#/data">
+        <span class="task-top"><span class="task-num">11</span><span class="task-ic" aria-hidden="true">📥</span></span>
+        <h2>استورد بياناتك</h2>
+        <p>CSV أو لصق من Excel للمنتجات والمبيعات والمصروفات، بمعاينة وتراجع وتصدير.</p>
+        <span class="task-link">استورد وصدّر ←</span>
+      </a>
+      <a class="task task-decisions" href="#/decisions">
+        <span class="task-top"><span class="task-num">12</span><span class="task-ic" aria-hidden="true">✅</span></span>
+        <h2>لوحة قراراتي</h2>
+        <p>قرارات التقرير مهام بأولوية وموعد ومسؤول، وتنبيهات محلية عند الفتح.</p>
+        <span class="task-link">نفّذ قراراتي ←</span>
+      </a>
+      <a class="task task-trial" href="#/trial">
+        <span class="task-top"><span class="task-num">13</span><span class="task-ic" aria-hidden="true">⏱️</span></span>
+        <h2>تجربة 5 دقائق</h2>
+        <p>جولة موجهة بمثال مصري للبائع الجديد، وقياس احتكاك محلي وملاحظات قابلة للنسخ.</p>
+        <span class="task-link">ابدأ التجربة ←</span>
+      </a>
       <a class="task task-model" href="#/model">
         <span class="task-top"><span class="task-num">10</span><span class="task-ic" aria-hidden="true">🤖</span></span>
         <h2>نموذجي الخاص أو Claude</h2>
@@ -134,6 +156,9 @@
       <a href="#/tools" data-tab="tools">🧰 الأدوات</a>
       <a href="#/profile" data-tab="profile">👤 ملفي</a>
       <a href="#/model" data-tab="model">🤖 نموذجي</a>
+      <a href="#/data" data-tab="data">📥 بياناتي</a>
+      <a href="#/decisions" data-tab="decisions">✅ قراراتي</a>
+      <a href="#/trial" data-tab="trial">⏱️ تجربة</a>
       <a href="#/advanced" data-tab="advanced">⚙️ متقدم</a>
     </nav>
 
@@ -454,10 +479,13 @@
             <button class="btn btn-small" id="reportCopyBtn" type="button">نسخ</button>
             <button class="btn btn-small" id="reportDlBtn" type="button">تنزيل .md</button>
             <button class="btn btn-small" id="reportPrintBtn" type="button">طباعة</button>
+            <button class="btn btn-small" id="reportCsvBtn" type="button">تنزيل CSV</button>
+            <button class="btn btn-small" id="reportTasksBtn" type="button">حوّل القرارات لمهام</button>
             <button class="btn btn-small" id="reportPolishBtn" type="button">تحسين صياغة بالذكاء</button>
           </div>
         </div>
         <div id="reportSummary" class="report-summary"></div>
+        <div id="reportCharts" class="charts-grid" aria-label="رسوم التقرير"></div>
         <div id="reportCompare" class="note" role="status"></div>
         <nav id="reportNav" class="report-nav" aria-label="فهرس أقسام التقرير"></nav>
         <div class="report-pager"><button class="btn btn-ghost btn-small" id="reportPrevSec" type="button">القسم السابق</button><span id="reportSecPos" class="note"></span><button class="btn btn-ghost btn-small" id="reportNextSec" type="button">القسم التالي</button></div>
@@ -488,6 +516,7 @@
           <div class="wizard-progress"><div id="simBar"></div></div>
           <p class="note" id="simProgressText" role="status" aria-live="polite"></p>
         </div>
+        <div id="simCharts" class="charts-grid" aria-label="رسوم المحاكاة"></div>
         <div id="simOut" aria-live="polite"></div>
       </article>
 
@@ -568,14 +597,103 @@
             </div>
           </fieldset>
           <div class="actions"><button class="btn btn-primary" type="submit">سجّل الأسبوع</button>
-          <button class="btn btn-ghost" id="weeklyClearBtn" type="button">مسح السجل</button></div>
+          <button class="btn btn-ghost" id="weeklyClearBtn" type="button">مسح السجل</button><button class="btn btn-ghost" id="weeklyCsvBtn" type="button">تصدير CSV</button></div>
           <p class="note" id="weeklyStatus" role="status"></p>
           <ul id="weeklyList" class="history"></ul>
         </form>
         <article class="panel result-panel" aria-labelledby="weeklyOutTitle">
           <div class="result-head"><h3 id="weeklyOutTitle">تحليل الخطة والفعلي</h3><span class="badge badge-soft">محلي</span></div>
-          <div id="weeklyOut" class="calc-result" aria-live="polite"><p class="note">لا أسابيع مسجلة بعد — سجّل أول أسبوع وسيظهر الانحراف والاتجاه وتكلفة الطلب الفعلية.</p></div>
+          <div id="weeklyChart" class="charts-grid"></div><div id="weeklyTaskSummary" class="note" role="status"></div><div id="weeklyOut" class="calc-result" aria-live="polite"><p class="note">لا أسابيع مسجلة بعد — سجّل أول أسبوع وسيظهر الانحراف والاتجاه وتكلفة الطلب الفعلية.</p></div>
         </article>
+      </div>
+    </section>
+
+
+    <!-- ===== استيراد وتصدير البيانات ===== -->
+    <section id="data" class="section view" data-view="data" aria-labelledby="dataTitle">
+      <div class="section-head"><span class="section-ic" aria-hidden="true">📥</span>
+        <div><h2 id="dataTitle">بياناتي — استيراد وتصدير</h2>
+        <p class="sub">الصق جدولًا من Excel أو ارفع CSV/TSV للمنتجات أو المبيعات الأسبوعية أو المصروفات. معاينة وربط أعمدة عربي/إنجليزي وتحذيرات صفوف قبل أي تطبيق، وتراجع بعد التطبيق. كل شيء على جهازك.</p></div>
+        <span class="badge">محلي</span></div>
+      <div class="workspace">
+        <form id="importForm" class="panel form-panel">
+          <label>نوع البيانات<select id="importKind">
+            <option value="products">منتجات (اسم، سعر، تكلفة، وحدات، مخزون)</option>
+            <option value="sales">مبيعات أسبوعية (أسبوع، مبيعات، طلبات، نقد، إنفاق)</option>
+            <option value="expenses">مصروفات (بند، مبلغ، تاريخ، تصنيف)</option></select></label>
+          <label>ملف CSV/TSV<input id="importFile" type="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values"></label>
+          <label>أو الصق الجدول هنا<textarea id="importText" rows="8" placeholder="المنتج,سعر البيع,التكلفة,وحدات شهرية,مخزون&#10;عباية,399,180,120,80"></textarea></label>
+          <div class="actions">
+            <button class="btn btn-primary" id="importPreviewBtn" type="button">معاينة وربط الأعمدة</button>
+            <button class="btn btn-ghost" id="importExampleBtn" type="button">مثال جاهز</button>
+          </div>
+          <p class="note" id="importStatus" role="status"></p>
+          <div class="actions">
+            <button class="btn btn-ghost" id="exportProductsBtn" type="button">تصدير المنتجات CSV</button>
+            <button class="btn btn-ghost" id="exportWeeklyBtn2" type="button">تصدير الأسبوعي CSV</button>
+            <button class="btn btn-ghost" id="exportExpensesBtn" type="button">تصدير المصروفات CSV</button>
+          </div>
+        </form>
+        <article class="panel result-panel" aria-labelledby="importPreviewTitle">
+          <div class="result-head"><h3 id="importPreviewTitle">المعاينة قبل التطبيق</h3><span class="badge badge-soft">لا تطبيق تلقائي</span></div>
+          <div id="importPreview" class="calc-result" aria-live="polite"><p class="note">الصق جدولًا واضغط معاينة؛ ستظهر الأعمدة المرتبطة والصفوف الصالحة والتحذيرات.</p></div>
+          <div class="actions">
+            <button class="btn btn-primary" id="importApplyBtn" type="button" disabled>طبّق الاستيراد</button>
+            <button class="btn btn-ghost" id="importUndoBtn" type="button" disabled>تراجع عن آخر استيراد</button>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- ===== لوحة القرارات التنفيذية ===== -->
+    <section id="decisions" class="section view" data-view="decisions" aria-labelledby="decisionsTitle">
+      <div class="section-head"><span class="section-ic" aria-hidden="true">✅</span>
+        <div><h2 id="decisionsTitle">لوحة قراراتي التنفيذية</h2>
+        <p class="sub">قرارات تقريرك مهام بأولوية وموعد ومسؤول وحالة. التنبيهات محلية عند فتح المنصة فقط، وإنجازها يظهر مع التسجيل الأسبوعي وخطة/فعلي.</p></div>
+        <span class="badge" id="taskBadge">محلي</span></div>
+      <div id="taskAlerts2" class="task-alerts" role="status" hidden></div>
+      <div class="workspace">
+        <form id="taskForm" class="panel form-panel">
+          <fieldset><legend>مهمة جديدة</legend>
+            <label>العنوان<input name="title" required placeholder="مثال: اطلب عينة من موردين"></label>
+            <div class="row"><label>الأولوية<select name="priority"><option>عالية</option><option selected>متوسطة</option><option>منخفضة</option></select></label>
+            <label>الموعد<input name="due" type="date"></label></div>
+            <label>المسؤول<input name="owner" value="أنا" autocomplete="off"></label>
+          </fieldset>
+          <div class="actions"><button class="btn btn-primary" type="submit">أضف مهمة</button>
+          <button class="btn btn-ghost" id="tasksFromReportBtn" type="button">ولّد من آخر تقرير</button></div>
+          <p class="note" id="taskStatus" role="status"></p>
+        </form>
+        <article class="panel result-panel" aria-labelledby="taskListTitle">
+          <div class="result-head"><h3 id="taskListTitle">مهامي</h3><span class="badge badge-soft" id="taskProgress">0%</span></div>
+          <div id="taskList" class="task-list" aria-live="polite"></div>
+        </article>
+      </div>
+    </section>
+
+    <!-- ===== تجربة بائع موجهة ===== -->
+    <section id="trial" class="section view" data-view="trial" aria-labelledby="trialTitle">
+      <div class="section-head"><span class="section-ic" aria-hidden="true">⏱️</span>
+        <div><h2 id="trialTitle">تجربة بائع في 5 دقائق</h2>
+        <p class="sub">جولة موجهة بمثال مصري توضيحي. قياس الخطوات والاحتكاك محلي على جهازك فقط، وزر الملاحظات يجهز نصًا للنسخ دون إرسال تلقائي أو بيانات حساسة.</p></div>
+        <span class="badge">للبائع الجديد</span></div>
+      <div class="workspace">
+        <article class="panel result-panel">
+          <div class="actions"><button class="btn btn-primary" id="trialExampleBtn" type="button">حمّل المثال المصري في التقرير</button>
+          <button class="btn btn-ghost" id="trialResetBtn" type="button">ابدأ من جديد</button></div>
+          <ol id="trialSteps" class="trial-steps"></ol>
+          <p class="note" id="trialStatus" role="status"></p>
+        </article>
+        <form id="feedbackForm" class="panel form-panel">
+          <fieldset><legend>ملاحظات التجربة</legend>
+            <label>سهولة الاستخدام (1-5)<input name="rating" type="number" min="1" max="5" step="1" inputmode="numeric"></label>
+            <label>أصعب خطوة<input name="hardest" placeholder="مثال: إدخال بيانات التقرير"></label>
+            <label>ملاحظاتك<textarea name="notes" rows="4" placeholder="إيه اللي وقفك أو عجبك؟"></textarea></label>
+          </fieldset>
+          <div class="actions"><button class="btn btn-primary" id="feedbackCopyBtn" type="button">جهّز وانسخ الملاحظات</button></div>
+          <p class="note" id="feedbackStatus" role="status"></p>
+          <div id="frictionOut" class="note"></div>
+        </form>
       </div>
     </section>
 
@@ -723,6 +841,7 @@
       </div>
     </section>
   </div>
+  <nav class="seo-links" aria-label="أدلة المنصة"><a href="pricing-guide.html">دليل التسعير والهامش</a> · <a href="project-report-guide.html">دليل تقرير المشروع</a> · <a href="whatsapp-messages-guide.html">دليل رسائل واتساب للبائعين</a> · <a href="guide.html">دليل الاستخدام</a></nav>
 </main>
 
 <footer>
@@ -768,7 +887,6 @@
 
 <script src="ai-config.js"></script>
 <script src="platform-core.js"></script>
-<script src="sim-engine.js"></script>
 <script src="platform.js"></script>
 </body>
 </html>

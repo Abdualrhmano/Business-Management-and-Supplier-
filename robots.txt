@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://abdualrhmano.github.io/Business-Management-and-Supplier-/sitemap.xml

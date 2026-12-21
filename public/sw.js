@@ -1,41 +1,42 @@
-// عامل خدمة «طوّر شغلك»: يخزن هيكل المنصة فقط — لا بيانات ولا مفاتيح ولا API
-const CACHE = 'tawwar-shell-v2';
+// عامل خدمة «طوّر شغلك»: هيكل فقط — شبكة أولًا حتى تظهر الدفعات الجديدة، وكاش بديل دون اتصال
+const CACHE = 'tawwar-shell-v3';
 const SHELL = [
   'index.html', 'platform.css', 'platform-core.js', 'sim-engine.js', 'sim-worker.js',
   'platform.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png',
-  'guide.html', 'privacy.html', 'terms.html', 'landing.html'
+  'guide.html', 'privacy.html', 'terms.html', 'landing.html',
+  'pricing-guide.html', 'project-report-guide.html', 'whatsapp-messages-guide.html'
 ];
 const SHELL_PATHS = new Set(SHELL.map(p => new URL(p, self.registration.scope).pathname));
-
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE).then(cache => Promise.allSettled(SHELL.map(u => cache.add(u))))); // أيقونة لم تولد بعد لا تكسر التثبيت
+  event.waitUntil(caches.open(CACHE).then(cache => Promise.allSettled(SHELL.map(u => cache.add(u)))));
+  self.skipWaiting();
 });
 self.addEventListener('activate', event => {
-  event.waitUntil(
-    caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
-      .then(() => self.clients.claim())
-  );
+  event.waitUntil(caches.keys()
+    .then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
+    .then(() => self.clients.claim()));
 });
 self.addEventListener('message', event => {
   if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
 });
 self.addEventListener('fetch', event => {
   const req = event.request;
-  if (req.method !== 'GET') return; // لا تخزين لأي كتابة/API
+  if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return; // خارجي: شبكة فقط
-  if (!SHELL_PATHS.has(url.pathname)) return; // غير الهيكل (ai-config/API/بيانات): شبكة فقط دون تخزين
-  event.respondWith(
-    caches.match(req, { ignoreSearch: true }).then(cached => {
-      const network = fetch(req).then(resp => {
-        if (resp && resp.ok) {
-          const copy = resp.clone();
-          caches.open(CACHE).then(cache => cache.put(req, copy));
-        }
-        return resp;
-      }).catch(() => cached);
-      return cached || network;
-    })
-  );
+  if (url.origin !== self.location.origin) return;
+  if (!SHELL_PATHS.has(url.pathname)) return; // ai-config/API/بيانات: شبكة فقط دون تخزين
+  event.respondWith((async () => {
+    try {
+      const resp = await fetch(req);
+      if (resp && resp.ok) {
+        const copy = resp.clone();
+        caches.open(CACHE).then(cache => cache.put(req, copy));
+      }
+      return resp;
+    } catch (_) {
+      const cached = await caches.match(req, { ignoreSearch: true });
+      if (cached) return cached;
+      throw _;
+    }
+  })());
 });

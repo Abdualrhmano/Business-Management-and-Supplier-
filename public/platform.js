@@ -542,6 +542,7 @@
   }
   if (form.elements.depth) form.elements.depth.addEventListener('change', () => { applyDepth(); collect(); });
   applyDepth();
+  window.TawwarSetReportProducts = list => setProducts(list);
   function collect() {
     const o = Object.fromEntries(new FormData(form).entries());
     o.supplierCandidates = [0, 1, 2].map(i => ({
@@ -648,6 +649,8 @@
       ? `مقارنة بالإصدار السابق (${String(prev.at).slice(0,10)}): جاهزية ${cmp.readiness >= 0 ? '+' : ''}${cmp.readiness}، تعادل ${cmp.breakEven == null ? '—' : (cmp.breakEven >= 0 ? '+' : '') + cmp.breakEven} ${cur}، هامش ${cmp.margin == null ? '—' : (cmp.margin >= 0 ? '+' : '') + cmp.margin + '%'}، صافي شهري ${cmp.netMonthly == null ? '—' : (cmp.netMonthly >= 0 ? '+' : '') + cmp.netMonthly + ' ' + cur}. حُفظ إصدارك محليًا (آخر 5).`
       : 'حُفظ هذا الإصدار محليًا؛ التقرير القادم سيقارن به تلقائيًا.';
     renderReportSections(lastReport);
+    try { localStorage.setItem('platform-last-decisions', JSON.stringify(d.decisions||[])); } catch(_){}
+    if (window.TawwarGrowth) window.TawwarGrowth.onReport(d, lastReport);
     $('#reportStatus').className = 'note ok';
     $('#reportStatus').textContent = 'اتعمل تقريرك الكامل من بياناتك — انسخه أو نزّله أو اطبعه.';
     $('#reportPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -693,7 +696,18 @@
   }
   window.__injectSimMarkdown = injectSimMarkdown;
   (function simUI() {
-    const levelSel = $('#simLevel'); if (!levelSel || typeof SimEngine === 'undefined') return;
+    const levelSel = $('#simLevel'); if (!levelSel) return;
+    let simReady = typeof SimEngine !== 'undefined', simLoading = null;
+    function ensureSim() {
+      if (simReady) return Promise.resolve(true);
+      if (!simLoading) simLoading = new Promise(resolve => {
+        const sc = document.createElement('script'); sc.src = 'sim-engine.js';
+        sc.onload = () => { simReady = typeof SimEngine !== 'undefined'; resolve(simReady); };
+        sc.onerror = () => { simLoading = null; resolve(false); };
+        document.head.appendChild(sc);
+      });
+      return simLoading;
+    }
     const fmt = n => n == null ? '—' : Number(n).toLocaleString('ar-EG');
     const cores = navigator.hardwareConcurrency || 0, mem = navigator.deviceMemory || 0;
     const weak = (cores && cores <= 4) || (mem && mem <= 4);
@@ -797,6 +811,7 @@
       $('#simProgressWrap').hidden = false;
       if (kind === 'simulate') { progressText(result.trials, result.trials); renderSimResult(result, cur, elapsedMs); }
       else { progressText(result.trialsTested, result.totalTrialsPlanned); renderSearchResult(result, cur, elapsedMs); }
+      if (window.TawwarGrowth) window.TawwarGrowth.onSim(kind, result, cur);
     }
     function run(kind) {
       const data = collect();
@@ -853,8 +868,8 @@
       };
       slice();
     }
-    $('#simRunBtn').onclick = () => { if (!running) run('simulate'); };
-    $('#simSearchBtn').onclick = () => { if (!running) run('search'); };
+    $('#simRunBtn').onclick = async () => { if (running) return; $('#simProgressText').textContent='جارٍ تحميل محرك المحاكاة…'; if (await ensureSim()) run('simulate'); else $('#simOut').innerHTML='<p class="loss-line">تعذر تحميل محرك المحاكاة — تحقق من الاتصال وجرّب تاني.</p>'; };
+    $('#simSearchBtn').onclick = async () => { if (running) return; $('#simProgressText').textContent='جارٍ تحميل محرك المحاكاة…'; if (await ensureSim()) run('search'); else $('#simOut').innerHTML='<p class="loss-line">تعذر تحميل محرك المحاكاة — تحقق من الاتصال وجرّب تاني.</p>'; };
     $('#simCancelBtn').onclick = () => {
       if (worker && running) worker.postMessage({ type: 'cancel' });
       mainCancelled = true;
@@ -889,6 +904,7 @@
       li.append(b, del); ul.appendChild(li);
     });
     const pl = plan(), a = PlatformCore.analyzeWeeklyLog(entries, pl), out = $('#weeklyOut');
+    if (window.TawwarGrowth) window.TawwarGrowth.onWeekly(entries, pl, a);
     if (!a) { out.innerHTML = '<p class="note">لا أسابيع مسجلة بعد — سجّل أول أسبوع وسيظهر الانحراف والاتجاه وتكلفة الطلب الفعلية.</p>'; return; }
     const cur = pl.currency;
     out.innerHTML =
@@ -920,7 +936,7 @@
 (function () {
   'use strict';
   const $ = s => document.querySelector(s);
-  const TITLES = { home: 'الرئيسية', report: 'تقرير المشروع الكامل', pricing: 'حاسبة التسعير', messages: 'رسائل واتساب', week: 'خطة الأسبوع', weekly: 'التسجيل الأسبوعي', tools: 'أدوات التطوير', tool: 'أداة تطوير', profile: 'ملف نشاطي', model: 'إعدادات النموذج', advanced: 'متقدم وPro' };
+  const TITLES = { home: 'الرئيسية', report: 'تقرير المشروع الكامل', pricing: 'حاسبة التسعير', messages: 'رسائل واتساب', week: 'خطة الأسبوع', weekly: 'التسجيل الأسبوعي', tools: 'أدوات التطوير', tool: 'أداة تطوير', profile: 'ملف نشاطي', model: 'إعدادات النموذج', advanced: 'متقدم وPro', data: 'بياناتي — استيراد وتصدير', decisions: 'لوحة قراراتي', trial: 'تجربة 5 دقائق' };
   const LEGACY = { '#pricing': '#/pricing', '#messages': '#/messages', '#week': '#/week', '#report': '#/report', '#otherTools': '#/tools', '#profile': '#/profile', '#advanced': '#/advanced', '#pro': '#/advanced' };
   function parseRoute() {
     let h = location.hash || '#/';
@@ -962,7 +978,7 @@
 (function () {
   'use strict';
   const $ = s => document.querySelector(s);
-  const BACKUP_KEYS = ['platform-profile','platform-products','platform-events','platform-results','platform-form','platform-project','platform-report-versions','platform-weekly-log','shop-manager-v1','shop-openrouter-model','platform-model-settings'];
+  const BACKUP_KEYS = ['platform-profile','platform-products','platform-events','platform-results','platform-form','platform-project','platform-report-versions','platform-weekly-log','shop-manager-v1','shop-openrouter-model','platform-model-settings','platform-tasks','platform-expenses','platform-trial','platform-last-decisions'];
   function collectBackup() {
     const entries = {};
     BACKUP_KEYS.forEach(k => { const v = localStorage.getItem(k); if (v != null) entries[k] = v; });
@@ -1110,4 +1126,215 @@
   const delOr = $('#openrouterDeleteKeyBtn');
   if (delOr) delOr.onclick = () => { localStorage.removeItem(window.TawwarModelSettings.AI_KEY); $('#openrouterLocalKey').value = ''; status.className = 'note ok'; status.textContent = 'حُذف مفتاح OpenRouter المحلي من جهازك بضغطة. مسار الوسيط والقالب المحلي كما هما.'; };
   $('#modelCancelBtn').onclick = () => { if (testController) testController.abort(); };
+})();
+
+// ===== نمو: استيراد/تصدير + مهام قرارات + رسوم + تجربة موجهة =====
+(function () {
+  'use strict';
+  const $ = s => document.querySelector(s);
+  const load = (k,d)=>{ try{return JSON.parse(localStorage.getItem(k)||'null')??d;}catch(_){return d;} };
+  const save = (k,v)=>{ try{localStorage.setItem(k,JSON.stringify(v));}catch(_){} };
+  const esc = v=>String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  function downloadCsv(name, rows){
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob(['\uFEFF'+PlatformCore.toCsv(rows)],{type:'text/csv;charset=utf-8'}));
+    a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  }
+  // --- رسوم ---
+  let lastDecision=null, lastReportText='';
+  function onReport(d, report){
+    lastDecision=d; lastReportText=report||'';
+    const box=$('#reportCharts'); if(!box||!d) return;
+    box.innerHTML =
+      '<figure class="chart-card">'+PlatformCore.chartLineSvg((d.cashflow||[]).map(m=>({label:'شهر '+m.month,value:m.cash})),{title:'النقد التراكمي 12 شهرًا',unit:d.project.currency})+'</figure>'
+      +'<figure class="chart-card">'+PlatformCore.chartBarsSvg((d.sensitivity||[]).map(x=>({label:x.label,value:x.delta})),{title:'حساسية الصافي ±10%',unit:d.project.currency})+'</figure>';
+  }
+  function onSim(kind,r,cur){
+    const box=$('#simCharts'); if(!box||!r) return;
+    if(kind==='simulate'){
+      box.innerHTML='<figure class="chart-card">'+PlatformCore.chartBarsSvg([
+        {label:'P5',value:r.netP5},{label:'P10',value:r.netP10},{label:'P25',value:r.netP25},{label:'وسيط',value:r.netP50},
+        {label:'P75',value:r.netP75},{label:'P90',value:r.netP90},{label:'P95',value:r.netP95}],{title:'توزيع الصافي الشهري',unit:cur})+'</figure>';
+    } else if(r.sensitivity){
+      box.innerHTML='<figure class="chart-card">'+PlatformCore.chartBarsSvg(r.sensitivity.ranked.map(x=>({label:x.label,value:Math.round(x.muStar)})),{title:'روافع Morris μ*',unit:cur})+'</figure>';
+    }
+  }
+  function onWeekly(entries,plan){
+    const box=$('#weeklyChart');
+    if(box) box.innerHTML = entries && entries.length
+      ? '<figure class="chart-card">'+PlatformCore.chartBarsSvg(entries.slice(-8).flatMap(e=>[
+          {label:(e.week||'أسبوع')+' فعلي',value:Number(e.orders)||0},
+          {label:(e.week||'أسبوع')+' خطة',value:Math.round(plan.weeklyOrders||0)}]),{title:'طلبات: خطة مقابل فعلي',unit:'طلب'})+'</figure>'
+      : '';
+    const sum=$('#weeklyTaskSummary');
+    if(sum){ const a=PlatformCore.taskAlerts(load('platform-tasks',[]));
+      sum.textContent = a.total ? ('مهام القرارات: أنجزت '+a.done+' من '+a.total+' ('+a.completionPercent+'%)'+(a.overdue.length?' — متأخر '+a.overdue.length:'')+'.') : ''; }
+  }
+  window.TawwarGrowth={onReport,onSim,onWeekly};
+
+  // --- استيراد ---
+  let pendingImport=null;
+  const EXAMPLES={
+    products:'المنتج,سعر البيع,التكلفة,وحدات شهرية,مخزون\nعباية كاجوال,399,180,120,80\nحجاب قطن,149,60,200,150',
+    sales:'الأسبوع,مبيعات,طلبات,نقد,إنفاق تسويقي\nأسبوع 1,12000,30,25000,1500\nأسبوع 2,13500,34,27000,1500',
+    expenses:'البند,المبلغ,التاريخ,التصنيف\nإيجار مخزن,2500,2026-12-01,ثابت\nإنترنت,400,2026-12-01,ثابت'
+  };
+  function renderImportPreview(){
+    const kind=$('#importKind').value, text=$('#importText').value;
+    if(!text.trim()){ $('#importStatus').textContent='الصق جدولًا أو ارفع ملفًا أولًا.'; return; }
+    pendingImport=PlatformCore.importTable(text,kind);
+    const map=Object.entries(pendingImport.mapping).map(([f,i])=>f+' ← «'+esc(pendingImport.headers[i]||'')+'»').join(' · ')||'لا أعمدة معروفة';
+    const rows=pendingImport.records.slice(0,8).map(r=>'<tr>'+Object.values(r).map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>').join('');
+    const heads=pendingImport.records[0]?Object.keys(pendingImport.records[0]).map(h=>'<th>'+esc(h)+'</th>').join(''):'';
+    $('#importPreview').innerHTML='<p class="note">ربط الأعمدة: '+map+'</p>'
+      +'<p class="note">صفوف صالحة: <b>'+pendingImport.records.length+'</b> من '+pendingImport.totalRows+' — فاصل مكتشف: '+(pendingImport.delimiter==='\t'?'Tab (Excel)':esc(pendingImport.delimiter))+'</p>'
+      +(pendingImport.warnings.length?'<ul class="warn-list">'+pendingImport.warnings.slice(0,12).map(w=>'<li>صف '+w.row+': '+esc(w.message)+'</li>').join('')+'</ul>':'<p class="note ok">لا تحذيرات.</p>')
+      +(rows?'<div class="sim-table-wrap" role="region" aria-label="معاينة الصفوف المستوردة" tabindex="0"><table class="sim-table"><thead><tr>'+heads+'</tr></thead><tbody>'+rows+'</tbody></table></div>':'');
+    $('#importApplyBtn').disabled=!pendingImport.records.length;
+    $('#importStatus').textContent=pendingImport.records.length?'راجع المعاينة ثم طبّق — لن يتغير شيء قبل ضغط التطبيق.':'لا صفوف صالحة للتطبيق؛ صحح التحذيرات.';
+  }
+  if($('#importPreviewBtn')){
+    $('#importPreviewBtn').onclick=renderImportPreview;
+    $('#importExampleBtn').onclick=()=>{ $('#importText').value=EXAMPLES[$('#importKind').value]; renderImportPreview(); };
+    $('#importKind').onchange=()=>{ pendingImport=null; $('#importApplyBtn').disabled=true; };
+    $('#importFile').onchange=async e=>{ const f=e.target.files[0]; if(!f)return;
+      if(f.size>2*1024*1024){ $('#importStatus').textContent='الملف أكبر من 2MB — قسّمه أو الصق الأعمدة المهمة فقط.'; return; }
+      $('#importText').value=await f.text(); renderImportPreview(); };
+    $('#importApplyBtn').onclick=()=>{
+      if(!pendingImport||!pendingImport.records.length)return;
+      const kind=pendingImport.kind, recs=pendingImport.records;
+      const undo={kind,at:new Date().toISOString()};
+      if(kind==='products'){
+        undo.project=localStorage.getItem('platform-project');
+        const proj=load('platform-project',{}); proj.products=recs.slice(0,30);
+        if(recs[0]){ proj.product=recs[0].name; proj.sellPrice=recs[0].price; proj.productCost=recs[0].cost; }
+        proj.currentStock=recs.reduce((a,r)=>a+(Number(r.stock)||0),0);
+        save('platform-project',proj);
+        if(window.TawwarSetReportProducts)window.TawwarSetReportProducts(proj.products);
+        $('#importStatus').textContent='اتطبقت '+proj.products.length+' منتجًا على معالج التقرير (حد 30). افتح التقرير وراجع قبل التوليد.';
+      } else if(kind==='sales'){
+        undo.weekly=localStorage.getItem('platform-weekly-log');
+        const entries=[...load('platform-weekly-log',[]),...recs].slice(-52);
+        save('platform-weekly-log',entries);
+        $('#importStatus').textContent='أُضيفت '+recs.length+' أسابيع للتسجيل الأسبوعي. حدّث الصفحة أو افتح وجهة التسجيل لرؤية خطة/فعلي.';
+      } else {
+        undo.expenses=localStorage.getItem('platform-expenses');
+        const all=[...load('platform-expenses',[]),...recs]; save('platform-expenses',all);
+        const total=all.reduce((a,r)=>a+(Number(r.amount)||0),0);
+        $('#importStatus').textContent='اتسجلت '+recs.length+' مصروفات؛ إجمالي مصروفاتك المسجلة '+total.toLocaleString('ar-EG')+'. راجعها قبل اعتمادها ثابتًا شهريًا في التقرير.';
+      }
+      save('platform-import-undo',undo);
+      $('#importUndoBtn').disabled=false; $('#importApplyBtn').disabled=true;
+    };
+    $('#importUndoBtn').onclick=()=>{
+      const undo=load('platform-import-undo',null); if(!undo)return;
+      const restore=(k,v)=>{ if(v==null)localStorage.removeItem(k); else localStorage.setItem(k,v); };
+      if(undo.kind==='products')restore('platform-project',undo.project);
+      if(undo.kind==='sales')restore('platform-weekly-log',undo.weekly);
+      if(undo.kind==='expenses')restore('platform-expenses',undo.expenses);
+      localStorage.removeItem('platform-import-undo');
+      $('#importUndoBtn').disabled=true;
+      $('#importStatus').textContent='اتتراجع عن آخر استيراد ورجعت البيانات السابقة. حدّث الصفحة لرؤية الأثر في كل الوجهات.';
+    };
+    if(load('platform-import-undo',null))$('#importUndoBtn').disabled=false;
+    $('#exportProductsBtn').onclick=()=>{ const proj=load('platform-project',{}); downloadCsv('products.csv',PlatformCore.productsCsvRows(proj.products||[])); };
+    $('#exportWeeklyBtn2').onclick=()=>downloadCsv('weekly-log.csv',PlatformCore.weeklyCsvRows(load('platform-weekly-log',[])));
+    $('#exportExpensesBtn').onclick=()=>downloadCsv('expenses.csv',[['label','amount','date','category'],...load('platform-expenses',[]).map(r=>[r.label,r.amount,r.date,r.category])]);
+  }
+  const weeklyCsv=$('#weeklyCsvBtn'); if(weeklyCsv)weeklyCsv.onclick=()=>downloadCsv('weekly-log.csv',PlatformCore.weeklyCsvRows(load('platform-weekly-log',[])));
+  const reportCsv=$('#reportCsvBtn'); if(reportCsv)reportCsv.onclick=()=>{
+    const versions=load('platform-report-versions',[]);
+    downloadCsv('project-report.csv',PlatformCore.reportCsvRows(lastReportText||(versions[0]&&versions[0].report)||''));
+  };
+
+  // --- مهام القرارات ---
+  function getTasks(){ return load('platform-tasks',[]); }
+  function renderTasks(){
+    const tasks=getTasks(), a=PlatformCore.taskAlerts(tasks);
+    const alertHtml=(a.overdue.length||a.dueSoon.length)
+      ? '⏰ تنبيه محلي: '+(a.overdue.length?a.overdue.length+' مهمة متأخرة':'')+(a.overdue.length&&a.dueSoon.length?' و':'')+(a.dueSoon.length?a.dueSoon.length+' تستحق خلال 3 أيام':'')+' — <a href="#/decisions">افتح لوحة قراراتي</a>.' : '';
+    ['#taskAlerts','#taskAlerts2'].forEach(sel=>{ const el=$(sel); if(el){ el.innerHTML=alertHtml; el.hidden=!alertHtml; } });
+    const badge=$('#taskBadge'); if(badge)badge.textContent=a.total?('أنجزت '+a.done+'/'+a.total):'محلي';
+    const prog=$('#taskProgress'); if(prog)prog.textContent=a.completionPercent+'% منجز';
+    const list=$('#taskList'); if(!list)return;
+    if(!tasks.length){ list.innerHTML='<p class="note">لا مهام بعد — ولّدها من آخر تقرير أو أضف مهمة يدويًا.</p>'; return; }
+    const order={'عالية':0,'متوسطة':1,'منخفضة':2};
+    list.innerHTML=[...tasks].sort((x,y)=>(x.status==='done')-(y.status==='done')||(order[x.priority]??3)-(order[y.priority]??3)||String(x.due||'9999').localeCompare(String(y.due||'9999')))
+      .map(t=>'<article class="task-item'+(t.status==='done'?' done':'')+'"><div><strong>'+esc(t.title)+'</strong>'
+        +(t.why?'<p class="note">'+esc(t.why)+'</p>':'')
+        +'<p class="note">أولوية '+esc(t.priority)+' · موعد '+esc(t.due||'—')+' · مسؤول '+esc(t.owner||'أنا')+'</p></div>'
+        +'<label>الحالة<select data-task-status="'+esc(t.id)+'"><option value="todo"'+(t.status==='todo'?' selected':'')+'>لم تبدأ</option><option value="doing"'+(t.status==='doing'?' selected':'')+'>جارية</option><option value="done"'+(t.status==='done'?' selected':'')+'>منجزة</option></select></label>'
+        +'<button class="btn btn-ghost btn-small" type="button" data-task-del="'+esc(t.id)+'">حذف</button></article>').join('');
+    list.querySelectorAll('[data-task-status]').forEach(sel=>sel.onchange=()=>{
+      const ts=getTasks().map(t=>t.id===sel.dataset.taskStatus?{...t,status:sel.value,doneAt:sel.value==='done'?new Date().toISOString():null}:t);
+      save('platform-tasks',ts); renderTasks();
+    });
+    list.querySelectorAll('[data-task-del]').forEach(btn=>btn.onclick=()=>{
+      save('platform-tasks',getTasks().filter(t=>t.id!==btn.dataset.taskDel)); renderTasks();
+    });
+  }
+  function generateTasks(){
+    const decisions=(lastDecision&&lastDecision.decisions)||load('platform-last-decisions',[]);
+    if(!decisions.length){ const s=$('#taskStatus'); if(s)s.textContent='اعمل تقرير مشروعك أولًا ثم ولّد المهام من قراراته.'; return 0; }
+    const fresh=PlatformCore.tasksFromDecisions(decisions);
+    const existing=getTasks(), ids=new Set(existing.map(t=>t.id));
+    const added=fresh.filter(t=>!ids.has(t.id));
+    save('platform-tasks',[...added,...existing].slice(0,100));
+    renderTasks();
+    const s=$('#taskStatus'); if(s)s.textContent=added.length?('اتولدت '+added.length+' مهام من قرارات التقرير بمواعيد وأولويات.'):'مهام هذا التقرير موجودة أصلًا في اللوحة.';
+    return added.length;
+  }
+  if($('#taskForm')){
+    $('#taskForm').onsubmit=e=>{ e.preventDefault(); const f=new FormData(e.target);
+      const title=String(f.get('title')||'').trim(); if(!title)return;
+      const task={id:'task-manual-'+Date.now().toString(36),title,priority:String(f.get('priority')||'متوسطة'),
+        due:String(f.get('due')||'')||PlatformCore.tasksFromDecisions([{title}])[0].due,
+        owner:String(f.get('owner')||'أنا'),status:'todo',source:'manual',createdAt:new Date().toISOString().slice(0,10)};
+      save('platform-tasks',[task,...getTasks()].slice(0,100)); e.target.reset();
+      const owner=e.target.elements.owner; if(owner)owner.value='أنا';
+      renderTasks(); };
+    $('#tasksFromReportBtn').onclick=generateTasks;
+  }
+  const reportTasks=$('#reportTasksBtn');
+  if(reportTasks)reportTasks.onclick=()=>{ generateTasks(); location.hash='#/decisions'; };
+  renderTasks();
+
+  // --- تجربة موجهة ---
+  function trialState(){ return load('platform-trial',{events:[],done:[]}); }
+  function renderTrial(){
+    const box=$('#trialSteps'); if(!box)return;
+    const st=trialState(), steps=PlatformCore.trialSteps();
+    box.innerHTML=steps.map((s,i)=>'<li class="trial-step'+(st.done.includes(s.id)?' done':'')+'">'
+      +'<div><strong>'+(i+1)+'. '+esc(s.title)+'</strong> <span class="note">('+s.minutes+' دقيقة)</span><p class="note">'+esc(s.hint)+'</p></div>'
+      +'<div class="actions-inline"><a class="btn btn-small" href="'+s.route+'" data-trial-start="'+s.id+'">افتح الخطوة</a>'
+      +'<button class="btn btn-ghost btn-small" type="button" data-trial-done="'+s.id+'">'+(st.done.includes(s.id)?'تمت ✓':'علّمها تمت')+'</button>'
+      +'<button class="btn btn-ghost btn-small" type="button" data-trial-stuck="'+s.id+'">وقفت هنا</button></div></li>').join('');
+    const push=(type,step)=>{ const cur=trialState(); cur.events=[...(cur.events||[]),{type,step,at:new Date().toISOString()}].slice(-100);
+      if(type==='done'&&!cur.done.includes(step))cur.done.push(step); save('platform-trial',cur); renderTrial(); };
+    box.querySelectorAll('[data-trial-start]').forEach(a=>a.onclick=()=>push('start',a.dataset.trialStart));
+    box.querySelectorAll('[data-trial-done]').forEach(b=>b.onclick=()=>push('done',b.dataset.trialDone));
+    box.querySelectorAll('[data-trial-stuck]').forEach(b=>b.onclick=()=>{ push('stuck',b.dataset.trialStuck);
+      $('#trialStatus').textContent='اتسجل موضع الاحتكاك محليًا — اكتبه في الملاحظات وانسخها لمن يطوّر المنصة.'; });
+    const sum=PlatformCore.frictionSummary(st.events||[]);
+    const fr=$('#frictionOut');
+    if(fr)fr.textContent='قياس محلي: أكملت '+st.done.length+' من '+steps.length+' خطوات ('+sum.completionPercent+'%)، أحداث مسجلة '+sum.total+' على جهازك فقط.';
+    const ts=$('#trialStatus');
+    if(ts&&st.done.length===steps.length)ts.textContent='خلصت التجربة كلها — املأ الملاحظات وانسخها، ثم استبدل المثال بأرقامك الحقيقية.';
+  }
+  if($('#trialSteps')){
+    renderTrial();
+    $('#trialExampleBtn').onclick=()=>{
+      const ex=PlatformCore.trialExample(), proj=load('platform-project',{});
+      save('platform-project',{...proj,...ex,products:[{name:ex.product,price:ex.sellPrice,cost:ex.productCost,units:ex.monthlyDemand,stock:ex.currentStock}]});
+      if(window.TawwarSetReportProducts)window.TawwarSetReportProducts([{name:ex.product,price:ex.sellPrice,cost:ex.productCost,units:ex.monthlyDemand,stock:ex.currentStock}]);
+      $('#trialStatus').textContent='اتحمّل المثال المصري التوضيحي في بيانات التقرير — افتح خطوة التقرير وولّده، ثم استبدله بأرقامك قبل أي قرار.';
+    };
+    $('#trialResetBtn').onclick=()=>{ localStorage.removeItem('platform-trial'); renderTrial(); };
+    $('#feedbackCopyBtn').onclick=async()=>{
+      const f=new FormData($('#feedbackForm')), st=trialState();
+      const text=PlatformCore.feedbackText({stepsDone:st.done,rating:f.get('rating'),hardest:f.get('hardest'),notes:f.get('notes')});
+      try{ await navigator.clipboard.writeText(text); $('#feedbackStatus').textContent='اتنسخت الملاحظات — الصقها أين تشاء؛ لم يُرسل شيء تلقائيًا.'; }
+      catch(_){ $('#feedbackStatus').textContent=text; }
+    };
+  }
 })();

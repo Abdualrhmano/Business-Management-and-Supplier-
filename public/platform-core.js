@@ -1146,7 +1146,164 @@
     catch (_) { throw new Error('كلمة السر خاطئة أو الملف تالف — لم يتغير أي شيء'); }
     return JSON.parse(new TextDecoder().decode(plain));
   }
-  const api = { TOOLS, buildPrompt, templateResult, pricingMath, buildOpenRouterRequest, parseOpenRouterResponse, pricingCalc, MESSAGE_TEMPLATES, renderMessage, weeklyPlan, proInterestText, normalizeProject, allocateBudget, channelPlan, scoreSuppliers, decisionEngine, searchLinks, buildProjectReport, buildReportPolishRequest, dataConfidence, consistencyWarnings, productEconomics, healthScores, demandForecast, cashflow12, sensitivity, importShopData, validatePolishedReport, compareReportVersions, monteCarlo, productMixOptimization, priceElasticityTest, exponentialSmoothingForecast, reorderServiceLevel, restockPriority, diminishingReturnsAllocation, analyzeWeeklyLog, splitReportSections, seededRng, invNorm, proxyEndpoint, buildProxyRequest, parseProxyResponse, MODEL_PROVIDERS, CLAUDE_MODEL_SUGGESTIONS, OWN_MODEL_SUGGESTIONS, OPENROUTER_MODELS, OPENROUTER_DEFAULT_MODEL, normalizeModelSettings, applyOpenRouterDefault, openrouterModelChain, openrouterErrorHint, ownModelEndpoint, buildOwnModelRequest, parseModelList, modelErrorHint, SECTOR_PACKS, sectorPackFor, WIZARD_DEPTHS, wizardDepthPlan, hijriSeasonality, hijriMonthOf, makeVsBuy, encryptBackup, decryptBackup, BACKUP_FORMAT };
+
+  // ===== استيراد جداول حقيقي: CSV/TSV/لصق Excel، ربط أعمدة عربي/إنجليزي =====
+  const IMPORT_FIELDS = {
+    products: { name:['name','product','المنتج','اسم المنتج','الاسم','صنف','الصنف'], price:['price','sell price','سعر','سعر البيع','السعر'], cost:['cost','unit cost','تكلفة','تكلفة الوحدة','التكلفة','سعر الشراء'], units:['units','monthly units','quantity sold','وحدات','وحدات شهرية','مبيعات شهرية','الكمية المباعة'], stock:['stock','inventory','مخزون','المخزون','الرصيد'] },
+    sales: { week:['week','date','الأسبوع','الاسبوع','التاريخ','الفترة'], sales:['sales','revenue','مبيعات','المبيعات','إيرادات','الايرادات'], orders:['orders','units','طلبات','الطلبات','وحدات','عدد الطلبات'], cash:['cash','نقد','النقد','الخزينة','رصيد النقد'], spend:['spend','marketing spend','إنفاق','انفاق','إنفاق تسويقي','تسويق'] },
+    expenses: { label:['label','expense','name','البيان','المصروف','البند','الاسم','الوصف'], amount:['amount','value','المبلغ','القيمة','التكلفة'], date:['date','التاريخ','الشهر'], category:['category','type','التصنيف','الفئة','النوع'] }
+  };
+  function normHeader(h){ return String(h||'').trim().toLowerCase().replace(/[إأآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[\s_-]+/g,' '); }
+  function detectDelimiter(text){
+    const first=String(text||'').split(/\r?\n/).find(l=>l.trim())||'';
+    const counts={',':(first.match(/,/g)||[]).length,'\t':(first.match(/\t/g)||[]).length,';':(first.match(/;/g)||[]).length,'|':(first.match(/\|/g)||[]).length};
+    return Object.entries(counts).sort((a,b)=>b[1]-a[1])[0][1]>0?Object.entries(counts).sort((a,b)=>b[1]-a[1])[0][0]:',';
+  }
+  function parseDelimited(text){
+    const src=String(text||'').replace(/^\uFEFF/,'');
+    const delimiter=detectDelimiter(src), rows=[]; let row=[],cell='',quoted=false;
+    for(let i=0;i<src.length;i++){ const ch=src[i];
+      if(quoted){ if(ch==='"'){ if(src[i+1]==='"'){cell+='"';i++;} else quoted=false; } else cell+=ch; }
+      else if(ch==='"'&&cell==='') quoted=true;
+      else if(ch===delimiter){ row.push(cell.trim()); cell=''; }
+      else if(ch==='\n'||ch==='\r'){ if(ch==='\r'&&src[i+1]==='\n')i++; row.push(cell.trim()); cell=''; if(row.some(c=>c!==''))rows.push(row); row=[]; }
+      else cell+=ch;
+    }
+    row.push(cell.trim()); if(row.some(c=>c!==''))rows.push(row);
+    const warnings=[]; if(quoted)warnings.push({row:rows.length+1,message:'علامة اقتباس غير مغلقة في نهاية النص'});
+    if(!rows.length)return {delimiter,headers:[],rows:[],warnings:[{row:0,message:'النص فارغ'}]};
+    const headers=rows[0].map((h,i)=>h||('عمود '+(i+1)));
+    const body=rows.slice(1);
+    body.forEach((r,i)=>{ if(r.length!==headers.length)warnings.push({row:i+2,message:'عدد الخلايا '+r.length+' لا يساوي عدد الأعمدة '+headers.length}); });
+    return {delimiter,headers,rows:body,warnings};
+  }
+  function mapImportColumns(headers,kind){
+    const spec=IMPORT_FIELDS[kind]||{}, mapping={}, used=new Set();
+    const norm=(headers||[]).map(normHeader);
+    for(const [field,aliases] of Object.entries(spec)){
+      const wanted=aliases.map(normHeader);
+      let idx=norm.findIndex((h,i)=>!used.has(i)&&wanted.includes(h));
+      if(idx<0)idx=norm.findIndex((h,i)=>!used.has(i)&&wanted.some(a=>h.includes(a)||a.includes(h)));
+      if(idx>=0){mapping[field]=idx;used.add(idx);}
+    }
+    return mapping;
+  }
+  function parseImportNumber(v){
+    if(v==null||String(v).trim()==='')return null;
+    const t=String(v).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/٫/g,'.').replace(/[٬,\s]/g,'').replace(/ج\.?م|ر\.?س|د\.?إ|\$|%/g,'');
+    const n=Number(t); return Number.isFinite(n)?n:NaN;
+  }
+  function importTable(text,kind){
+    const parsed=parseDelimited(text), mapping=mapImportColumns(parsed.headers,kind);
+    const warnings=[...parsed.warnings], records=[];
+    const required={products:['name'],sales:['week'],expenses:['label','amount']}[kind]||[];
+    required.forEach(f=>{ if(mapping[f]==null)warnings.push({row:1,message:'عمود مطلوب غير معروف: '+f+' — راجع أسماء الأعمدة أو اربطها يدويًا من المعاينة'}); });
+    const numeric={products:['price','cost','units','stock'],sales:['sales','orders','cash','spend'],expenses:['amount']}[kind]||[];
+    parsed.rows.forEach((cells,i)=>{
+      const rec={}, rowNo=i+2; let bad=false;
+      for(const field of Object.keys(IMPORT_FIELDS[kind]||{})){
+        const idx=mapping[field]; const raw=idx==null?'':(cells[idx]||'');
+        if(numeric.includes(field)){ const n=parseImportNumber(raw);
+          if(Number.isNaN(n)){warnings.push({row:rowNo,message:'قيمة غير رقمية في '+field+': '+raw});bad=true;}
+          rec[field]=n==null?0:n;
+        } else rec[field]=String(raw||'').trim();
+      }
+      required.forEach(f=>{ if(rec[f]===''||rec[f]==null||(f==='amount'&&!(rec[f]>0))){warnings.push({row:rowNo,message:'صف ناقص: '+f+' مطلوب'});bad=true;} });
+      if(kind==='sales'&&(mapping.sales==null||String(cells[mapping.sales]||'').trim()==='')){warnings.push({row:rowNo,message:'صف ناقص: مبيعات الأسبوع مطلوبة'});bad=true;}
+      if(kind==='products'&&!(rec.price>0)){warnings.push({row:rowNo,message:'سعر بيع مطلوب وأكبر من صفر'});bad=true;}
+      if(!bad)records.push(rec);
+    });
+    return {kind,records,warnings,mapping,headers:parsed.headers,delimiter:parsed.delimiter,totalRows:parsed.rows.length};
+  }
+  function csvEscape(v){ const t=v==null?'':String(v); return /[",\n\r]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t; }
+  function toCsv(rows){ return (rows||[]).map(r=>(Array.isArray(r)?r:Object.values(r)).map(csvEscape).join(',')).join('\n'); }
+  function productsCsvRows(products){ return [['name','price','cost','units','stock'],...(products||[]).map(p=>[p.name||'',p.price??'',p.cost??'',p.units??'',p.stock??''])]; }
+  function weeklyCsvRows(entries){ return [['week','sales','orders','cash','spend'],...(entries||[]).map(e=>[e.week||'',e.sales??'',e.orders??'',e.cash??'',e.spend??''])]; }
+  function reportCsvRows(report){
+    if(report&&typeof report==='object'){
+      const rows=[['section','content']];
+      const walk=(prefix,obj)=>{ for(const [k,v] of Object.entries(obj||{})){
+        if(v&&typeof v==='object'&&!Array.isArray(v))walk(prefix+k+'.',v);
+        else if(Array.isArray(v))rows.push([prefix+k,v.map(x=>x&&typeof x==='object'?Object.values(x).join(' — '):x).join(' | ')]);
+        else if(v!=null&&v!=='')rows.push([prefix+k,v]);
+      } };
+      walk('',report); return rows;
+    }
+    const rows=[['section','content']]; let title='مقدمة',buf=[];
+    const flush=()=>{ if(buf.join('').trim())rows.push([title,buf.join('\n').trim()]); buf=[]; };
+    String(report||'').split('\n').forEach(line=>{ const m=line.match(/^#{1,3}\s+(.*)/); if(m){flush();title=m[1].trim();} else buf.push(line); });
+    flush(); return rows;
+  }
+  // ===== لوحة قرارات تنفيذية: مهام من قرارات التقرير =====
+  function taskId(text){ let h=5381; const t=String(text||''); for(let i=0;i<t.length;i++)h=((h<<5)+h+t.charCodeAt(i))>>>0; return 'task-'+h.toString(36); }
+  function addDaysISO(iso,days){ const d=new Date(String(iso||new Date().toISOString()).slice(0,10)+'T12:00:00Z'); d.setUTCDate(d.getUTCDate()+days); return d.toISOString().slice(0,10); }
+  function tasksFromDecisions(decisions,baseDateISO){
+    const offsets=[1,3,7,14,21,30], priorities=['عالية','عالية','متوسطة','متوسطة','منخفضة','منخفضة'];
+    return (decisions||[]).slice(0,6).map((d,i)=>({ id:taskId((d.title||'')+'|'+i), title:String(d.title||'قرار'), why:String(d.why||''), linked:String(d.linked||''),
+      priority:priorities[i]||'منخفضة', due:addDaysISO(baseDateISO,offsets[i]||30), owner:'أنا', status:'todo', source:'report', createdAt:String(baseDateISO||new Date().toISOString()).slice(0,10) }));
+  }
+  function taskAlerts(tasks,todayISO){
+    const today=String(todayISO||new Date().toISOString()).slice(0,10), soon=addDaysISO(today,3);
+    const list=Array.isArray(tasks)?tasks:[];
+    return { total:list.length, done:list.filter(t=>t.status==='done').length,
+      overdue:list.filter(t=>t.status!=='done'&&t.due&&t.due<today),
+      dueSoon:list.filter(t=>t.status!=='done'&&t.due&&t.due>=today&&t.due<=soon),
+      completionPercent:list.length?Math.round(list.filter(t=>t.status==='done').length/list.length*100):0 };
+  }
+  // ===== رسوم SVG خفيفة داخل الإطار مع بديل نصي =====
+  function escHtml(v){ return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+  function chartScale(values){ let min=Math.min(0,...values),max=Math.max(0,...values); if(min===max){max=min+1;} const pad=(max-min)*0.08; return {min:min-pad,max:max+pad}; }
+  function chartLineSvg(points,opts){
+    const o=opts||{}, pts=(points||[]).map((p,i)=>({label:String(p.label??(i+1)),value:Number(p.value)||0}));
+    const W=640,H=260,L=56,R=16,T=24,B=38, sc=chartScale(pts.map(p=>p.value));
+    const x=i=>pts.length<=1?(L+W-R)/2:L+i*(W-L-R)/(pts.length-1), y=v=>T+(sc.max-v)/(sc.max-sc.min)*(H-T-B);
+    const line=pts.map((p,i)=>(i?'L':'M')+x(i).toFixed(1)+' '+y(p.value).toFixed(1)).join(' ');
+    const zeroY=y(0), desc=pts.map(p=>p.label+': '+p.value+(o.unit?' '+o.unit:'')).join('، ');
+    const dots=pts.map((p,i)=>'<circle cx="'+x(i).toFixed(1)+'" cy="'+y(p.value).toFixed(1)+'" r="3.5" fill="#22d3ee"><title>'+escHtml(p.label)+': '+escHtml(p.value)+'</title></circle>').join('');
+    const labels=pts.filter((_,i)=>pts.length<=13||i%2===0).map(p=>'<text x="'+x(pts.indexOf(p)).toFixed(1)+'" y="'+(H-12)+'" text-anchor="middle" font-size="11" fill="currentColor">'+escHtml(p.label)+'</text>').join('');
+    return '<svg class="chart-svg" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+escHtml(o.title||'رسم بياني')+'" preserveAspectRatio="xMidYMid meet"><desc>'+escHtml(desc)+'</desc>'
+      +'<line x1="'+L+'" y1="'+zeroY.toFixed(1)+'" x2="'+(W-R)+'" y2="'+zeroY.toFixed(1)+'" stroke="currentColor" opacity=".35"/>'
+      +(pts.length?'<path d="'+line+'" fill="none" stroke="#22d3ee" stroke-width="3" stroke-linejoin="round"/>':'')
+      +dots+labels+'<text x="'+L+'" y="16" font-size="12" fill="currentColor">'+escHtml((o.title||'')+(o.unit?' ('+o.unit+')':''))+'</text></svg>'
+      +'<p class="chart-alt">'+escHtml(desc||'لا بيانات للرسم بعد')+'</p>';
+  }
+  function chartBarsSvg(items,opts){
+    const o=opts||{}, list=(items||[]).map(x=>({label:String(x.label||''),value:Number(x.value)||0}));
+    const W=640,H=260,L=56,R=16,T=24,B=52, sc=chartScale(list.map(x=>x.value)), zeroY=T+(sc.max-0)/(sc.max-sc.min)*(H-T-B);
+    const slot=list.length?(W-L-R)/list.length:0, bw=Math.max(6,Math.min(52,slot*0.62));
+    const desc=list.map(x=>x.label+': '+x.value+(o.unit?' '+o.unit:'')).join('، ');
+    const bars=list.map((x,i)=>{ const cx=L+slot*i+slot/2, vy=T+(sc.max-x.value)/(sc.max-sc.min)*(H-T-B);
+      const top=Math.min(vy,zeroY), h=Math.max(2,Math.abs(zeroY-vy));
+      return '<rect x="'+(cx-bw/2).toFixed(1)+'" y="'+top.toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+h.toFixed(1)+'" rx="4" fill="'+(x.value<0?'#fb7185':'#a78bfa')+'"><title>'+escHtml(x.label)+': '+escHtml(x.value)+'</title></rect>'
+        +'<text x="'+cx.toFixed(1)+'" y="'+(H-28)+'" text-anchor="middle" font-size="10.5" fill="currentColor">'+escHtml(x.label.slice(0,18))+'</text>'
+        +'<text x="'+cx.toFixed(1)+'" y="'+Math.max(14,top-5).toFixed(1)+'" text-anchor="middle" font-size="10.5" fill="currentColor">'+escHtml(x.value)+'</text>'; }).join('');
+    return '<svg class="chart-svg" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+escHtml(o.title||'رسم أعمدة')+'" preserveAspectRatio="xMidYMid meet"><desc>'+escHtml(desc)+'</desc>'
+      +'<line x1="'+L+'" y1="'+zeroY.toFixed(1)+'" x2="'+(W-R)+'" y2="'+zeroY.toFixed(1)+'" stroke="currentColor" opacity=".35"/>'+bars
+      +'<text x="'+L+'" y="16" font-size="12" fill="currentColor">'+escHtml((o.title||'')+(o.unit?' ('+o.unit+')':''))+'</text></svg>'
+      +'<p class="chart-alt">'+escHtml(desc||'لا بيانات للرسم بعد')+'</p>';
+  }
+  // ===== تجربة بائع موجهة وملاحظات بلا إرسال =====
+  function trialSteps(){ return [
+    {id:'pricing',title:'احسب سعر منتجك',minutes:1,route:'#/pricing',hint:'عدّل تكلفة وسعر منتج حقيقي وشوف خط التعادل.'},
+    {id:'message',title:'جهّز رسالة واتساب',minutes:1,route:'#/messages',hint:'اختر قالبًا وانسخه أو افتح واتساب.'},
+    {id:'report',title:'اعمل تقرير مشروعك',minutes:2,route:'#/report',hint:'املأ الأساسي فقط؛ «مش عارف» لا يمنعك.'},
+    {id:'decision',title:'اختر قرارًا واحدًا',minutes:0.5,route:'#/decisions',hint:'حوّل أول قرار لمهمة بموعد ومسؤول.'},
+    {id:'weekly',title:'سجّل أسبوعك',minutes:0.5,route:'#/weekly',hint:'مبيعات وطلبات أسبوع واحد تكفي للبداية.'}
+  ]; }
+  function trialExample(){ return { business:'مثال: بوتيك ملابس من البيت', industry:'ملابس حريمي', product:'عباية كاجوال', city:'القاهرة', audience:'سيدات 25-40 يطلبن واتساب', channels:'واتساب وإنستجرام', sellPrice:399, productCost:180, packaging:15, shipping:40, adPerSale:25, feeFixed:5, feePercent:2.5, returnRatePercent:10, monthlyDemand:120, currentStock:80, marketingBudget:6000, fixedMonthly:3000, capital:40000, currency:'ج.م', example:true, note:'مثال مصري توضيحي للتجربة فقط — استبدله بأرقامك قبل أي قرار.' }; }
+  function frictionSummary(events){
+    const list=Array.isArray(events)?events:[], byStep={};
+    list.forEach(e=>{ const ev=typeof e==='string'?{step:e}:e; const id=String(ev&&ev.step||'unknown'); byStep[id]=byStep[id]||{started:0,done:0,stuck:0,count:0}; byStep[id].count++; if(ev.type==='start')byStep[id].started++; if(ev.type==='done')byStep[id].done++; if(ev.type==='stuck')byStep[id].stuck++; });
+    return { total:list.length, byStep, completionPercent:trialSteps().length?Math.round(Object.values(byStep).filter(x=>x.done>0).length/trialSteps().length*100):0 };
+  }
+  function feedbackText(input){
+    const o=input||{}, done=Array.isArray(o.stepsDone)?o.stepsDone:(Number.isFinite(Number(o.stepsDone))&&o.stepsDone!=null?[String(o.stepsDone)+' خطوات']:[]);
+    return ['ملاحظات تجربة «طوّر شغلك»','خطوات اكتملت: '+(done.length?done.join('، '):'لا شيء بعد'),
+      'تقييم سهولة الاستخدام: '+(o.rating||'—')+'/5','أصعب خطوة: '+(o.hardest||'—'),'ملاحظاتي: '+(o.notes||'—'),
+      '(نص جهّزته المنصة محليًا ولم يُرسل تلقائيًا؛ لا يحتوي مفاتيح أو بيانات مالية تفصيلية)'].join('\n');
+  }
+
+  const api = { TOOLS, buildPrompt, templateResult, pricingMath, buildOpenRouterRequest, parseOpenRouterResponse, pricingCalc, MESSAGE_TEMPLATES, renderMessage, weeklyPlan, proInterestText, normalizeProject, allocateBudget, channelPlan, scoreSuppliers, decisionEngine, searchLinks, buildProjectReport, buildReportPolishRequest, dataConfidence, consistencyWarnings, productEconomics, healthScores, demandForecast, cashflow12, sensitivity, importShopData, validatePolishedReport, compareReportVersions, monteCarlo, productMixOptimization, priceElasticityTest, exponentialSmoothingForecast, reorderServiceLevel, restockPriority, diminishingReturnsAllocation, analyzeWeeklyLog, splitReportSections, seededRng, invNorm, proxyEndpoint, buildProxyRequest, parseProxyResponse, MODEL_PROVIDERS, CLAUDE_MODEL_SUGGESTIONS, OWN_MODEL_SUGGESTIONS, OPENROUTER_MODELS, OPENROUTER_DEFAULT_MODEL, normalizeModelSettings, applyOpenRouterDefault, openrouterModelChain, openrouterErrorHint, ownModelEndpoint, buildOwnModelRequest, parseModelList, modelErrorHint, SECTOR_PACKS, sectorPackFor, WIZARD_DEPTHS, wizardDepthPlan, hijriSeasonality, hijriMonthOf, makeVsBuy, encryptBackup, decryptBackup, BACKUP_FORMAT, parseDelimited, mapImportColumns, importTable, toCsv, productsCsvRows, weeklyCsvRows, reportCsvRows, tasksFromDecisions, taskAlerts, chartLineSvg, chartBarsSvg, trialSteps, trialExample, frictionSummary, feedbackText };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.PlatformCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);
