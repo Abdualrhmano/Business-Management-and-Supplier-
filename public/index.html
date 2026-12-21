@@ -18,6 +18,7 @@
       <span class="brand-text"><strong>طوّر شغلك</strong><small>عقل التسعير والهامش للبائع الصغير</small></span>
     </a>
     <nav class="main-nav" aria-label="أقسام المنصة">
+      <a href="#report">تقرير المشروع</a>
       <a href="#pricing">التسعير</a>
       <a href="#messages">الرسائل</a>
       <a href="#week">خطة الأسبوع</a>
@@ -36,7 +37,7 @@
     <p class="lead">التغليف والشحن والإعلانات والمرتجعات بياكلوا ربحك من غير ما تحس. احسب سعرك بالأرقام، وابعت رسائل واتساب جاهزة، وامشِ على خطة أسبوعية واضحة.</p>
     <div class="hero-cta">
       <a class="btn btn-primary btn-lg" href="#pricing">احسب سعري الآن</a>
-      <a class="btn btn-ghost btn-lg" href="#messages">جرّب رسالة واتساب</a>
+      <a class="btn btn-ghost btn-lg" href="#report">اعمل تقرير مشروعي الكامل</a>
     </div>
     <ul class="trust" aria-label="مزايا المنصة">
       <li><span aria-hidden="true">✓</span> دون حساب أو تسجيل</li>
@@ -69,6 +70,7 @@
   <!-- ===== مساحة العمل ===== -->
   <div class="app-shell" id="app">
     <nav class="tabbar" aria-label="تبويبات مساحة العمل">
+      <a href="#report" data-tab="report">📋 تقرير المشروع</a>
       <a href="#pricing" data-tab="pricing">🧮 التسعير</a>
       <a href="#messages" data-tab="messages">💬 الرسائل</a>
       <a href="#week" data-tab="week">🗓️ خطة الأسبوع</a>
@@ -208,6 +210,120 @@
       </div>
     </section>
 
+    <!-- ===== تقرير المشروع الكامل ===== -->
+    <section id="report" class="section" aria-labelledby="reportTitle">
+      <div class="section-head">
+        <span class="section-ic" aria-hidden="true">📋</span>
+        <div>
+          <h2 id="reportTitle">تقرير المشروع الكامل</h2>
+          <p class="sub">ادخل بيانات مشروعك أو شركتك، وارجع بتقرير قرارات كامل: تسويق وعميل وتسعير وموردون وموزعون ووكلاء وعمليات وخطة 90 يومًا — أرقامه محسوبة بالكود من بياناتك.</p>
+        </div>
+        <span class="badge">نظام قرارات مصغر</span>
+      </div>
+      <div class="panel wizard-panel">
+        <ol class="wizard-steps" id="wizardSteps" aria-label="خطوات إدخال بيانات المشروع">
+          <li class="active">1 · النشاط</li><li>2 · الأرقام</li><li>3 · السوق والعميل</li><li>4 · العمليات والموردون</li><li>5 · الهدف والقيود</li>
+        </ol>
+        <div class="wizard-progress" aria-hidden="true"><div id="wizardBar"></div></div>
+        <form id="reportForm">
+          <fieldset class="wizard-step" data-step="1">
+            <legend>بيانات النشاط أو الشركة</legend>
+            <div class="row">
+              <label>اسم المشروع / الشركة<input name="business" placeholder="مثال: بوتيك نور" autocomplete="off"></label>
+              <label>القطاع<input name="industry" placeholder="مثال: ملابس حريمي" autocomplete="off"></label>
+            </div>
+            <div class="row">
+              <label>المنتج أو الخدمة الأساسية<input name="product" placeholder="مثال: فستان صيفي" autocomplete="off"></label>
+              <label>المرحلة
+                <select name="stage"><option>فكرة</option><option selected>بداية</option><option>قائم وينمو</option><option>قائم ومستقر</option></select>
+              </label>
+            </div>
+            <div class="row">
+              <label>المدينة<input name="city" placeholder="مثال: القاهرة" autocomplete="off"></label>
+              <label>الدولة<input name="country" value="مصر" autocomplete="off"></label>
+            </div>
+            <div class="row">
+              <label>حجم الفريق<input name="team" type="number" inputmode="numeric" min="1" step="1" value="1"></label>
+              <label>العملة
+                <select name="currency"><option value="ج.م">جنيه مصري (ج.م)</option><option value="ر.س">ريال سعودي (ر.س)</option><option value="د.إ">درهم إماراتي (د.إ)</option><option value="$">دولار ($)</option></select>
+              </label>
+            </div>
+          </fieldset>
+          <fieldset class="wizard-step" data-step="2" hidden>
+            <legend>الأرقام: رأس مال وتسعير وميزانية</legend>
+            <div class="row">
+              <label>رأس المال المتاح<input name="capital" type="number" inputmode="decimal" min="0" step="any" placeholder="50000"></label>
+              <label>ميزانية تسويق شهرية<input name="marketingBudget" type="number" inputmode="decimal" min="0" step="any" value="5000"></label>
+            </div>
+            <div class="row">
+              <label class="field-highlight">سعر البيع<input name="sellPrice" type="number" inputmode="decimal" min="0" step="any" value="399"></label>
+              <label>تكلفة المنتج<input name="productCost" type="number" inputmode="decimal" min="0" step="any" value="180"></label>
+            </div>
+            <div class="row">
+              <label>تغليف لكل وحدة<input name="packaging" type="number" inputmode="decimal" min="0" step="any" value="15"></label>
+              <label>شحن تتحمله<input name="shipping" type="number" inputmode="decimal" min="0" step="any" value="40"></label>
+            </div>
+            <div class="row">
+              <label>إعلان لكل بيعة<input name="adPerSale" type="number" inputmode="decimal" min="0" step="any" value="25"></label>
+              <label>مصاريف ثابتة شهرية<input name="fixedMonthly" type="number" inputmode="decimal" min="0" step="any" placeholder="3000"></label>
+            </div>
+            <div class="row">
+              <label>رسوم نسبة %<input name="feePercent" type="number" inputmode="decimal" min="0" step="any" value="2.5"></label>
+              <label>رسوم ثابتة<input name="feeFixed" type="number" inputmode="decimal" min="0" step="any" value="5"></label>
+            </div>
+            <label>نسبة مرتجعات متوقعة %<input name="returnRatePercent" type="number" inputmode="decimal" min="0" step="any" value="10"></label>
+          </fieldset>
+          <fieldset class="wizard-step" data-step="3" hidden>
+            <legend>السوق والعميل والمنافسون</legend>
+            <label>العميل المستهدف بدقة<input name="audience" placeholder="مثال: سيدات 25–40 في القاهرة يشترين أونلاين" autocomplete="off"></label>
+            <label>قنوات البيع الحالية<input name="channels" placeholder="مثال: واتساب وإنستجرام ومحل صغير" autocomplete="off"></label>
+            <label>المنافسون كما تعرفهم<textarea name="competitors" rows="3" placeholder="أسماء أو أنواع منافسين وأسعارهم ونقاط قوتهم كما تعرفها أنت…"></textarea></label>
+            <label>طلب شهري متوقع (وحدة)<input name="monthlyDemand" type="number" inputmode="decimal" min="0" step="any" value="300"></label>
+          </fieldset>
+          <fieldset class="wizard-step" data-step="4" hidden>
+            <legend>العمليات والمخزون والموردون</legend>
+            <div class="row">
+              <label>مخزون حالي (وحدة)<input name="currentStock" type="number" inputmode="decimal" min="0" step="any" value="120"></label>
+              <label>طاقة شهرية قصوى (وحدة)<input name="capacity" type="number" inputmode="decimal" min="0" step="any" placeholder="600"></label>
+            </div>
+            <div class="row">
+              <label>مهلة توريد المورد (يوم)<input name="leadTimeDays" type="number" inputmode="decimal" min="0" step="any" value="7"></label>
+              <label>تكلفة كل طلب توريد<input name="orderCost" type="number" inputmode="decimal" min="0" step="any" value="200"></label>
+            </div>
+            <label>تكلفة احتفاظ بالمخزون سنويًا %<small> (افتراض شائع 25%)</small><input name="holdingRatePercent" type="number" inputmode="decimal" min="0" step="any" value="25"></label>
+            <label>الموردون الحاليون<textarea name="suppliers" rows="2" placeholder="من يورّد لك الآن وشروطه ومشاكله…"></textarea></label>
+            <h3 class="hist-title">قيّم موردين مرشحين <small>(اختياري، 1–5 لكل معيار)</small></h3>
+            <div class="supplier-rows" id="supplierRows"></div>
+          </fieldset>
+          <fieldset class="wizard-step" data-step="5" hidden>
+            <legend>هدف 90 يومًا والقيود</legend>
+            <label>هدفك خلال 90 يومًا<input name="goal90" placeholder="مثال: بيع 900 قطعة بهامش فوق 20%" autocomplete="off"></label>
+            <label>قيودك الحقيقية<textarea name="constraints" rows="3" placeholder="سيولة، وقت، مساحة تخزين، مورد وحيد، موسمية…"></textarea></label>
+            <p class="note">بياناتك تُحفظ في متصفحك فقط لتستأنف لاحقًا، والتقرير يُبنى محليًا دون مفتاح. النسخة الذكية الاختيارية تحسّن الصياغة فقط ولا تغيّر رقمًا.</p>
+          </fieldset>
+          <div class="actions wizard-actions">
+            <button class="btn btn-ghost" id="wizardPrev" type="button" disabled>السابق</button>
+            <button class="btn btn-primary" id="wizardNext" type="button">التالي</button>
+            <button class="btn btn-primary" id="reportGenBtn" type="submit" hidden>أنشئ التقرير الكامل</button>
+            <span class="note" id="reportStatus" role="status"></span>
+          </div>
+        </form>
+      </div>
+      <article class="panel report-panel" id="reportPanel" hidden aria-labelledby="reportOutTitle">
+        <div class="result-head">
+          <h3 id="reportOutTitle">تقريرك الكامل</h3>
+          <div class="actions-inline">
+            <button class="btn btn-small" id="reportCopyBtn" type="button">نسخ</button>
+            <button class="btn btn-small" id="reportDlBtn" type="button">تنزيل .md</button>
+            <button class="btn btn-small" id="reportPrintBtn" type="button">طباعة</button>
+            <button class="btn btn-small" id="reportPolishBtn" type="button">تحسين صياغة بالذكاء</button>
+          </div>
+        </div>
+        <div id="reportSummary" class="report-summary"></div>
+        <div id="reportOut" class="result report-out" aria-live="polite"></div>
+      </article>
+    </section>
+
     <!-- ===== أدوات أخرى ===== -->
     <section class="section" aria-labelledby="otherToolsTitle">
       <details id="otherTools" class="details-card">
@@ -330,6 +446,7 @@
     </div>
     <nav class="footer-nav" aria-label="روابط المنصة">
       <h3>المنصة</h3>
+      <a href="#report">تقرير المشروع الكامل</a>
       <a href="#pricing">حاسبة التسعير</a>
       <a href="#messages">رسائل واتساب</a>
       <a href="#week">خطة الأسبوع</a>

@@ -275,3 +275,35 @@ dialog h2{margin-top:0}
   html{scroll-behavior:auto}
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
+
+/* ===== تقرير المشروع الكامل والمعالج ===== */
+.wizard-panel{padding:clamp(20px,3vw,30px)}
+.wizard-steps{list-style:none;display:flex;gap:8px;flex-wrap:wrap;padding:0;margin:0 0 14px}
+.wizard-steps li{flex:1 1 auto;text-align:center;font-weight:800;color:var(--muted);background:rgba(0,0,0,.26);border:1px solid var(--line);border-radius:999px;padding:11px 14px;min-height:48px;display:inline-flex;align-items:center;justify-content:center;transition:.18s}
+.wizard-steps li.active{color:#fff;background:linear-gradient(135deg,rgba(34,211,238,.34),rgba(139,92,246,.4));border-color:rgba(139,92,246,.6)}
+.wizard-steps li.done{color:#a7f3d0;border-color:rgba(52,211,153,.5)}
+.wizard-progress{height:10px;border-radius:999px;background:rgba(255,255,255,.09);overflow:hidden;margin-bottom:22px}
+#wizardBar{height:100%;width:20%;border-radius:999px;background:linear-gradient(90deg,var(--a),var(--b),var(--c));transition:width .35s ease}
+.wizard-step legend{font-size:1.12rem}
+.wizard-actions{border-top:1px dashed var(--line);padding-top:18px}
+.supplier-rows{display:grid;gap:12px}
+.supplier-row{display:grid;grid-template-columns:minmax(0,1.6fr) repeat(5,minmax(0,.7fr));gap:10px;align-items:end;background:rgba(0,0,0,.24);border:1px solid var(--line);border-radius:var(--r-md);padding:12px 14px}
+.supplier-row label{margin:4px 0;font-size:.92rem}
+.report-panel{margin-top:20px}
+.report-summary{margin-bottom:18px}
+.kpi-small{font-size:1.05rem!important;line-height:1.6}
+.report-out{min-height:0;max-height:78vh;overflow:auto}
+.report-out a{word-break:break-word}
+@media(max-width:860px){
+  .supplier-row{grid-template-columns:1fr 1fr 1fr}
+  .supplier-row label:first-child{grid-column:1/-1}
+  .wizard-steps li{flex:1 1 30%;font-size:.9rem;padding:9px 8px}
+}
+@media print{
+  body.printing-report .topbar,body.printing-report .hero,body.printing-report .tabbar,
+  body.printing-report .section:not(#report),body.printing-report footer,body.printing-report .bg,
+  body.printing-report .wizard-panel,body.printing-report .report-panel .actions-inline{display:none!important}
+  body.printing-report{background:#fff;color:#111}
+  body.printing-report .panel,body.printing-report .result{background:#fff;color:#111;border-color:#ccc;box-shadow:none}
+  body.printing-report .report-out{max-height:none;overflow:visible}
+}

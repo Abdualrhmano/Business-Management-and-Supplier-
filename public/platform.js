@@ -302,11 +302,122 @@
     const seen = new IntersectionObserver(entries => {
       entries.forEach(en => { if (en.isIntersecting) setActiveTab(en.target.id); });
     }, { rootMargin: '-35% 0px -55% 0px' });
-    ['pricing', 'messages', 'week', 'otherTools', 'profile', 'advanced'].forEach(id => {
+    ['report', 'pricing', 'messages', 'week', 'otherTools', 'profile', 'advanced'].forEach(id => {
       const el = document.getElementById(id); if (el) seen.observe(el);
     });
   }
   setActiveTab('pricing');
 
   applyProfile();
+})();
+
+// ===== تقرير المشروع الكامل: معالج خطوات + محرك قرارات + تقرير =====
+(function () {
+  'use strict';
+  const $ = s => document.querySelector(s);
+  const PROJECT = 'platform-project';
+  const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || 'null') ?? d; } catch (_) { return d; } };
+  const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };
+  const form = $('#reportForm');
+  if (!form) return;
+  // صفوف تقييم موردين مرشحين
+  const criteria = [['price', 'سعر'], ['quality', 'جودة'], ['leadTime', 'مهلة'], ['reliability', 'موثوقية'], ['payment', 'دفع']];
+  const rowsBox = $('#supplierRows');
+  for (let i = 0; i < 3; i++) {
+    const row = document.createElement('div'); row.className = 'supplier-row';
+    row.innerHTML = `<label>مورد مرشح ${i + 1}<input name="sup${i}name" placeholder="اسم أو وصف" autocomplete="off"></label>` +
+      criteria.map(([k, label]) => `<label>${label}<input name="sup${i}${k}" type="number" inputmode="numeric" min="0" max="5" step="1" placeholder="1–5"></label>`).join('');
+    rowsBox.appendChild(row);
+  }
+  // استئناف محفوظ + تعبئة من ملف النشاط
+  const saved = load(PROJECT, {});
+  const profile = load('platform-profile', {});
+  const prefill = { business: profile.business, product: profile.product, city: profile.city, channels: profile.channel, currency: profile.currency };
+  for (const [k, v] of Object.entries({ ...prefill, ...saved })) {
+    const el = form.elements[k]; if (el && v != null && v !== '') el.value = v;
+  }
+  function collect() {
+    const o = Object.fromEntries(new FormData(form).entries());
+    o.supplierCandidates = [0, 1, 2].map(i => ({
+      name: o[`sup${i}name`] || '',
+      price: Number(o[`sup${i}price`]) || 0, quality: Number(o[`sup${i}quality`]) || 0,
+      leadTime: Number(o[`sup${i}leadTime`]) || 0, reliability: Number(o[`sup${i}reliability`]) || 0,
+      payment: Number(o[`sup${i}payment`]) || 0,
+    })).filter(c => c.name.trim());
+    save(PROJECT, o);
+    return o;
+  }
+  form.addEventListener('input', collect);
+  // تنقل الخطوات
+  let step = 1; const total = 5;
+  const steps = [...form.querySelectorAll('.wizard-step')];
+  const indicators = [...document.querySelectorAll('#wizardSteps li')];
+  function showStep(n) {
+    step = Math.max(1, Math.min(total, n));
+    steps.forEach(el => { el.hidden = Number(el.dataset.step) !== step; });
+    indicators.forEach((li, i) => { li.classList.toggle('active', i + 1 === step); li.classList.toggle('done', i + 1 < step); });
+    $('#wizardBar').style.width = (step / total * 100) + '%';
+    $('#wizardPrev').disabled = step === 1;
+    $('#wizardNext').hidden = step === total;
+    $('#reportGenBtn').hidden = step !== total;
+  }
+  $('#wizardNext').onclick = () => { collect(); showStep(step + 1); };
+  $('#wizardPrev').onclick = () => showStep(step - 1);
+  indicators.forEach((li, i) => { li.style.cursor = 'pointer'; li.onclick = () => showStep(i + 1); });
+  showStep(1);
+  // توليد التقرير
+  let lastReport = '';
+  function renderReport() {
+    const data = collect();
+    const d = PlatformCore.decisionEngine(data);
+    lastReport = PlatformCore.buildProjectReport(data);
+    $('#reportPanel').hidden = false;
+    const cur = d.project.currency;
+    $('#reportSummary').innerHTML =
+      `<div class="kpi-grid">
+         <div class="kpi kpi-hero"><small>درجة الجاهزية — ${d.readinessLabel}</small><b>${d.readiness}/100</b></div>
+         <div class="kpi"><small>خط التعادل</small><b>${d.pricing ? d.pricing.breakEven + ' ' + cur : '—'}</b></div>
+         <div class="kpi"><small>الهامش الحالي</small><b class="${d.margin < 0 ? 'neg' : 'pos'}">${d.margin == null ? '—' : d.margin + '%'}</b></div>
+         <div class="kpi"><small>نقطة إعادة الطلب</small><b>${d.reorderPoint == null ? '—' : d.reorderPoint + ' وحدة'}</b></div>
+         <div class="kpi"><small>أولوية التسويق</small><b class="kpi-small">${d.channels[0] ? d.channels[0].name : '—'}</b></div>
+       </div>`;
+    // عرض مع روابط قابلة للضغط دون حقن HTML من مدخلات المستخدم
+    const out = $('#reportOut'); out.textContent = '';
+    lastReport.split(/(\[[^\]]+\]\(https?:\/\/[^)]+\))/g).forEach(part => {
+      const m = part.match(/^\[([^\]]+)\]\((https?:\/\/[^)]+)\)$/);
+      if (m) {
+        const a = document.createElement('a'); a.href = m[2]; a.target = '_blank'; a.rel = 'noopener'; a.textContent = m[1];
+        out.appendChild(a);
+      } else out.appendChild(document.createTextNode(part));
+    });
+    $('#reportStatus').className = 'note ok';
+    $('#reportStatus').textContent = 'اتعمل تقريرك الكامل من بياناتك — انسخه أو نزّله أو اطبعه.';
+    $('#reportPanel').scrollIntoView({ behavior: 'smooth' });
+  }
+  form.addEventListener('submit', e => { e.preventDefault(); renderReport(); });
+  $('#reportCopyBtn').onclick = async () => {
+    try { await navigator.clipboard.writeText(lastReport); $('#reportStatus').textContent = 'اتنسخ التقرير كاملًا.'; }
+    catch (_) { $('#reportStatus').textContent = 'تعذر النسخ التلقائي، نزّل الملف بدلًا من ذلك.'; }
+  };
+  $('#reportDlBtn').onclick = () => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([lastReport], { type: 'text/markdown;charset=utf-8' }));
+    a.download = 'تقرير-المشروع-الكامل.md'; a.click(); URL.revokeObjectURL(a.href);
+  };
+  $('#reportPrintBtn').onclick = () => { document.body.classList.add('printing-report'); window.print(); setTimeout(() => document.body.classList.remove('printing-report'), 500); };
+  $('#reportPolishBtn').onclick = async () => {
+    const key = localStorage.getItem('shop-openrouter-key') || '';
+    if (!key) { $('#reportStatus').textContent = 'لا مفتاح محفوظ — التقرير المحلي كامل كما هو. أضف مفتاحك من «متقدم» لتحسين الصياغة فقط.'; return; }
+    const btn = $('#reportPolishBtn'); btn.disabled = true; btn.textContent = 'جارٍ تحسين الصياغة…';
+    try {
+      const req = PlatformCore.buildReportPolishRequest({ model: localStorage.getItem('shop-openrouter-model') || undefined, report: lastReport });
+      const resp = await fetch(req.url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify(req.body) });
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      lastReport = PlatformCore.parseOpenRouterResponse(await resp.json());
+      $('#reportOut').textContent = lastReport;
+      $('#reportStatus').textContent = 'اتحسنت الصياغة بالمفتاح بتاعك — راجع الأرقام قبل الاعتماد.';
+    } catch (err) {
+      $('#reportStatus').textContent = 'تعذر تحسين الصياغة (' + err.message + ') — تقريرك المحلي سليم كما هو.';
+    } finally { btn.disabled = false; btn.textContent = 'تحسين صياغة بالذكاء'; }
+  };
 })();

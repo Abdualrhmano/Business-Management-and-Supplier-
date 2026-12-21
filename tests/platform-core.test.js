@@ -46,3 +46,37 @@ const week = P.weeklyPlan({ business: 'بوتيك نور', product: 'فستان'
 assert.ok(week.includes('بوتيك نور') && week.includes('السبت') && week.includes('الجمعة'));
 assert.ok(P.proInterestText({ business: 'بوتيك نور' }).includes('99') && P.proInterestText({}).includes('تجريبية'));
 console.log('platform-core: all tests passed');
+// تقرير المشروع الكامل ومحرك القرارات الحتمي
+const proj = { business: 'بوتيك نور', industry: 'ملابس حريمي', product: 'فستان صيفي', city: 'القاهرة', country: 'مصر', stage: 'بداية', team: 2, capital: 50000, marketingBudget: 5000, sellPrice: 399, productCost: 180, packaging: 15, shipping: 40, adPerSale: 25, feePercent: 2.5, feeFixed: 5, returnRatePercent: 10, monthlyDemand: 300, currentStock: 120, capacity: 600, leadTimeDays: 7, orderCost: 200, holdingRatePercent: 25, fixedMonthly: 3000, channels: 'واتساب وإنستجرام', audience: 'سيدات القاهرة', competitors: 'محلات محلية', suppliers: 'مورد قماش واحد', goal90: 'بيع 900 قطعة', constraints: 'سيولة محدودة',
+  supplierCandidates: [ { name: 'مورد أ', price: 5, quality: 4, leadTime: 4, reliability: 5, payment: 3 }, { name: 'مورد ب', price: 3, quality: 2, leadTime: 2, reliability: 2, payment: 5 } ] };
+const dec = P.decisionEngine(proj);
+assert.ok(dec.readiness >= 0 && dec.readiness <= 100 && dec.readinessParts.length === 6, 'readiness bounded');
+assert.strictEqual(dec.readinessParts.reduce((a, x) => a + x.max, 0), 100, 'readiness weights sum 100');
+assert.ok(Math.abs(dec.pricing.breakEven - 302.86) < 0.01, 'report break-even matches calculator');
+assert.strictEqual(dec.reorderPoint, 105, 'reorder = 10/day*7 + 35 safety');
+assert.ok(dec.eoq > 100 && dec.eoq < 300, 'EOQ sane ' + dec.eoq);
+assert.strictEqual(dec.channels.reduce((a, c) => a + c.amount, 0), 5000, 'budget allocation sums exactly');
+for (const c of dec.channels) assert.ok(c.percent <= c.maxPct + 1 && c.percent >= c.minPct - 1, 'channel constraints ' + c.id);
+assert.strictEqual(dec.scenarios.length, 3);
+assert.ok(dec.scenarios[2].netMonthly > dec.scenarios[1].netMonthly && dec.scenarios[1].netMonthly > dec.scenarios[0].netMonthly, 'scenarios ordered');
+assert.strictEqual(dec.suppliers[0].name, 'مورد أ', 'weighted supplier scoring ranks best first');
+assert.ok(dec.suppliers[0].score > dec.suppliers[1].score);
+assert.ok(dec.decisions.length >= 4 && dec.decisions.every(x => x.title && x.why && x.linked), 'linked decisions explained');
+const losingDec = P.decisionEngine({ ...proj, sellPrice: 250 });
+assert.ok(losingDec.decisions[0].title.includes('أوقف'), 'losing price decision first');
+const report = P.buildProjectReport(proj);
+for (const sec of ['ملخص تنفيذي', 'العميل المثالي', 'عرض القيمة', 'التسعير والهامش', 'خطة تسويق 90 يومًا', 'المبيعات والمتابعة', 'الموردون والموزعون والوكلاء', 'نموذج تواصل', 'العمليات والمخزون', 'سيناريوهات', 'مخاطر', 'خطة تنفيذ 30/60/90', 'أسبوع 13']) assert.ok(report.includes(sec), 'report section: ' + sec);
+assert.ok(report.includes('302٫86') || report.includes('302.86'), 'report carries computed break-even');
+assert.ok(report.includes('افتراض'), 'assumptions labelled');
+const links = P.searchLinks(proj);
+assert.deepStrictEqual(links.map(x => x.type), ['موردون', 'موزعون', 'وكلاء', 'عملاء']);
+for (const g of links) for (const l of g.links) { assert.ok(/^https:\/\//.test(l.url), 'https link'); assert.ok(!l.url.includes(' '), 'encoded link'); }
+assert.ok(links[0].links.some(l => l.url.includes('google.com/maps')), 'maps supplier search');
+assert.ok(links[2].links.some(l => l.url.includes('linkedin.com')), 'linkedin agent search');
+assert.ok(decodeURIComponent(links[0].links[0].url).includes('القاهرة'), 'search query uses city');
+const polish = P.buildReportPolishRequest({ report });
+assert.ok(polish.body.messages[1].content.includes('دون تغيير أي رقم'), 'polish keeps numbers');
+assert.ok(!JSON.stringify(polish).match(/sk-or-[A-Za-z0-9]{10}/), 'no key material in polish builder');
+const emptyReport = P.buildProjectReport({});
+assert.ok(emptyReport.length > 2000 && emptyReport.includes('غير محسوب'), 'empty project report honest');
+console.log('project-report: all tests passed');
