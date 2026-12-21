@@ -76,7 +76,77 @@
     if (!text || !String(text).trim()) throw new Error('رد فارغ من النموذج');
     return String(text).trim();
   }
-  const api = { TOOLS, buildPrompt, templateResult, pricingMath, buildOpenRouterRequest, parseOpenRouterResponse };
+  // ===== حاسبة التسعير والهامش — حساب بالكود فقط، لا نموذج ذكاء =====
+  const num = v => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : 0; };
+  const r2 = n => Math.round(n * 100) / 100;
+  function pricingCalc(input) {
+    const i = input || {};
+    const productCost = num(i.productCost), packaging = num(i.packaging), shipping = num(i.shipping);
+    const feeFixed = num(i.feeFixed), adPerSale = num(i.adPerSale), sellPrice = num(i.sellPrice);
+    const feeRate = Math.min(num(i.feePercent), 99) / 100;
+    const returnRate = Math.min(num(i.returnRatePercent), 99) / 100;
+    const fixedCosts = productCost + packaging + shipping + feeFixed + adPerSale;
+    const keepRate = 1 - feeRate - returnRate; // ما يتبقى من كل جنيه سعر بعد الرسوم النسبية والمرتجعات المتوقعة
+    if (!(sellPrice > 0) || fixedCosts <= 0 || keepRate <= 0) return null;
+    const profitAt = price => r2(price * keepRate - fixedCosts);
+    const breakEven = r2(fixedCosts / keepRate);
+    const profit = profitAt(sellPrice);
+    const changePct = Number(i.costChangePercent) || 0;
+    const newFixed = fixedCosts + productCost * changePct / 100;
+    const newBreakEven = r2(newFixed / keepRate);
+    return {
+      fixedCosts: r2(fixedCosts), keepRate: r2(keepRate * 1000) / 1000,
+      breakEven, profit, marginPercent: r2(profit / sellPrice * 100),
+      losing: profit < 0,
+      scenarios: [breakEven, sellPrice, r2(sellPrice * 1.15)].map(price => ({
+        price: r2(price), profit: profitAt(price), marginPercent: price > 0 ? r2(profitAt(price) / price * 100) : 0,
+      })),
+      reprice: {
+        costChangePercent: changePct, newFixedCosts: r2(newFixed), newBreakEven,
+        priceForSameProfit: r2((newFixed + profit) / keepRate),
+        priceForSameMargin: (keepRate - profit / sellPrice) > 0 ? r2(newFixed / (keepRate - profit / sellPrice)) : null,
+      },
+    };
+  }
+  // ===== 10 قوالب رسائل واتساب بالعربي المصري =====
+  const MESSAGE_TEMPLATES = [
+    { id: 'supplier-negotiate', title: 'تفاوض مع مورد', body: 'أهلًا {name}، أنا من {business}. بنطلب {product} بانتظام وعايزين نوصل لسعر أحسن لو زوّدنا الكمية أو دفعنا مقدم. آخر سعر تقدر تعملهولنا إيه؟ ولو فيه خصم على كمية أكبر قولي تفاصيله.' },
+    { id: 'payment-reminder', title: 'تذكير دفع', body: 'أهلًا {name}، تذكير بسيط من {business}: لسه فيه مبلغ {amount} مستحق عن طلبك. تقدر تحوّله النهاردة؟ ولو فيه أي مشكلة قولي ونظبطها سوا. شكرًا ليك.' },
+    { id: 'price-increase', title: 'رفع سعر', body: 'أهلًا {name}، حابب أبلغك إن سعر {product} هيبقى {price} من {date} بسبب زيادة التكلفة علينا. طلبك الحالي بالسعر القديم زي ما هو، ولو عايز تطلب قبل الزيادة أنا جاهز.' },
+    { id: 'delay-apology', title: 'اعتذار عن تأخير', body: 'أهلًا {name}، بعتذرلك عن تأخير طلبك من {business}، ده مش مستوانا. الطلب هيوصلك {date} بالكتير، ولو حابب تلغي وتسترد فلوسك كاملة ده حقك. شكرًا لصبرك.' },
+    { id: 'order-confirm', title: 'تأكيد طلب', body: 'أهلًا {name}، تم تأكيد طلبك من {business}: {product} بإجمالي {amount}. التوصيل لـ{city} وهيوصلك {date} إن شاء الله. لو عايز تعدّل أي حاجة رد عليّا هنا.' },
+    { id: 'follow-up', title: 'متابعة عميل', body: 'أهلًا {name}، أنا من {business}. كنت سألت عن {product} وحبيت أطمن: لسه مهتم؟ أقدر أبعتلك التفاصيل والصور، وفيه عرض شغال لحد {date}.' },
+    { id: 'offer', title: 'عرض خاص', body: 'أهلًا {name}، عندنا في {business} عرض على {product} بسعر {price} لفترة محدودة لحد {date}. الكمية محدودة، لو حابب تحجز رد عليّا وأنا أجهزهولك.' },
+    { id: 'win-back', title: 'استرجاع عميل', body: 'أهلًا {name}، وحشتنا في {business}. من آخر مرة طلبت فيها ضفنا حاجات جديدة، وحابب أعملك خصم خاص على طلبك الجاي. تحب أبعتلك الجديد؟' },
+    { id: 'thanks', title: 'شكر بعد الشراء', body: 'شكرًا يا {name} إنك طلبت من {business}. يهمنا رأيك في {product}، ولو عجبك شاركه مع حد بيحبه. أي ملاحظة أنا سامعك هنا على طول.' },
+    { id: 'price-inquiry', title: 'رد استفسار سعر', body: 'أهلًا {name}، سعر {product} عندنا في {business} هو {price}، والتوصيل داخل {city} بيتحسب حسب المنطقة. تحب أأكدلك الإجمالي بالشحن وأجهز الطلب؟' },
+  ];
+  function renderMessage(templateId, vars) {
+    const t = MESSAGE_TEMPLATES.find(x => x.id === templateId) || MESSAGE_TEMPLATES[0];
+    const v = vars || {};
+    const fallback = { name: 'حضرتك', business: 'نشاطي', product: 'المنتج', city: 'مدينتك', channel: 'واتساب', price: '—', amount: '—', date: 'قريبًا' };
+    return t.body.replace(/\{(\w+)\}/g, (_, k) => s(v[k], fallback[k] || ''));
+  }
+  function weeklyPlan(profile, focus) {
+    const p = profile || {};
+    const biz = s(p.business, 'نشاطي'), product = s(p.product, 'منتجك'), city = s(p.city, 'مدينتك'), channel = s(p.channel, 'واتساب');
+    const f = s(focus, 'زيادة المبيعات');
+    return [
+      `## خطة أسبوع ${biz} — الهدف: ${f}`,
+      `- **السبت:** راجع هامش ${product} بالحاسبة، وحدد سعرًا لا تنزل عنه.`,
+      `- **الأحد:** انشر محتوى قصيرًا على ${channel}: مشكلة العميل ثم الحل ثم السعر بوضوح.`,
+      `- **الاثنين:** تابع 5 عملاء سألوا ولم يشتروا برسالة متابعة جاهزة.`,
+      `- **الثلاثاء:** تفاوض مع مورد واحد على سعر أو أجل دفع أفضل.`,
+      `- **الأربعاء:** عرض محدود بوقت لعملاء ${city} مع موعد انتهاء واضح.`,
+      `- **الخميس:** اجمع آراء آخر عملاء واطلب ترشيحًا من عميل راضٍ.`,
+      `- **الجمعة:** راجع أرقام الأسبوع: مبيعات، هامش، مرتجعات، وأفضل منشور — وكرر ما نجح.`,
+    ].join('\n');
+  }
+  function proInterestText(profile) {
+    const p = profile || {};
+    return `أهلًا، أنا ${s(p.business, 'صاحب نشاط صغير')} (${s(p.product, 'منتجات')}${p.city ? ' — ' + s(p.city) : ''}) وبستخدم «طوّر شغلك». مهتم بنسخة Pro التجريبية بسعر اختباري 99 ج.م/شهر لو فيها منتجات غير محدودة وبطاقات بهويتي وخطة أسبوعية. ابعتولي التفاصيل.`;
+  }
+  const api = { TOOLS, buildPrompt, templateResult, pricingMath, buildOpenRouterRequest, parseOpenRouterResponse, pricingCalc, MESSAGE_TEMPLATES, renderMessage, weeklyPlan, proInterestText };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.PlatformCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);

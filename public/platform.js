@@ -100,3 +100,183 @@
   };
   $('#clearKey').onclick = () => { localStorage.removeItem(AI_KEY); $('#aiKey').value = ''; $('#keyStatus').textContent = 'حُذف المفتاح من المتصفح.'; };
 })();
+
+// ===== دفعة خطة Claude: تموضع 3 مهام + حاسبة + رسائل + ملف نشاط + قياس محلي =====
+(function () {
+  'use strict';
+  const $ = s => document.querySelector(s);
+  const PROFILE = 'platform-profile', PRODUCTS = 'platform-products', EVENTS = 'platform-events';
+  const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || 'null') ?? d; } catch (_) { return d; } };
+  const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };
+  // قياس أحداث محلي فقط — عدادات في المتصفح، لا إرسال خارجي
+  function track(name) {
+    const ev = load(EVENTS, {});
+    ev[name] = (ev[name] || 0) + 1; ev.lastAt = new Date().toISOString();
+    save(EVENTS, ev); renderEvents();
+  }
+  function renderEvents() {
+    const ev = load(EVENTS, {}), el = $('#eventsNote');
+    if (!el) return;
+    const labels = { calc_complete: 'حساب مكتمل', copy: 'نسخ', card_download: 'تنزيل بطاقة', whatsapp: 'فتح واتساب', pro_click: 'اهتمام Pro' };
+    const parts = Object.keys(labels).filter(k => ev[k]).map(k => labels[k] + ': ' + ev[k]);
+    el.textContent = parts.length ? 'عدادات استخدامك المحلية (لا تُرسل لأي مكان): ' + parts.join(' · ') : '';
+  }
+  renderEvents();
+
+  // ملف النشاط
+  let profile = load(PROFILE, {});
+  const profileForm = $('#profileForm');
+  for (const [k, v] of Object.entries(profile)) { const el = profileForm.elements[k]; if (el) el.value = v; }
+  const currency = () => profile.currency || 'ج.م';
+  function applyProfile() {
+    const biz = document.querySelector('#bizForm [name="business"]');
+    if (biz && profile.business && !biz.value) biz.value = profile.business;
+    const msgProduct = document.querySelector('#msgForm [name="product"]');
+    if (msgProduct && profile.product && !msgProduct.value) msgProduct.value = profile.product;
+    renderCalc(false); renderMessage();
+  }
+  profileForm.addEventListener('submit', e => {
+    e.preventDefault();
+    profile = Object.fromEntries(new FormData(profileForm).entries());
+    save(PROFILE, profile);
+    $('#profileStatus').textContent = 'اتحفظ ملف نشاطك في متصفحك وهيعبّي الأدوات.';
+    applyProfile();
+  });
+
+  // حاسبة التسعير
+  const calcForm = $('#calcForm');
+  const fmt = n => (Math.round(n * 100) / 100).toLocaleString('ar-EG') + ' ' + currency();
+  function calcInputs() {
+    const o = {};
+    for (const [k, v] of new FormData(calcForm).entries()) o[k] = k === 'productName' ? v : Number(v) || 0;
+    return o;
+  }
+  let lastCalc = null, lastInputs = null;
+  function renderCalc(countEvent) {
+    const inputs = calcInputs();
+    const c = PlatformCore.pricingCalc(inputs);
+    lastCalc = c; lastInputs = inputs;
+    const box = $('#calcResult');
+    if (!c) { box.innerHTML = '<p class="loss-line">دخّل أرقامًا صحيحة: سعر بيع وتكاليف أكبر من صفر، ونسبة رسوم + مرتجعات أقل من 100%.</p>'; return; }
+    const rows = c.scenarios.map((s, i) => `<tr><td>${['سعر التعادل', 'سعرك الحالي', 'سعرك +15%'][i]}</td><td>${fmt(s.price)}</td><td>${fmt(s.profit)}</td><td>${s.marginPercent}%</td></tr>`).join('');
+    box.innerHTML =
+      (c.losing
+        ? `<p class="loss-line">⚠️ تحت ${fmt(c.breakEven)} بتخسر. سعرك الحالي بيخسّرك ${fmt(Math.abs(c.profit))} في كل بيعة.</p>`
+        : `<p class="ok-line">✅ سعرك فوق التعادل: ربحك ${fmt(c.profit)} في البيعة (هامش ${c.marginPercent}%).</p>`) +
+      `<p>سعر التعادل: <span class="big-num">${fmt(c.breakEven)}</span><br>تحت السعر ده بتخسر. تكاليفك الثابتة لكل بيعة: ${fmt(c.fixedCosts)}.</p>` +
+      `<table class="calc-table"><thead><tr><th>السيناريو</th><th>السعر</th><th>الربح</th><th>الهامش</th></tr></thead><tbody>${rows}</tbody></table>` +
+      `<p>لو تكلفة المنتج اتغيرت ${c.reprice.costChangePercent}%: سعر التعادل الجديد <strong>${fmt(c.reprice.newBreakEven)}</strong>، وسعر يحافظ على نفس ربحك <strong>${fmt(c.reprice.priceForSameProfit)}</strong>${c.reprice.priceForSameMargin ? `، وسعر يحافظ على نفس هامشك <strong>${fmt(c.reprice.priceForSameMargin)}</strong>` : ''}.</p>`;
+    if (countEvent) track('calc_complete');
+  }
+  calcForm.addEventListener('input', () => renderCalc(false));
+  calcForm.addEventListener('submit', e => { e.preventDefault(); renderCalc(true); $('#calcStatus').textContent = 'اتحسبت بالأرقام اللي دخلتها.'; });
+
+  // حفظ منتجات محليًا حتى 20
+  function renderProducts() {
+    const list = load(PRODUCTS, []), ul = $('#productList');
+    ul.innerHTML = list.length ? '' : '<li><small>لا منتجات محفوظة بعد</small></li>';
+    list.forEach((p, i) => {
+      const li = document.createElement('li');
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = p.productName || ('منتج ' + (i + 1));
+      b.onclick = () => { for (const [k, v] of Object.entries(p)) { const el = calcForm.elements[k]; if (el) el.value = v; } renderCalc(false); };
+      const sm = document.createElement('small'); sm.textContent = fmt(Number(p.sellPrice) || 0);
+      const del = document.createElement('button'); del.type = 'button'; del.textContent = 'حذف';
+      del.onclick = () => { const l = load(PRODUCTS, []); l.splice(i, 1); save(PRODUCTS, l); renderProducts(); };
+      li.append(b, sm, del); ul.appendChild(li);
+    });
+  }
+  $('#saveProductBtn').onclick = () => {
+    const inputs = calcInputs();
+    if (!inputs.productName) { $('#calcStatus').textContent = 'اكتب اسم المنتج الأول عشان تحفظه.'; return; }
+    const list = load(PRODUCTS, []).filter(p => p.productName !== inputs.productName);
+    list.unshift(inputs);
+    save(PRODUCTS, list.slice(0, 20)); renderProducts();
+    $('#calcStatus').textContent = 'اتحفظ «' + inputs.productName + '» في متصفحك.';
+  };
+  renderProducts();
+
+  // بطاقة نتيجة PNG
+  $('#cardBtn').onclick = async () => {
+    if (!lastCalc) { $('#calcStatus').textContent = 'احسب الأول.'; return; }
+    const c = lastCalc, name = lastInputs.productName || profile.product || 'منتجي';
+    const cv = document.createElement('canvas'); cv.width = 1080; cv.height = 1080;
+    const g = cv.getContext('2d');
+    const grad = g.createLinearGradient(0, 0, 1080, 1080);
+    grad.addColorStop(0, '#0a1230'); grad.addColorStop(1, '#3b1470');
+    g.fillStyle = grad; g.fillRect(0, 0, 1080, 1080);
+    g.fillStyle = '#22d3ee'; g.fillRect(0, 0, 1080, 14);
+    g.textAlign = 'center'; g.fillStyle = '#eef2ff';
+    g.font = 'bold 64px system-ui, Tahoma, sans-serif';
+    g.fillText('حساب سعر: ' + name, 540, 180);
+    g.font = '44px system-ui, Tahoma, sans-serif'; g.fillStyle = '#a7b3d1';
+    g.fillText('سعر التعادل — تحت السعر ده بتخسر', 540, 300);
+    g.font = 'bold 110px system-ui, Tahoma, sans-serif'; g.fillStyle = c.losing ? '#f87171' : '#34d399';
+    g.fillText(fmt(c.breakEven), 540, 450);
+    g.font = '48px system-ui, Tahoma, sans-serif'; g.fillStyle = '#eef2ff';
+    g.fillText('سعري: ' + fmt(lastInputs.sellPrice) + ' · ربح البيعة: ' + fmt(c.profit), 540, 590);
+    g.fillText('الهامش: ' + c.marginPercent + '%', 540, 680);
+    g.font = '40px system-ui, Tahoma, sans-serif'; g.fillStyle = '#a7b3d1';
+    g.fillText((profile.business || 'طوّر شغلك') + ' ✦ طوّر شغلك', 540, 960);
+    const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
+    const file = new File([blob], 'بطاقة-تسعير.png', { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: 'بطاقة تسعير' }); track('card_download'); return; } catch (_) {}
+    }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = 'بطاقة-تسعير.png'; a.click();
+    URL.revokeObjectURL(a.href); track('card_download');
+    $('#calcStatus').textContent = 'اتنزّلت بطاقة النتيجة PNG.';
+  };
+
+  // رسائل واتساب
+  let msgId = PlatformCore.MESSAGE_TEMPLATES[0].id;
+  const msgGrid = $('#msgGrid');
+  PlatformCore.MESSAGE_TEMPLATES.forEach(t => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'msg-chip' + (t.id === msgId ? ' active' : ''); b.textContent = t.title; b.dataset.id = t.id;
+    b.onclick = () => { msgId = t.id; msgGrid.querySelectorAll('.msg-chip').forEach(el => el.classList.toggle('active', el.dataset.id === msgId)); renderMessage(); };
+    msgGrid.appendChild(b);
+  });
+  function msgVars() {
+    const o = Object.fromEntries(new FormData($('#msgForm')).entries());
+    return { ...o, business: profile.business || '', city: profile.city || '', product: o.product || profile.product || '' };
+  }
+  function renderMessage() {
+    const text = PlatformCore.renderMessage(msgId, msgVars());
+    $('#msgPreview').textContent = text;
+    const phone = String(new FormData($('#msgForm')).get('phone') || '').replace(/\D/g, '');
+    const wa = $('#msgWaBtn');
+    wa.href = phone ? 'https://wa.me/' + phone + '?text=' + encodeURIComponent(text) : 'https://api.whatsapp.com/send?text=' + encodeURIComponent(text);
+  }
+  $('#msgForm').addEventListener('input', renderMessage);
+  $('#msgCopyBtn').onclick = async () => {
+    try { await navigator.clipboard.writeText($('#msgPreview').textContent); track('copy'); $('#msgStatus').textContent = 'اتنسخت الرسالة، الصقها في واتساب.'; }
+    catch (_) { $('#msgStatus').textContent = 'تعذر النسخ التلقائي، حدد النص وانسخه يدويًا.'; }
+  };
+  $('#msgWaBtn').addEventListener('click', () => track('whatsapp'));
+
+  // خطة الأسبوع
+  let weekText = '';
+  $('#weekBtn').onclick = () => {
+    weekText = PlatformCore.weeklyPlan(profile, $('#weekFocus').value);
+    const box = $('#weekResult'); box.textContent = weekText; box.classList.remove('empty');
+    $('#weekCopyBtn').disabled = false;
+  };
+  $('#weekCopyBtn').onclick = async () => {
+    try { await navigator.clipboard.writeText(weekText); track('copy'); } catch (_) {}
+  };
+
+  // زر Pro تجريبي — نسخ نص اهتمام، دون رقم مختلق
+  $('#proBtn').onclick = async () => {
+    track('pro_click');
+    const text = PlatformCore.proInterestText(profile);
+    try { await navigator.clipboard.writeText(text); $('#proStatus').textContent = 'اتنسخ نص الاهتمام — ابعته لنا واتساب أو في أي قناة تواصل. ده اختبار اهتمام بسعر تجريبي، مش شراء.'; }
+    catch (_) { $('#proStatus').textContent = text; }
+  };
+
+  // فتح «أدوات أخرى» عند اختيار أداة، وتتبع نسخ النتائج
+  document.querySelectorAll('.tool').forEach(el => el.addEventListener('click', () => { $('#otherTools').open = true; }));
+  const copyBtn = $('#copyBtn'); if (copyBtn) copyBtn.addEventListener('click', () => track('copy'));
+
+  applyProfile();
+})();
