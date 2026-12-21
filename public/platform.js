@@ -651,6 +651,7 @@
     renderReportSections(lastReport);
     try { localStorage.setItem('platform-last-decisions', JSON.stringify(d.decisions||[])); } catch(_){}
     if (window.TawwarGrowth) window.TawwarGrowth.onReport(d, lastReport);
+    if (window.TawwarDashboard) window.TawwarDashboard.refresh();
     $('#reportStatus').className = 'note ok';
     $('#reportStatus').textContent = 'اتعمل تقريرك الكامل من بياناتك — انسخه أو نزّله أو اطبعه.';
     $('#reportPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -1648,4 +1649,105 @@
   }
   const cardBtn = $('#decisionCardBtn');
   if (cardBtn) cardBtn.onclick = decisionCardPng;
+})();
+
+
+// ===== لوحة مؤشرات + مقارنة سيناريوهات + تنبيه تعادل عند تغير تكلفة/سعر =====
+(function () {
+  'use strict';
+  const $ = s => document.querySelector(s);
+  const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || 'null') ?? d; } catch (_) { return d; } };
+  const esc = v => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const fmtVal = c => c.value == null ? '—' : (Number(c.value).toLocaleString('ar-EG') + (c.unit ? ' ' + c.unit : ''));
+
+  function renderDashboard() {
+    const body = $('#homeDashboardBody'); if (!body) return;
+    const d = PlatformCore.dashboardSummary({
+      project: load('platform-project', {}), versions: load('platform-report-versions', []),
+      tasks: load('platform-tasks', []), weekly: load('platform-weekly-log', [])
+    });
+    if (!d.hasAnyData) {
+      body.innerHTML = '<div class="dash-empty"><p>لسه ما عندكش بيانات محلية هنا، فمش هنخترع أرقام. اعمل تقريرك أو جرّب المثال المصري في 5 دقائق، وستظهر مؤشراتك الحقيقية هنا.</p>'
+        + '<div class="actions" style="justify-content:center"><a class="btn btn-primary btn-small" href="#/report">اعمل تقريري</a>'
+        + '<a class="btn btn-ghost btn-small" href="#/trial">تجربة 5 دقائق</a></div></div>';
+      return;
+    }
+    body.innerHTML =
+      (d.example ? '<p class="note">⚠️ المؤشرات دي من المثال المصري التوضيحي المحمّل — استبدله بأرقامك قبل أي قرار.</p>' : '')
+      + '<div class="dash-grid">' + d.cards.map(c =>
+          '<a class="dash-card state-' + c.state + '" href="' + c.route + '"><small>' + esc(c.label) + '</small>'
+          + '<b>' + esc(fmtVal(c)) + '</b><span class="dash-sub">' + esc(c.sub) + '</span></a>').join('') + '</div>'
+      + '<div class="dash-next"><strong>خطوتك الجاية: ' + esc(d.nextAction.title) + '</strong><p>' + esc(d.nextAction.why) + '</p>'
+      + '<a class="btn btn-primary btn-small" href="' + d.nextAction.route + '">نفّذها الآن</a></div>';
+  }
+
+  // مقارنة سيناريوهات: اختيار حتى 4 إصدارات محفوظة
+  let picked = null; // فهارس مختارة؛ null = أحدث 4
+  function renderScenarios() {
+    const box = $('#scenarioCompare'); if (!box) return;
+    const versions = load('platform-report-versions', []);
+    if (versions.length < 2) {
+      box.innerHTML = '<p class="note">' + esc(PlatformCore.compareScenarios(versions).emptyMessage) + '</p>';
+      return;
+    }
+    if (!picked || picked.some(i => i >= versions.length)) picked = versions.map((_, i) => i).slice(0, 4);
+    const chosen = picked.map(i => versions[i]);
+    const cmp = PlatformCore.compareScenarios(chosen, 4);
+    const pickHtml = '<div class="scenario-pick" role="group" aria-label="اختر حتى 4 إصدارات للمقارنة">'
+      + versions.map((v, i) => '<label><input type="checkbox" data-scenario-pick="' + i + '"' + (picked.includes(i) ? ' checked' : '')
+        + '> ' + (i === 0 ? 'الأحدث' : 'إصدار ' + (i + 1)) + ' · ' + esc(String(v.at || '').slice(0, 10)) + '</label>').join('') + '</div>';
+    const head = '<tr><th>المؤشر</th>' + cmp.columns.map(c => '<th>' + esc(c.label) + '<span class="delta">' + esc(c.date) + '</span></th>').join('') + '</tr>';
+    const rows = cmp.rows.map(r => '<tr><th>' + esc(r.label) + '</th>' + r.values.map((v, i) =>
+      '<td' + (r.bestIndex === i ? ' class="best" title="الأفضل في هذا الصف"' : '') + '>'
+      + (v == null ? '—' : Number(v).toLocaleString('ar-EG') + (r.unit ? ' ' + esc(r.unit) : '') + (r.bestIndex === i ? ' ✓' : ''))
+      + (r.deltas[i] != null ? '<span class="delta">مقابل العمود قبله: ' + (r.deltas[i] >= 0 ? '+' : '') + r.deltas[i] + '</span>' : '')
+      + '</td>').join('') + '</tr>').join('');
+    box.innerHTML = pickHtml
+      + '<div class="scenario-table-wrap" role="region" aria-label="جدول مقارنة السيناريوهات" tabindex="0"><table class="scenario-table"><thead>' + head + '</thead><tbody>' + rows + '</tbody></table></div>'
+      + (cmp.verdict ? '<p class="note ok">' + esc(cmp.verdict) + '</p>' : '');
+    box.querySelectorAll('[data-scenario-pick]').forEach(cb => cb.onchange = () => {
+      const idx = Number(cb.dataset.scenarioPick);
+      if (cb.checked) {
+        if (picked.length >= 4) { cb.checked = false; return; }
+        picked = [...picked, idx].sort((a, b) => a - b);
+      } else {
+        if (picked.length <= 2) { cb.checked = true; return; }
+        picked = picked.filter(i => i !== idx);
+      }
+      renderScenarios();
+    });
+  }
+
+  // تنبيه تعادل: أساس عند فتح الصفحة، ويقارن أي تغير تكلفة/سعر به
+  const PRICE_KEYS = ['productCost', 'packaging', 'shipping', 'adPerSale', 'feeFixed', 'feePercent', 'returnRatePercent', 'sellPrice'];
+  function formPricing(form) {
+    if (!form) return null;
+    const o = { currency: load('platform-project', {}).currency || load('platform-profile', {}).currency || 'ج.م' };
+    PRICE_KEYS.forEach(k => { const el = form.elements[k]; o[k] = el ? Number(el.value) || 0 : 0; });
+    return o;
+  }
+  function wirePriceAlert(formSel, boxSel) {
+    const form = $(formSel), box = $(boxSel);
+    if (!form || !box) return;
+    let baseline = formPricing(form);
+    const show = () => {
+      const alert = PlatformCore.breakEvenAlert(baseline, formPricing(form));
+      if (!alert) { box.hidden = true; box.innerHTML = ''; return; }
+      box.className = 'price-alert level-' + alert.level;
+      box.innerHTML = esc(alert.message)
+        + ' <button class="btn btn-ghost btn-small" type="button" data-price-baseline>اعتمد الأرقام دي كأساس جديد</button>';
+      box.hidden = false;
+      const btn = box.querySelector('[data-price-baseline]');
+      if (btn) btn.onclick = () => { baseline = formPricing(form); show(); };
+    };
+    form.addEventListener('input', show);
+  }
+  wirePriceAlert('#calcForm', '#calcPriceAlert');
+  wirePriceAlert('#reportForm', '#reportPriceAlert');
+
+  function refresh() { renderDashboard(); renderScenarios(); }
+  window.TawwarDashboard = { refresh };
+  window.addEventListener('hashchange', refresh);
+  window.addEventListener('storage', refresh);
+  refresh();
 })();

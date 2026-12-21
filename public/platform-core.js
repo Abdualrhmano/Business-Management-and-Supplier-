@@ -1398,7 +1398,117 @@
       alert:a.message,items:(top.length?top:fallback).map(t=>({title:String(t.title||'قرار'),meta:['أولوية '+(t.priority||'—'),t.due?'موعد '+t.due:'',t.owner?'مسؤول '+t.owner:''].filter(Boolean).join(' · ')}))};
   }
 
-  const api = { TOOLS, buildPrompt, templateResult, pricingMath, buildOpenRouterRequest, parseOpenRouterResponse, pricingCalc, MESSAGE_TEMPLATES, renderMessage, weeklyPlan, proInterestText, normalizeProject, allocateBudget, channelPlan, scoreSuppliers, decisionEngine, searchLinks, buildProjectReport, buildReportPolishRequest, dataConfidence, consistencyWarnings, productEconomics, healthScores, demandForecast, cashflow12, sensitivity, importShopData, validatePolishedReport, compareReportVersions, monteCarlo, productMixOptimization, priceElasticityTest, exponentialSmoothingForecast, reorderServiceLevel, restockPriority, diminishingReturnsAllocation, analyzeWeeklyLog, splitReportSections, seededRng, invNorm, proxyEndpoint, buildProxyRequest, parseProxyResponse, MODEL_PROVIDERS, CLAUDE_MODEL_SUGGESTIONS, OWN_MODEL_SUGGESTIONS, OPENROUTER_MODELS, OPENROUTER_DEFAULT_MODEL, normalizeModelSettings, applyOpenRouterDefault, openrouterModelChain, openrouterErrorHint, ownModelEndpoint, buildOwnModelRequest, parseModelList, modelErrorHint, SECTOR_PACKS, sectorPackFor, WIZARD_DEPTHS, wizardDepthPlan, hijriSeasonality, hijriMonthOf, makeVsBuy, encryptBackup, decryptBackup, BACKUP_FORMAT, parseDelimited, mapImportColumns, importFields, importTable, toCsv, productsCsvRows, weeklyCsvRows, reportCsvRows, tasksFromDecisions, taskAlerts, chartLineSvg, chartBarsSvg, trialSteps, trialExample, frictionSummary, feedbackText, normalizeSearchText, searchPlatform, keyboardShortcuts, smartTaskAlerts, decisionCardData, SEARCH_DESTINATIONS, REPORT_SEARCH_SECTIONS };
+
+  // ===== لوحة مؤشرات الرئيسية من البيانات المحلية فقط =====
+  function dashboardSummary(input){
+    const o=input||{}, project=o.project||{}, versions=Array.isArray(o.versions)?o.versions:[],
+      tasks=Array.isArray(o.tasks)?o.tasks:[], weekly=Array.isArray(o.weekly)?o.weekly:[];
+    const pricing=pricingCalc(project);
+    const latest=versions[0]||null;
+    const alerts=smartTaskAlerts(tasks,o.today);
+    const monthly=Number(project.monthlyDemand)||0, price=Number(project.sellPrice)||0;
+    const plan={weeklyOrders:monthly?monthly/4.33:0,weeklySales:monthly&&price?monthly*price/4.33:0,
+      profitUnit:pricing?pricing.profit:null};
+    const week=analyzeWeeklyLog(weekly,plan);
+    const cur=project.currency||'ج.م';
+    const hasProject=!!pricing, hasReport=!!(latest&&latest.readiness!=null),
+      hasTasks=tasks.length>0, hasWeekly=!!week;
+    const cards=[
+      {id:'readiness',label:'جاهزية المشروع',value:hasReport?latest.readiness:null,unit:'/100',
+       sub:hasReport?('من آخر تقرير '+String(latest.at||'').slice(0,10)):'اعمل تقريرك الكامل أولًا',
+       state:hasReport?(latest.readiness>=75?'ok':latest.readiness>=50?'warn':'bad'):'empty',route:'#/report'},
+      {id:'margin',label:'هامش البيع الحالي',value:pricing?pricing.marginPercent:null,unit:'%',
+       sub:pricing?('خط التعادل '+pricing.breakEven+' '+cur+(pricing.losing?' — سعرك تحته!':'')):'أدخل سعرًا وتكاليف في التقرير أو الحاسبة',
+       state:pricing?(pricing.losing?'bad':pricing.marginPercent<10?'warn':'ok'):'empty',route:'#/pricing'},
+      {id:'tasks',label:'مهام متأخرة',value:hasTasks?alerts.overdue.length:null,unit:'',
+       sub:hasTasks?('منجز '+alerts.done+' من '+alerts.total+(alerts.dueToday.length?' · تستحق اليوم '+alerts.dueToday.length:'')):'ولّد مهام من قرارات تقريرك',
+       state:hasTasks?(alerts.overdue.length?'bad':alerts.dueToday.length?'warn':'ok'):'empty',route:'#/decisions'},
+      {id:'weekly',label:'متوسط طلبات الأسبوع',value:week?week.avgOrders:null,unit:'طلب',
+       sub:week?(week.ordersVsPlanPercent!=null?('مقابل الخطة '+week.ordersVsPlanPercent+'% · '+week.weeks+' أسابيع مسجلة'):week.weeks+' أسابيع مسجلة — لا خطة بعد للمقارنة'):'سجّل أول أسبوع لترى خطة/فعلي',
+       state:week?(week.ordersVsPlanPercent!=null&&week.ordersVsPlanPercent<70?'warn':'ok'):'empty',route:'#/weekly'}
+    ];
+    let nextAction;
+    if(alerts.overdue.length)nextAction={title:'ابدأ بالمهمة المتأخرة',why:alerts.message,route:'#/decisions'};
+    else if(pricing&&pricing.losing)nextAction={title:'سعرك تحت خط التعادل',why:'كل بيعة تخسر '+Math.abs(pricing.profit)+' '+cur+' على أرقامك — راجع السعر أو التكلفة قبل أي إعلان.',route:'#/pricing'};
+    else if(!hasReport)nextAction={title:'اعمل تقرير مشروعك الكامل',why:'منه تظهر الجاهزية والقرارات والمهام هنا بدل حالات فارغة.',route:'#/report'};
+    else if(!hasWeekly)nextAction={title:'سجّل أول أسبوع',why:'طلبات ومبيعات ونقد أسبوع واحد تكفي لبدء مقارنة خطة/فعلي.',route:'#/weekly'};
+    else if(!hasTasks)nextAction={title:'حوّل قرارات التقرير لمهام',why:'قرارات بلا موعد ومسؤول لا تتنفذ.',route:'#/decisions'};
+    else nextAction={title:'راجع قراراتك القادمة',why:alerts.message||'لا تنبيهات حادة من بياناتك الحالية.',route:'#/decisions'};
+    return {cards,hasAnyData:hasProject||hasReport||hasTasks||hasWeekly,
+      example:project.example===true,currency:cur,nextAction,
+      overdue:alerts.overdue.length,dueToday:alerts.dueToday.length};
+  }
+  // ===== مقارنة سيناريوهات محفوظة جنبًا لجنب (حتى 4 إصدارات تقرير) =====
+  function compareScenarios(versions,limit){
+    const max=Math.max(1,Math.min(4,Number(limit)||4));
+    const list=(Array.isArray(versions)?versions:[]).filter(v=>v&&typeof v==='object').slice(0,max);
+    const metrics=[
+      {key:'readiness',label:'الجاهزية',unit:'/100',better:'high'},
+      {key:'breakEven',label:'خط التعادل',unit:'',better:'low'},
+      {key:'margin',label:'الهامش %',unit:'%',better:'high'},
+      {key:'netMonthly',label:'الصافي الشهري الأساسي',unit:'',better:'high'}
+    ];
+    const columns=list.map((v,i)=>({at:v.at||null,label:i===0?'الأحدث':('إصدار '+(i+1)),
+      date:String(v.at||'').slice(0,10)}));
+    const wins=list.map(()=>0);
+    const rows=metrics.map(m=>{
+      const values=list.map(v=>v[m.key]==null||!Number.isFinite(Number(v[m.key]))?null:r2(Number(v[m.key])));
+      const present=values.map((v,i)=>[v,i]).filter(x=>x[0]!=null);
+      let bestIndex=null;
+      if(present.length>1){
+        const best=m.better==='high'?Math.max(...present.map(x=>x[0])):Math.min(...present.map(x=>x[0]));
+        const winners=present.filter(x=>x[0]===best);
+        if(winners.length===1){bestIndex=winners[0][1];wins[bestIndex]++;}
+      }
+      const deltas=values.map((v,i)=>i===0||v==null||values[i-1]==null?null:r2(v-values[i-1]));
+      return {...m,values,bestIndex,deltas};
+    });
+    let verdict=null;
+    if(list.length>=2){
+      const top=Math.max(...wins);
+      verdict=top>0&&wins.filter(w=>w===top).length===1
+        ?('الأقوى على مؤشراتك المحفوظة: '+columns[wins.indexOf(top)].label+' ('+top+' من '+rows.length+' مؤشرات) — قارن الأرقام نفسها قبل القرار.')
+        :'لا فائز واضح على المؤشرات الأربعة — راجع الفروق صفًا صفًا.';
+    }
+    return {count:list.length,enough:list.length>=2,columns,rows,wins,verdict,
+      emptyMessage:list.length===0?'لا إصدارات تقرير محفوظة بعد — اعمل تقريرك وسيُحفظ إصداره هنا للمقارنة.'
+        :list.length===1?'عندك إصدار واحد محفوظ — غيّر رقمًا وأعد توليد التقرير لتقارن سيناريوهين جنبًا لجنب.':''};
+  }
+  // ===== تنبيه ذكي عند تغير تكلفة/سعر يعيد حساب التعادل =====
+  const PRICE_FIELDS=[['productCost','تكلفة المنتج'],['packaging','التغليف'],['shipping','الشحن'],
+    ['adPerSale','إعلان لكل بيعة'],['feeFixed','رسوم ثابتة'],['feePercent','رسوم %'],
+    ['returnRatePercent','مرتجعات %'],['sellPrice','سعر البيع']];
+  function breakEvenAlert(prevInput,nextInput){
+    const prev=prevInput||{}, next=nextInput||{};
+    const changed=PRICE_FIELDS.filter(([k])=>Number(prev[k]||0)!==Number(next[k]||0))
+      .map(([k,label])=>({field:k,label,from:Number(prev[k]||0),to:Number(next[k]||0)}));
+    if(!changed.length)return null;
+    const before=pricingCalc(prev), after=pricingCalc(next);
+    const cur=next.currency||prev.currency||'ج.م';
+    const changedText=changed.map(c=>c.label+' '+c.from+' ← '+c.to).join('، ');
+    if(!before||!after)return {level:'warn',changed,changedText,before,after,
+      message:'تغيّر: '+changedText+'. الأرقام الحالية لا تكفي لحساب تعادل صحيح (سعر وتكاليف أكبر من صفر ورسوم+مرتجعات أقل من 100%) — صححها لترى الأثر.'};
+    const deltaBreakEven=r2(after.breakEven-before.breakEven);
+    const deltaMargin=r2(after.marginPercent-before.marginPercent);
+    const crossedToLoss=!before.losing&&after.losing;
+    const recovered=before.losing&&!after.losing;
+    const restoreMarginDenom=after.keepRate-before.marginPercent/100;
+    const priceForSameMargin=restoreMarginDenom>0?r2(after.fixedCosts/restoreMarginDenom):null;
+    const priceForSameProfit=r2((after.fixedCosts+before.profit)/after.keepRate);
+    const level=crossedToLoss||after.losing?'danger':deltaBreakEven>0||deltaMargin<0?'warn':'ok';
+    const parts=['تغيّر: '+changedText+'.',
+      'خط التعادل '+before.breakEven+' ← '+after.breakEven+' '+cur+' ('+(deltaBreakEven>=0?'+':'')+deltaBreakEven+')،',
+      'الهامش '+before.marginPercent+'% ← '+after.marginPercent+'%.'];
+    if(crossedToLoss)parts.push('⚠️ سعرك صار تحت التعادل: كل بيعة تخسر '+Math.abs(after.profit)+' '+cur+'.');
+    else if(recovered)parts.push('✅ خرجت من الخسارة: ربح البيعة الآن '+after.profit+' '+cur+'.');
+    else if(after.losing)parts.push('⚠️ ما زلت تحت التعادل بخسارة '+Math.abs(after.profit)+' '+cur+' للبيعة.');
+    if(priceForSameMargin&&priceForSameMargin!==Number(next.sellPrice))
+      parts.push('لاستعادة هامشك السابق سعّر حول '+priceForSameMargin+' '+cur+' (أو '+priceForSameProfit+' '+cur+' لنفس ربح البيعة) — جرّب تدريجيًا وقِس الطلب.');
+    return {level,changed,changedText,before,after,deltaBreakEven,deltaMargin,
+      crossedToLoss,recovered,priceForSameMargin,priceForSameProfit,message:parts.join(' ')};
+  }
+
+  const api = { TOOLS, buildPrompt, templateResult, pricingMath, buildOpenRouterRequest, parseOpenRouterResponse, pricingCalc, MESSAGE_TEMPLATES, renderMessage, weeklyPlan, proInterestText, normalizeProject, allocateBudget, channelPlan, scoreSuppliers, decisionEngine, searchLinks, buildProjectReport, buildReportPolishRequest, dataConfidence, consistencyWarnings, productEconomics, healthScores, demandForecast, cashflow12, sensitivity, importShopData, validatePolishedReport, compareReportVersions, monteCarlo, productMixOptimization, priceElasticityTest, exponentialSmoothingForecast, reorderServiceLevel, restockPriority, diminishingReturnsAllocation, analyzeWeeklyLog, splitReportSections, seededRng, invNorm, proxyEndpoint, buildProxyRequest, parseProxyResponse, MODEL_PROVIDERS, CLAUDE_MODEL_SUGGESTIONS, OWN_MODEL_SUGGESTIONS, OPENROUTER_MODELS, OPENROUTER_DEFAULT_MODEL, normalizeModelSettings, applyOpenRouterDefault, openrouterModelChain, openrouterErrorHint, ownModelEndpoint, buildOwnModelRequest, parseModelList, modelErrorHint, SECTOR_PACKS, sectorPackFor, WIZARD_DEPTHS, wizardDepthPlan, hijriSeasonality, hijriMonthOf, makeVsBuy, encryptBackup, decryptBackup, BACKUP_FORMAT, parseDelimited, mapImportColumns, importFields, importTable, toCsv, productsCsvRows, weeklyCsvRows, reportCsvRows, tasksFromDecisions, taskAlerts, chartLineSvg, chartBarsSvg, trialSteps, trialExample, frictionSummary, feedbackText, normalizeSearchText, searchPlatform, keyboardShortcuts, smartTaskAlerts, decisionCardData, dashboardSummary, compareScenarios, breakEvenAlert, SEARCH_DESTINATIONS, REPORT_SEARCH_SECTIONS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.PlatformCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -13,7 +13,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <script>try{var __t=localStorage.getItem('platform-theme');if(__t==='light'||__t==='dark')document.documentElement.dataset.theme=__t;}catch(e){}</script>
-<link rel="stylesheet" href="platform.css?v=header2">
+<link rel="stylesheet" href="platform.css?v=dash1">
 </head>
 <body>
 <a class="skip-link" href="#/pricing">تخطَّ إلى حاسبة التسعير</a>
@@ -61,6 +61,10 @@
       <li><span aria-hidden="true">✓</span> الأرقام تُحسب بالكود لا بتخمين</li>
     </ul>
     <div id="taskAlerts" class="task-alerts" role="status" hidden></div>
+    <section class="home-dashboard" id="homeDashboard" aria-labelledby="homeDashboardTitle">
+      <div class="dash-head"><h2 id="homeDashboardTitle">لوحة مؤشراتك</h2><span class="note">من بياناتك المحلية على جهازك فقط — لا أرقام مختلقة</span></div>
+      <div id="homeDashboardBody" aria-live="polite"></div>
+    </section>
 
     <div class="task-grid" aria-label="وجهات المنصة">
       <a class="task task-pricing" href="#/pricing">
@@ -216,6 +220,7 @@
             <button class="btn btn-ghost" id="cardBtn" type="button">بطاقة نتيجة PNG</button>
           </div>
           <p class="note" id="calcStatus" role="status"></p>
+          <div id="calcPriceAlert" class="price-alert" role="status" hidden></div>
           <h3 class="hist-title">منتجاتي المحفوظة <small>(حتى 20، في متصفحك)</small></h3>
           <ul id="productList" class="history"></ul>
         </form>
@@ -318,6 +323,7 @@
         </ol>
         <div class="wizard-progress" aria-hidden="true"><div id="wizardBar"></div></div>
         <form id="reportForm">
+          <div id="reportPriceAlert" class="price-alert" role="status" hidden></div>
           <div class="depth-bar" role="group" aria-label="عمق المعالج">
             <label>عمق المعالج
               <select name="depth" id="wizardDepth">
@@ -501,6 +507,11 @@
         <nav id="reportNav" class="report-nav" aria-label="فهرس أقسام التقرير"></nav>
         <div class="report-pager"><button class="btn btn-ghost btn-small" id="reportPrevSec" type="button">القسم السابق</button><span id="reportSecPos" class="note"></span><button class="btn btn-ghost btn-small" id="reportNextSec" type="button">القسم التالي</button></div>
         <div id="reportOut" class="result report-out" aria-live="polite"></div>
+      </article>
+      <article class="panel scenario-panel" id="scenarioPanel" aria-labelledby="scenarioTitle">
+        <div class="result-head"><h3 id="scenarioTitle">مقارنة السيناريوهات المحفوظة</h3><span class="badge badge-soft">حتى 4 جنبًا لجنب</span></div>
+        <p class="note">كل توليد تقرير يحفظ إصدارًا محليًا (آخر 5). اختر حتى 4 إصدارات وقارن الجاهزية والتعادل والهامش والصافي — الأفضل في كل صف مميز.</p>
+        <div id="scenarioCompare" aria-live="polite"></div>
       </article>
       <article class="panel sim-panel" id="simPanel" aria-labelledby="simTitle">
         <h3 id="simTitle"><svg class="ui-icon ui-icon-sm" aria-hidden="true" focusable="false"><use href="#ic-flask"></use></svg> محاكاة ملايين الاحتمالات وبحث أفضل خطة</h3>
@@ -926,8 +937,8 @@
   </form>
 </dialog>
 
-<script src="ai-config.js"></script>
-<script src="platform-core.js"></script>
-<script src="platform.js?v=header2"></script>
+<script defer src="ai-config.js"></script>
+<script defer src="platform-core.js"></script>
+<script defer src="platform.js?v=dash1"></script>
 </body>
 </html>
