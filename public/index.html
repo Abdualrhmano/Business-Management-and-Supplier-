@@ -13,7 +13,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <script>try{var __t=localStorage.getItem('platform-theme');if(__t==='light'||__t==='dark')document.documentElement.dataset.theme=__t;}catch(e){}</script>
-<link rel="stylesheet" href="platform.css?v=drag1">
+<link rel="stylesheet" href="platform.css?v=model1">
 </head>
 <body>
 <a class="skip-link" href="#/pricing">تخطَّ إلى حاسبة التسعير</a>
@@ -158,6 +158,7 @@
     <div class="tabbar-wrap">
     <nav class="tabbar" id="tabbar" aria-label="وجهات المنصة — اسحب للتمرير، واضغط مطولًا على تبويب لإعادة ترتيبه" title="اسحب للتمرير — اضغط مطولًا على تبويب لإعادة ترتيبه">
       <a href="#/" data-tab="home" draggable="false"><svg class="ui-icon ui-icon-sm" aria-hidden="true" focusable="false"><use href="#ic-home"></use></svg><span>الرئيسية</span></a>
+      <a href="#/project-model" data-tab="project-model" draggable="false"><svg class="ui-icon ui-icon-sm" aria-hidden="true" focusable="false"><use href="#ic-flask"></use></svg><span>نموذج المشروع</span></a>
       <a href="#/report" data-tab="report" draggable="false"><svg class="ui-icon ui-icon-sm" aria-hidden="true" focusable="false"><use href="#ic-report"></use></svg><span>التقرير</span></a>
       <a href="#/pricing" data-tab="pricing" draggable="false"><svg class="ui-icon ui-icon-sm" aria-hidden="true" focusable="false"><use href="#ic-calc"></use></svg><span>التسعير</span></a>
       <a href="#/messages" data-tab="messages" draggable="false"><svg class="ui-icon ui-icon-sm" aria-hidden="true" focusable="false"><use href="#ic-message"></use></svg><span>الرسائل</span></a>
@@ -176,6 +177,30 @@
     <button class="tabbar-reset" id="tabbarReset" type="button" hidden>إعادة ترتيب التبويبات الافتراضي</button>
     <span class="sr-only" id="tabbarLive" role="status" aria-live="polite"></span>
     </div>
+
+
+    <!-- ===== نموذج المشروع الكامل ===== -->
+    <section class="section view" id="projectModel" data-view="project-model" aria-labelledby="projectModelTitle">
+      <div class="section-head">
+        <span class="section-ic" aria-hidden="true"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ic-flask"></use></svg></span>
+        <div>
+          <h2 id="projectModelTitle">نموذج المشروع — نظام قرارات تشغيلي</h2>
+          <p class="sub">كل تفاصيل مشروعك في نموذج واحد قابل للتحرير: متغيرات وقيود صلبة وناعمة وأهداف بأوزان وصدمات وارتباطات، وخط مترابط يربط السعر بالطلب بالمخزون بالنقد بالتسويق. روح أنظمة القرارات التشغيلية بحجم مشروعك الصغير — بلا نسخ علامة وبلا أرقام سوق مختلقة، والذكاء للصياغة فقط.</p>
+        </div>
+        <span class="badge">يُحفظ على جهازك</span>
+      </div>
+      <article class="panel">
+        <div id="projectModelForm"></div>
+        <div class="actions">
+          <button class="btn btn-primary" id="pmSaveBtn" type="button">احفظ النموذج</button>
+          <button class="btn btn-ghost" id="pmPipelineBtn" type="button">شغّل خط الأنابيب المترابط</button>
+          <button class="btn btn-ghost" id="pmVoiBtn" type="button">قيمة المعلومات — أي مدخل أعرفه أولًا؟</button>
+          <a class="btn btn-ghost" href="#/report">حاكِ وابحث عن أفضل خطة في التقرير</a>
+        </div>
+        <p class="note" id="pmStatus" role="status"></p>
+        <div id="pmOut" aria-live="polite"></div>
+      </article>
+    </section>
 
     <!-- ===== التسعير ===== -->
     <section id="pricing" class="section view" data-view="pricing" aria-labelledby="pricingTitle">
@@ -941,6 +966,6 @@
 
 <script defer src="ai-config.js"></script>
 <script defer src="platform-core.js"></script>
-<script defer src="platform.js?v=drag1"></script>
+<script defer src="platform.js?v=model1"></script>
 </body>
 </html>

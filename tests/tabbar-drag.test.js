@@ -8,14 +8,14 @@ const read = f => fs.readFileSync(path.join(root, f), 'utf8');
 const html = read('public/index.html'), css = read('public/platform.css'), js = read('public/platform.js');
 
 // علامات ثابتة
-for (const marker of ['tabbarReset', 'tabbarLive', 'platform.css?v=drag1', 'platform.js?v=drag1', 'draggable="false"']) {
+for (const marker of ['tabbarReset', 'tabbarLive', 'platform.css?v=model1', 'platform.js?v=model1', 'draggable="false"']) {
   assert.ok(html.includes(marker), 'html ' + marker);
 }
 for (const rule of ['.tabbar{cursor:grab;touch-action:pan-y', '.tabbar.dragging{cursor:grabbing',
   '.tabbar a.reorder-lift', '.tabbar-reset{', '-webkit-user-drag:none']) {
   assert.ok(css.includes(rule), 'css ' + rule);
 }
-assert.ok(read('public/sw.js').includes('tawwar-shell-v8'), 'sw v8');
+assert.ok(read('public/sw.js').includes('tawwar-shell-v9'), 'sw v8');
 for (const marker of ['DRAG_THRESHOLD = 6', 'LONG_PRESS_MS = 500', 'startMomentum', 'platform-tab-order',
   'suppressClick', "addEventListener('wheel'", "e.key === 'ArrowLeft'", 'setPointerCapture']) {
   assert.ok(js.includes(marker), 'js ' + marker);
@@ -72,7 +72,7 @@ class El {
     return { left: 0, right: 800, width: 800, top: 0, bottom: 60 };
   }
 }
-const IDS = ['home', 'report', 'pricing', 'messages', 'week', 'weekly', 'tools', 'profile', 'model', 'data', 'decisions', 'trial', 'advanced'];
+const IDS = ['home', 'project-model', 'report', 'pricing', 'messages', 'week', 'weekly', 'tools', 'profile', 'model', 'data', 'decisions', 'trial', 'advanced'];
 function buildWorld(savedOrder) {
   const bar = new El(); IDS.forEach(id => bar.appendChild(new El(id)));
   bar.children[1]._classes.add('active');
@@ -115,7 +115,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   // ترتيب محفوظ يُطبق، والرئيسية مثبّتة أولًا، وزر إعادة الضبط يظهر
   let w = buildWorld(['pricing', 'home', 'report', 'bogus']);
   assert.deepStrictEqual(order(w.bar).slice(0, 3), ['home', 'pricing', 'report'], 'saved order applied, home pinned');
-  assert.strictEqual(order(w.bar).length, 13, 'all tabs present');
+  assert.strictEqual(order(w.bar).length, 14, 'all tabs present');
   assert.strictEqual(w.els.tabbarReset.hidden, false, 'reset visible with custom order');
   w.els.tabbarReset.dispatch('click', {});
   assert.deepStrictEqual(order(w.bar), IDS, 'reset restores default order');

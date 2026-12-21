@@ -50,7 +50,7 @@ assert.ok(!/\.main-nav\{[^}]*overflow-x:auto/.test(css.slice(css.lastIndexOf('إ
 // شريط التبويبات: SVG فقط بلا إيموجي، تدرج طرفي، أزرار تمرير، حالة نشطة، تمرير ناعم
 const tabbar = html.match(/<nav class="tabbar"[\s\S]*?<\/nav>/)[0];
 assert.ok(!/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(tabbar), 'no emoji in tabbar');
-assert.strictEqual((tabbar.match(/<use href="#ic-/g) || []).length, 13, '13 SVG tab icons');
+assert.strictEqual((tabbar.match(/<use href="#ic-/g) || []).length, 14, '14 SVG tab icons');
 for (const marker of ['tabbar-wrap', 'tabbarPrev', 'tabbarNext', 'ic-chevron']) assert.ok(html.includes(marker), 'html ' + marker);
 for (const rule of ['.tabbar-wrap::before', '.tabbar-wrap::after', 'linear-gradient(to left,var(--tabbar-bg),transparent)',
   '.tabbar a{flex:0 0 auto;scroll-snap-align:start}', 'scroll-behavior:smooth', '.tabbar a.active']) {
@@ -63,8 +63,8 @@ for (const marker of ['TawwarTabbarScroll', 'tabbarPrev', "scrollIntoView({ inli
 // شريط الرجوع والعنوان كبسولة متناسقة، وعامل خدمة محدث وكسر كاش
 assert.ok(html.includes('class="view-home"') && html.includes('view-bar-sep'), 'view bar pill');
 assert.ok(css.includes('.view-bar{') && css.includes('border-radius:999px'), 'view bar css');
-assert.ok(read('public/sw.js').includes('tawwar-shell-v8'), 'sw v5');
-assert.ok(html.includes('platform.css?v=drag1') && html.includes('platform.js?v=drag1'), 'cache-busting query');
+assert.ok(read('public/sw.js').includes('tawwar-shell-v9'), 'sw v5');
+assert.ok(html.includes('platform.css?v=model1') && html.includes('platform.js?v=model1'), 'cache-busting query');
 assert.ok(!/sk-or-[A-Za-z0-9]/.test(html + css + js), 'no key material');
 
 console.log('header-nav: ok');

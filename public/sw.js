@@ -1,5 +1,5 @@
 // عامل خدمة «طوّر شغلك»: هيكل فقط — شبكة أولًا حتى تظهر الدفعات الجديدة، وكاش بديل دون اتصال
-const CACHE = 'tawwar-shell-v8';
+const CACHE = 'tawwar-shell-v9';
 const SHELL = [
   'index.html', 'platform.css', 'platform-core.js', 'sim-engine.js', 'sim-worker.js',
   'platform.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png',

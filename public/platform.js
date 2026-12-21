@@ -757,6 +757,7 @@
          </tbody></table></div>
          <p class="note">سيولة شهرية: أشهر نقد سالب ${r.monthlyCashNegativeRate}% من الأشهر (متوقع ${r.expectedNegativeCashMonths} شهر/سنة)، أدنى نقد خلال السنة وسيطه ${fmt(r.minCashP50)} ${cur} وP10 ${fmt(r.minCashP10)} ${cur}.${r.hijriApplied ? ' موسمية هجرية مطبقة بعوامل: ' + r.monthlyFactors.join('، ') + '.' : ''}</p>
          <p class="note">فاصل ثقة 95% لاحتمال الخسارة: ${r.lossCi95[0]}–${r.lossCi95[1]}%، وللنقد السالب: ${r.cashNegCi95[0]}–${r.cashNegCi95[1]}%. متوسط أسوأ 5% (CVaR) ${fmt(r.netCvar5)} ${cur}/شهر. تلبية طلب ${r.fillRate}%، مبيعات متوقعة ${fmt(r.expectedSalesMonthly)}/شهر. الزمن ${(elapsedMs / 1000).toFixed(1)} ثانية على جهازك.</p>
+         ${r.monthly ? '<div class="sim-table-wrap" role="region" aria-label="تحليل شهرًا بشهر" tabindex="0"><table class="sim-table"><thead><tr><th>شهر</th><th>عامل موسم</th><th>مبيعات متوسطة</th><th>صافي متوسط</th><th>نقد متوسط</th><th>نفاد %</th><th>تحت حد النقد %</th></tr></thead><tbody>' + r.monthly.map(m => '<tr><td>' + m.month + '</td><td>×' + m.factor + '</td><td>' + fmt(m.avgSales) + '</td><td>' + fmt(m.avgNet) + '</td><td>' + fmt(m.avgCash) + '</td><td>' + m.stockoutRate + '%</td><td>' + m.belowCashFloorRate + '%</td></tr>').join('') + '</tbody></table></div>' : ''}
          <p class="note">${r.assumptions} كثرة الاحتمالات تخفض خطأ المعاينة فقط ولا تصحح مدخلات خاطئة.</p>`;
       attachToReport(simMarkdownSim(r, cur, elapsedMs));
     }
@@ -791,6 +792,15 @@
          <div class="sim-table-wrap" role="region" aria-label="جدول نتائج المحاكاة — مرّر داخليًا عند الحاجة" tabindex="0"><table class="sim-table"><thead><tr><th>الخطة النهائية</th><th>سعر (${cur})</th><th>تسويق/شهر</th><th>مخزون</th><th>وسيط صافي/شهر</th><th>P10–P90</th><th>خسارة</th><th>نقد سالب</th><th>أشهر سالبة</th><th>درجة</th></tr></thead><tbody>${rows}</tbody></table></div>
          <div class="pareto-note"><h4>جبهة باريتو — اختر مقايضتك</h4><p class="note">خطط لا تهيمن عليها أخرى في الربح والمخاطرة معًا: ${(r.pareto || []).map(e => e.plan.label + ' (وسيط ' + fmt(e.summary.netP50) + ' ' + cur + '، نقد سالب ' + e.summary.cashNegativeProbability + '%)').join('؛ ') || '—'}. الأعلى ربحًا على الجبهة يقبل مخاطرة أعلى عادة.</p></div>
          <div class="morris-note"><h4>ترتيب الروافع — حساسية Morris</h4><ol class="morris-list">${r.sensitivity ? r.sensitivity.ranked.map(x => '<li>' + x.label + ' — μ* ' + fmt(x.muStar) + '، σ ' + fmt(x.sigma) + '</li>').join('') : ''}</ol><p class="note">${r.sensitivity ? r.sensitivity.method : ''}</p></div>
+         ${(() => { try { const ex = SimEngine.explainDecision(collect(), r.best, window.TawwarProjectModel ? window.TawwarProjectModel.load() : undefined, r.current); const cmp = SimEngine.comparePlansDetailed(r);
+           return '<div class="pareto-note"><h4>شرح القرار — لماذا هذه الخطة؟</h4><p class="note">' + ex.why + '</p>'
+           + (ex.binding.length ? '<p class="note">قيود رابطة/قريبة: ' + ex.binding.map(b => b.label + ' ' + fmt(b.value) + '/' + fmt(b.limit) + ' ' + b.unit).join('؛ ') + '.</p>' : '<p class="note">لا قيد رابط قريب من حده في الخطة الأفضل.</p>')
+           + '<p class="note">أسعار ظل تقريبية: ' + ex.shadowPrices.map(x => x.label + ' = ' + fmt(x.valuePer1Percent) + ' ' + cur + '/شهر').join('؛ ') + '.</p>'
+           + '<p class="note">ما يقلب القرار: ' + ex.flip.map(f => f.input + (f.changePercentToZeroProfit != null ? ' بتغير ' + f.changePercentToZeroProfit + '% يصفّر ربح الوحدة' : ' فجوة وسيط ' + fmt(f.gap))).join('؛ ') + '.</p>'
+           + '<details><summary>مسار التدقيق من المدخل للنتيجة</summary><ol>' + ex.audit.map(a => '<li>' + a + '</li>').join('') + '</ol></details></div>'
+           + (cmp && cmp.best ? '<div class="pareto-note"><h4>خطتك الحالية مقابل الأفضل وخطة التنفيذ</h4><p class="note">فرق سعر ' + fmt(cmp.best.priceDiff) + '، تسويق ' + fmt(cmp.best.marketingDiff) + '/شهر، تغطية ' + cmp.best.coverDaysDiff + ' يوم، وسيط صافي ' + fmt(cmp.best.medianDiff) + '/شهر، نقد سالب ' + cmp.best.cashNegDiff + ' نقطة.</p>'
+             + cmp.execution.map(e => '<p class="note"><b>' + e.horizon + ':</b> ' + e.actions.join(' ') + '</p>').join('') + '</div>' : '');
+         } catch (_) { return ''; } })()}
          <p class="note">دالة الهدف: ${r.objective}</p>
          <p class="note">${r.assumptions}</p>
          <p class="note">تنبيه: أفضل خطة أفضل داخل افتراضاتك فقط. إن لم تدخل مرونة سعر من اختبار فعلي فهي افتراضية (−1.2): غيّر السعر تدريجيًا وقِس قبل أي قفزة كبيرة، وحدّث بياناتك ثم أعد البحث.</p>`;
@@ -823,7 +833,7 @@
       }
       const level = SimEngine.levelById(levelSel.value);
       if (level.id === 'max' && weak && !confirm('المستوى الأقصى 5 ملايين احتمال وقد يأخذ وقتًا طويلًا على جهازك. تكمل؟ تقدر توقف وتأخذ نتيجة جزئية.')) return;
-      const opts = { level: level.id, trials: level.trials, seed: Number($('#simSeed').value) || 42, correlationStrength: Number($('#simCorr').value) };
+      const opts = { level: level.id, trials: level.trials, seed: Number($('#simSeed').value) || 42, correlationStrength: Number($('#simCorr').value), model: window.TawwarProjectModel ? window.TawwarProjectModel.load() : undefined };
       const cur = p.currency;
       startedAt = Date.now(); setRunning(true);
       $('#simProgressWrap').hidden = false; $('#simOut').innerHTML = '';
@@ -937,7 +947,7 @@
 (function () {
   'use strict';
   const $ = s => document.querySelector(s);
-  const TITLES = { home: 'الرئيسية', report: 'تقرير المشروع الكامل', pricing: 'حاسبة التسعير', messages: 'رسائل واتساب', week: 'خطة الأسبوع', weekly: 'التسجيل الأسبوعي', tools: 'أدوات التطوير', tool: 'أداة تطوير', profile: 'ملف نشاطي', model: 'إعدادات النموذج', advanced: 'متقدم وPro', data: 'بياناتي — استيراد وتصدير', decisions: 'لوحة قراراتي', trial: 'تجربة 5 دقائق' };
+  const TITLES = { home: 'الرئيسية', report: 'تقرير المشروع الكامل', 'project-model': 'نموذج المشروع', pricing: 'حاسبة التسعير', messages: 'رسائل واتساب', week: 'خطة الأسبوع', weekly: 'التسجيل الأسبوعي', tools: 'أدوات التطوير', tool: 'أداة تطوير', profile: 'ملف نشاطي', model: 'إعدادات النموذج', advanced: 'متقدم وPro', data: 'بياناتي — استيراد وتصدير', decisions: 'لوحة قراراتي', trial: 'تجربة 5 دقائق' };
   const LEGACY = { '#pricing': '#/pricing', '#messages': '#/messages', '#week': '#/week', '#report': '#/report', '#otherTools': '#/tools', '#profile': '#/profile', '#advanced': '#/advanced', '#pro': '#/advanced' };
   function parseRoute() {
     let h = location.hash || '#/';
@@ -1219,7 +1229,7 @@
 (function () {
   'use strict';
   const $ = s => document.querySelector(s);
-  const BACKUP_KEYS = ['platform-profile','platform-products','platform-events','platform-results','platform-form','platform-project','platform-report-versions','platform-weekly-log','shop-manager-v1','shop-openrouter-model','platform-model-settings','platform-tasks','platform-expenses','platform-trial','platform-last-decisions'];
+  const BACKUP_KEYS = ['platform-profile','platform-products','platform-events','platform-results','platform-form','platform-project','platform-report-versions','platform-weekly-log','shop-manager-v1','shop-openrouter-model','platform-model-settings','platform-tasks','platform-expenses','platform-trial','platform-last-decisions','platform-project-model','platform-tab-order'];
   function collectBackup() {
     const entries = {};
     BACKUP_KEYS.forEach(k => { const v = localStorage.getItem(k); if (v != null) entries[k] = v; });
@@ -1939,4 +1949,117 @@
   window.addEventListener('hashchange', refresh);
   window.addEventListener('storage', refresh);
   refresh();
+})();
+
+// ===== نموذج المشروع الكامل: متغيرات وقيود وأهداف وصدمات + خط مترابط + قيمة معلومات =====
+(function () {
+  'use strict';
+  const $ = s => document.querySelector(s);
+  const KEY = 'platform-project-model';
+  const load = () => { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (_) { return null; } };
+  window.TawwarProjectModel = { load };
+  const host = $('#projectModelForm'); if (!host) return;
+  const esc = x => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const fmt = n => n == null ? '—' : Number(n).toLocaleString('ar-EG-u-nu-latn');
+  let simReady = typeof SimEngine !== 'undefined';
+  function ensureSim() {
+    if (simReady) return Promise.resolve(true);
+    return new Promise(resolve => {
+      const sc = document.createElement('script'); sc.src = 'sim-engine.js';
+      sc.onload = () => { simReady = typeof SimEngine !== 'undefined'; resolve(simReady); };
+      sc.onerror = () => resolve(false);
+      document.head.appendChild(sc);
+    });
+  }
+  function project() { try { return JSON.parse(localStorage.getItem('platform-project') || '{}'); } catch (_) { return {}; } }
+  const CONS = [
+    ['cashFloor', 'نقد لا يقل عن (قيد صلب)'], ['capacityUtilMaxPercent', 'طلب ≤ % من الطاقة (صلب)'],
+    ['minMarginPercent', 'هامش أدنى % (صلب)'], ['minServiceLevel', 'مستوى خدمة أدنى % (صلب)'],
+    ['marketingCapPercentCapital', 'سقف تسويق % من رأس المال'], ['stockCapPercentCapital', 'سقف مخزون % من رأس المال'],
+    ['maxCashNegProb', 'احتمال نقد سالب مقبول ≤ %'], ['maxMonthlyCashNegRate', 'أشهر نقد سالب ≤ %'],
+    ['softCashBufferPercent', 'احتياطي نقد مستهدف % (ناعم)'], ['softCapacityUtilPercent', 'استخدام طاقة مستهدف % (ناعم)'],
+    ['fxExposurePercent', 'نسبة التكلفة المستوردة %'],
+  ];
+  const VARS = [
+    ['priceFactor', 'معامل السعر (من–إلى)'], ['marketingMult', 'مضاعف التسويق'], ['coverDays', 'تغطية مخزون (يوم)'],
+    ['serviceLevel', 'مستوى الخدمة %'], ['mixFocus', 'تركيز مزيج المنتجات 0–1'],
+  ];
+  function render() {
+    if (!simReady) { host.innerHTML = '<p class="note">جارٍ تحميل محرك النموذج…</p>'; return; }
+    const m = SimEngine.normalizeProjectModel(project(), load());
+    const numIn = (name, val, step) => '<input type="number" inputmode="decimal" step="' + (step || 'any') + '" data-pm="' + name + '" value="' + esc(val) + '">';
+    host.innerHTML =
+      '<h3>متغيرات القرار وحدودها</h3><div class="row">' + VARS.map(([k, label]) =>
+        '<label>' + label + '<span class="row">' + numIn('var.' + k + '.0', m.variables[k][0]) + numIn('var.' + k + '.1', m.variables[k][1]) + '</span></label>').join('') + '</div>'
+      + '<label>قنواتك (تفاصيل المشروع)<input type="text" data-pm="var.channels" value="' + esc(m.variables.channels) + '" placeholder="واتساب، متجر، موزعون…"></label>'
+      + '<h3>القيود الصلبة والناعمة</h3><div class="row">' + CONS.map(([k, label]) =>
+        '<label>' + label + numIn('cons.' + k, m.constraints[k]) + '</label>').join('') + '</div>'
+      + '<h3>أهدافك بأوزان</h3><div class="row">'
+      + [['profit', 'ربح'], ['risk', 'مخاطرة أقل (ذيل)'], ['growth', 'نمو (سقف)'], ['liquidity', 'سيولة']].map(([k, label]) =>
+        '<label>وزن ' + label + numIn('obj.' + k, m.objective[k], '1') + '</label>').join('') + '</div>'
+      + '<h3>الصدمات وارتباطاتها — كلها قابلة للإيقاف والضبط</h3>'
+      + '<div class="sim-table-wrap" role="region" aria-label="جدول الصدمات" tabindex="0"><table class="sim-table"><thead><tr><th>مفعلة</th><th>الصدمة</th><th>شدة ±</th><th>ارتباط بالسوق</th><th>افتراض معلن</th></tr></thead><tbody>'
+      + SimEngine.SHOCK_CATALOG.map(sh => { const v = m.shocks[sh.id]; return '<tr><td><input type="checkbox" data-pm="shock.' + sh.id + '.enabled"' + (v.enabled ? ' checked' : '') + ' aria-label="تفعيل ' + sh.label + '"></td><td>' + sh.label + '</td><td>' + numIn('shock.' + sh.id + '.sigma', v.sigma) + ' ' + sh.unit + '</td><td>' + numIn('shock.' + sh.id + '.correlation', v.correlation, '0.05') + '</td><td>' + sh.note + '</td></tr>'; }).join('')
+      + '</tbody></table></div>'
+      + '<h3>مصدر وثقة كل مدخل</h3><div class="row">'
+      + Object.entries(m.inputsMeta).map(([k, v]) => '<label>' + k + ' — مصدر<input type="text" data-pm="meta.' + k + '.source" value="' + esc(v.source) + '"></label>'
+        + '<label>ثقة<select data-pm="meta.' + k + '.confidence">' + ['عالية', 'متوسطة', 'منخفضة'].map(c => '<option' + (c === v.confidence ? ' selected' : '') + '>' + c + '</option>').join('') + '</select></label>').join('')
+      + '</div><p class="note">' + m.note + '</p>';
+  }
+  function collectModel() {
+    const m = { variables: {}, constraints: {}, objective: {}, shocks: {}, inputsMeta: {} };
+    host.querySelectorAll('[data-pm]').forEach(el => {
+      const parts = el.dataset.pm.split('.');
+      const val = el.type === 'checkbox' ? el.checked : (el.type === 'number' ? Number(el.value) : el.value);
+      if (parts[0] === 'var') {
+        if (parts[1] === 'channels') m.variables.channels = val;
+        else { m.variables[parts[1]] = m.variables[parts[1]] || []; m.variables[parts[1]][Number(parts[2])] = val; }
+      } else if (parts[0] === 'cons') m.constraints[parts[1]] = val;
+      else if (parts[0] === 'obj') m.objective[parts[1]] = val;
+      else if (parts[0] === 'shock') { m.shocks[parts[1]] = m.shocks[parts[1]] || {}; m.shocks[parts[1]][parts[2]] = val; }
+      else if (parts[0] === 'meta') { m.inputsMeta[parts[1]] = m.inputsMeta[parts[1]] || {}; m.inputsMeta[parts[1]][parts[2]] = val; }
+    });
+    return m;
+  }
+  function save() {
+    const m = collectModel();
+    try { localStorage.setItem(KEY, JSON.stringify(m)); } catch (_) {}
+    $('#pmStatus').textContent = 'اتحفظ نموذج المشروع على جهازك — المحاكاة وبحث أفضل خطة في التقرير يستخدمانه الآن.';
+    return m;
+  }
+  $('#pmSaveBtn').onclick = async () => { if (await ensureSim()) { save(); render(); } };
+  $('#pmPipelineBtn').onclick = async () => {
+    if (!(await ensureSim())) return;
+    const m = save(); const proj = project();
+    const r = SimEngine.pipeline(proj, null, m);
+    const ex = SimEngine.explainDecision(proj, { plan: r.adjustedPlan, derived: r.derived }, m);
+    $('#pmOut').innerHTML =
+      '<div class="kpi-grid"><div class="kpi kpi-hero"><small>خط الأنابيب</small><b>' + (r.converged ? 'استقر' : 'تعارض معلن') + ' في ' + r.iterations + ' تكرار</b></div>'
+      + '<div class="kpi"><small>سعر بعد الحل</small><b>' + fmt(r.derived.sellPrice) + '</b></div>'
+      + '<div class="kpi"><small>طلب متوقع/شهر</small><b>' + fmt(r.derived.expectedDemand) + '</b></div>'
+      + '<div class="kpi"><small>فجوة تمويل</small><b>' + fmt(r.fundingGap) + '</b></div></div>'
+      + '<p class="note">' + r.order + '</p>'
+      + r.trace.map(t => '<p class="note">تكرار ' + t.iteration + ': سعر ' + fmt(t.sellPrice) + '، طلب ' + fmt(t.expectedDemand) + '، مخزون مستهدف ' + fmt(t.stockTarget) + '، تسويق ' + fmt(t.marketingBudget) + '، أدنى نقد ' + fmt(t.minCash)
+        + (t.hard.length ? ' — قيود صلبة مخالفة: ' + esc(t.hard.join('؛ ')) : ' — لا مخالفة صلبة')
+        + (t.soft.length ? ' — تنبيهات ناعمة: ' + esc(t.soft.join('؛ ')) : '') + '</p>').join('')
+      + r.conflicts.map(c => '<p class="loss-line">تعارض: ' + esc(c.hard.join('؛ ')) + ' — ' + esc(c.resolution) + '</p>').join('')
+      + '<div class="sim-table-wrap" role="region" aria-label="خطة شهرًا بشهر" tabindex="0"><table class="sim-table"><thead><tr><th>شهر</th><th>عامل</th><th>طلب</th><th>مبيعات</th><th>مشتريات</th><th>مخزون آخر</th><th>صافي</th><th>نقد آخر</th></tr></thead><tbody>'
+      + r.monthly.map(x => '<tr><td>' + x.month + '</td><td>×' + x.factor + '</td><td>' + fmt(x.demand) + '</td><td>' + fmt(x.sales) + '</td><td>' + fmt(x.purchaseQty) + '</td><td>' + fmt(x.stockEnd) + '</td><td>' + fmt(x.net) + '</td><td>' + fmt(x.cashEnd) + '</td></tr>').join('')
+      + '</tbody></table></div>'
+      + '<div class="pareto-note"><h4>شرح القرار</h4><p class="note">' + esc(ex.why) + '</p>'
+      + '<p class="note">أسعار ظل تقريبية: ' + ex.shadowPrices.map(x => x.label + ' = ' + fmt(x.valuePer1Percent) + '/شهر').join('؛ ') + '.</p>'
+      + '<details><summary>مسار التدقيق</summary><ol>' + ex.audit.map(a => '<li>' + esc(a) + '</li>').join('') + '</ol></details></div>';
+  };
+  $('#pmVoiBtn').onclick = async () => {
+    if (!(await ensureSim())) return;
+    const m = save();
+    $('#pmStatus').textContent = 'جارٍ حساب قيمة المعلومات بمحاكاة مقترنة…';
+    setTimeout(() => {
+      const r = SimEngine.valueOfInformation(project(), null, m, { trials: 20000, seed: 42 });
+      $('#pmStatus').textContent = '';
+      $('#pmOut').innerHTML = '<h4>قيمة المعلومات — اعرف هذا أولًا</h4><p class="note">' + r.method + ' (' + fmt(r.trials) + ' احتمالًا لكل مدخل، بذرة ' + r.seed + ')</p>'
+        + '<ol class="morris-list">' + r.ranked.map(x => '<li>' + x.label + ' — قيمة ' + fmt(x.value) + ' (ذيل +' + fmt(x.cvarGain) + '، خسارة −' + x.lossProbDrop + ' نقطة، نقد سالب −' + x.cashNegDrop + ' نقطة)</li>').join('') + '</ol>';
+    }, 30);
+  };
+  ensureSim().then(render);
 })();
