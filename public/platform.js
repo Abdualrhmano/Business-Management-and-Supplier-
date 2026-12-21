@@ -139,7 +139,7 @@
     e.preventDefault();
     profile = Object.fromEntries(new FormData(profileForm).entries());
     save(PROFILE, profile);
-    $('#profileStatus').textContent = 'اتحفظ ملف نشاطك في متصفحك وهيعبّي الأدوات.';
+    $('#profileStatus').className = 'note ok'; $('#profileStatus').textContent = 'اتحفظ ملف نشاطك في متصفحك وهيعبّي الأدوات.';
     applyProfile();
   });
 
@@ -158,18 +158,26 @@
     lastCalc = c; lastInputs = inputs;
     const box = $('#calcResult');
     if (!c) { box.innerHTML = '<p class="loss-line">دخّل أرقامًا صحيحة: سعر بيع وتكاليف أكبر من صفر، ونسبة رسوم + مرتجعات أقل من 100%.</p>'; return; }
-    const rows = c.scenarios.map((s, i) => `<tr><td>${['سعر التعادل', 'سعرك الحالي', 'سعرك +15%'][i]}</td><td>${fmt(s.price)}</td><td>${fmt(s.profit)}</td><td>${s.marginPercent}%</td></tr>`).join('');
+    const rows = c.scenarios.map((sc, i) => `<tr${i === 1 ? ' class="current"' : ''}><td>${['سعر التعادل', 'سعرك الحالي', 'سعرك +15%'][i]}</td><td>${fmt(sc.price)}</td><td>${fmt(sc.profit)}</td><td>${sc.marginPercent}%</td></tr>`).join('');
+    const meterPct = Math.max(0, Math.min(100, c.marginPercent));
     box.innerHTML =
       (c.losing
         ? `<p class="loss-line">⚠️ تحت ${fmt(c.breakEven)} بتخسر. سعرك الحالي بيخسّرك ${fmt(Math.abs(c.profit))} في كل بيعة.</p>`
-        : `<p class="ok-line">✅ سعرك فوق التعادل: ربحك ${fmt(c.profit)} في البيعة (هامش ${c.marginPercent}%).</p>`) +
-      `<p>سعر التعادل: <span class="big-num">${fmt(c.breakEven)}</span><br>تحت السعر ده بتخسر. تكاليفك الثابتة لكل بيعة: ${fmt(c.fixedCosts)}.</p>` +
+        : `<p class="ok-line">✅ سعرك فوق التعادل — تحت ${fmt(c.breakEven)} بس تبدأ تخسر.</p>`) +
+      `<div class="kpi-grid">
+         <div class="kpi kpi-hero"><small>سعر التعادل — خط الخسارة</small><b>${fmt(c.breakEven)}</b></div>
+         <div class="kpi"><small>ربح كل بيعة</small><b class="${c.losing ? 'neg' : 'pos'}">${fmt(c.profit)}</b></div>
+         <div class="kpi"><small>الهامش</small><b class="${c.losing ? 'neg' : 'pos'}">${c.marginPercent}%</b></div>
+         <div class="kpi"><small>تكاليف ثابتة لكل بيعة</small><b>${fmt(c.fixedCosts)}</b></div>
+         <div class="kpi"><small>سعرك الحالي</small><b>${fmt(inputs.sellPrice)}</b></div>
+       </div>` +
+      `<div class="meter-wrap"><div class="meter-head"><span>مؤشر الهامش</span><span>${c.marginPercent}%</span></div><div class="meter" role="img" aria-label="هامش الربح ${c.marginPercent} بالمئة"><div class="meter-fill${c.losing ? ' neg' : ''}" style="width:${meterPct}%"></div></div></div>` +
       `<table class="calc-table"><thead><tr><th>السيناريو</th><th>السعر</th><th>الربح</th><th>الهامش</th></tr></thead><tbody>${rows}</tbody></table>` +
-      `<p>لو تكلفة المنتج اتغيرت ${c.reprice.costChangePercent}%: سعر التعادل الجديد <strong>${fmt(c.reprice.newBreakEven)}</strong>، وسعر يحافظ على نفس ربحك <strong>${fmt(c.reprice.priceForSameProfit)}</strong>${c.reprice.priceForSameMargin ? `، وسعر يحافظ على نفس هامشك <strong>${fmt(c.reprice.priceForSameMargin)}</strong>` : ''}.</p>`;
+      `<div class="reprice-box"><p>لو تكلفة المنتج اتغيرت ${c.reprice.costChangePercent}%: سعر التعادل الجديد <strong>${fmt(c.reprice.newBreakEven)}</strong>، وسعر يحافظ على نفس ربحك <strong>${fmt(c.reprice.priceForSameProfit)}</strong>${c.reprice.priceForSameMargin ? `، وسعر يحافظ على نفس هامشك <strong>${fmt(c.reprice.priceForSameMargin)}</strong>` : ''}.</p></div>`;
     if (countEvent) track('calc_complete');
   }
   calcForm.addEventListener('input', () => renderCalc(false));
-  calcForm.addEventListener('submit', e => { e.preventDefault(); renderCalc(true); $('#calcStatus').textContent = 'اتحسبت بالأرقام اللي دخلتها.'; });
+  calcForm.addEventListener('submit', e => { e.preventDefault(); renderCalc(true); $('#calcStatus').className = 'note ok'; $('#calcStatus').textContent = 'اتحسبت بالأرقام اللي دخلتها.'; });
 
   // حفظ منتجات محليًا حتى 20
   function renderProducts() {
@@ -191,7 +199,7 @@
     const list = load(PRODUCTS, []).filter(p => p.productName !== inputs.productName);
     list.unshift(inputs);
     save(PRODUCTS, list.slice(0, 20)); renderProducts();
-    $('#calcStatus').textContent = 'اتحفظ «' + inputs.productName + '» في متصفحك.';
+    $('#calcStatus').className = 'note ok'; $('#calcStatus').textContent = 'اتحفظ «' + inputs.productName + '» في متصفحك.';
   };
   renderProducts();
 
@@ -234,7 +242,8 @@
   PlatformCore.MESSAGE_TEMPLATES.forEach(t => {
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'msg-chip' + (t.id === msgId ? ' active' : ''); b.textContent = t.title; b.dataset.id = t.id;
-    b.onclick = () => { msgId = t.id; msgGrid.querySelectorAll('.msg-chip').forEach(el => el.classList.toggle('active', el.dataset.id === msgId)); renderMessage(); };
+    b.setAttribute('aria-pressed', t.id === msgId ? 'true' : 'false');
+    b.onclick = () => { msgId = t.id; msgGrid.querySelectorAll('.msg-chip').forEach(el => { const on = el.dataset.id === msgId; el.classList.toggle('active', on); el.setAttribute('aria-pressed', on ? 'true' : 'false'); }); renderMessage(); };
     msgGrid.appendChild(b);
   });
   function msgVars() {
@@ -250,7 +259,7 @@
   }
   $('#msgForm').addEventListener('input', renderMessage);
   $('#msgCopyBtn').onclick = async () => {
-    try { await navigator.clipboard.writeText($('#msgPreview').textContent); track('copy'); $('#msgStatus').textContent = 'اتنسخت الرسالة، الصقها في واتساب.'; }
+    try { await navigator.clipboard.writeText($('#msgPreview').textContent); track('copy'); $('#msgStatus').className = 'note ok'; $('#msgStatus').className = 'note ok'; $('#msgStatus').textContent = 'اتنسخت الرسالة، الصقها في واتساب.'; }
     catch (_) { $('#msgStatus').textContent = 'تعذر النسخ التلقائي، حدد النص وانسخه يدويًا.'; }
   };
   $('#msgWaBtn').addEventListener('click', () => track('whatsapp'));
@@ -259,7 +268,14 @@
   let weekText = '';
   $('#weekBtn').onclick = () => {
     weekText = PlatformCore.weeklyPlan(profile, $('#weekFocus').value);
-    const box = $('#weekResult'); box.textContent = weekText; box.classList.remove('empty');
+    const box = $('#weekResult'); box.classList.remove('empty');
+    const lines = weekText.split('\n').filter(Boolean);
+    const title = (lines[0] || '').replace(/^#+\s*/, '');
+    const cards = lines.slice(1).map(line => {
+      const m = line.match(/^-\s*\*\*(.+?):\*\*\s*(.*)$/);
+      return m ? `<article class="day-card"><h4>${m[1]}</h4><p>${m[2]}</p></article>` : '';
+    }).join('');
+    box.innerHTML = `<h3 class="week-title">${title}</h3><div class="day-grid">${cards}</div>`;
     $('#weekCopyBtn').disabled = false;
   };
   $('#weekCopyBtn').onclick = async () => {
@@ -270,13 +286,27 @@
   $('#proBtn').onclick = async () => {
     track('pro_click');
     const text = PlatformCore.proInterestText(profile);
-    try { await navigator.clipboard.writeText(text); $('#proStatus').textContent = 'اتنسخ نص الاهتمام — ابعته لنا واتساب أو في أي قناة تواصل. ده اختبار اهتمام بسعر تجريبي، مش شراء.'; }
+    try { await navigator.clipboard.writeText(text); $('#proStatus').className = 'note ok'; $('#proStatus').textContent = 'اتنسخ نص الاهتمام — ابعته لنا واتساب أو في أي قناة تواصل. ده اختبار اهتمام بسعر تجريبي، مش شراء.'; }
     catch (_) { $('#proStatus').textContent = text; }
   };
 
   // فتح «أدوات أخرى» عند اختيار أداة، وتتبع نسخ النتائج
   document.querySelectorAll('.tool').forEach(el => el.addEventListener('click', () => { $('#otherTools').open = true; }));
   const copyBtn = $('#copyBtn'); if (copyBtn) copyBtn.addEventListener('click', () => track('copy'));
+
+  // حالة التبويب النشط حسب القسم الظاهر
+  const tabLinks = document.querySelectorAll('.tabbar a[data-tab]');
+  const setActiveTab = id => tabLinks.forEach(a => a.classList.toggle('active', a.dataset.tab === id));
+  tabLinks.forEach(a => a.addEventListener('click', () => { setActiveTab(a.dataset.tab); const t = document.getElementById(a.dataset.tab); if (t && t.tagName === 'DETAILS') t.open = true; }));
+  if ('IntersectionObserver' in window) {
+    const seen = new IntersectionObserver(entries => {
+      entries.forEach(en => { if (en.isIntersecting) setActiveTab(en.target.id); });
+    }, { rootMargin: '-35% 0px -55% 0px' });
+    ['pricing', 'messages', 'week', 'otherTools', 'profile', 'advanced'].forEach(id => {
+      const el = document.getElementById(id); if (el) seen.observe(el);
+    });
+  }
+  setActiveTab('pricing');
 
   applyProfile();
 })();
