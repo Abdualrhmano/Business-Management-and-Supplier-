@@ -8,10 +8,12 @@
   function loadModelSettings() {
     let saved = null;
     try { saved = JSON.parse(localStorage.getItem(MODEL_SETTINGS) || 'null'); } catch (_) {}
-    if (saved) return PlatformCore.normalizeModelSettings(saved);
-    // توافق خلفي: وسيط مضبوط في ai-config أو مفتاح قديم محفوظ
-    if (window.TAWWAR_AI_PROXY_URL) return PlatformCore.normalizeModelSettings({ provider: 'openrouter' });
-    return PlatformCore.normalizeModelSettings({ provider: 'local' });
+    // الافتراضي OpenRouter بأمر المستخدم؛ ترحيل مرة واحدة للإعدادات القديمة ثم يُحفظ العلم
+    const clean = PlatformCore.applyOpenRouterDefault(saved || {});
+    if (!saved || !saved.openrouterDefaultApplied) {
+      try { localStorage.setItem(MODEL_SETTINGS, JSON.stringify(clean)); } catch (_) {}
+    }
+    return clean;
   }
   function saveModelSettings(settings) {
     const clean = PlatformCore.normalizeModelSettings(settings);
@@ -43,10 +45,40 @@
       if (!resp.ok) throw new Error('خادم نموذجك رد بخطأ HTTP ' + resp.status + ' — تأكد من اسم النموذج والمفتاح الاختياري. القالب المحلي جاهز بديلًا.');
       return PlatformCore.parseOpenRouterResponse(await resp.json());
     }
-    if (settings.provider === 'claude' || settings.provider === 'openrouter') {
+    if (settings.provider === 'openrouter') {
       const proxyUrl = settings.proxyUrl || window.TAWWAR_AI_PROXY_URL || '';
-      const model = settings.provider === 'claude' ? settings.claudeModel : settings.openrouterModel;
-      const proxy = PlatformCore.buildProxyRequest({ proxyUrl, body, provider: settings.provider, model });
+      const localKey = localStorage.getItem(AI_KEY) || '';
+      const mode = settings.openrouterMode || 'auto';
+      const useProxy = mode === 'proxy' || (mode === 'auto' && !!proxyUrl);
+      if (useProxy) {
+        const proxy = PlatformCore.buildProxyRequest({ proxyUrl, body, provider: 'openrouter', model: settings.openrouterModel });
+        if (!proxy) throw new Error('مسار OpenRouter عبر الوسيط مختار لكن رابط Worker غير مضبوط — انشر الوسيط وضع رابطه في وجهة «نموذجي»، أو بدّل لمفتاحك المحلي للتجربة الفورية.');
+        let resp;
+        try { resp = await fetchWithTimeout(proxy.url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(proxy.body) }, o.timeoutMs || 60000, o.signal); }
+        catch (e) { throw new Error(PlatformCore.modelErrorHint(e, proxyUrl, location.protocol)); }
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok) throw new Error(resp.status === 429 ? PlatformCore.openrouterErrorHint(429) : ((data.error && data.error.message) || PlatformCore.openrouterErrorHint(resp.status)));
+        return PlatformCore.parseProxyResponse(data);
+      }
+      if (!localKey) throw new Error('OpenRouter هو الافتراضي لكنه يحتاج خطوة واحدة منك: ضع مفتاحك الجديد محليًا في وجهة «نموذجي» للتجربة الفورية، أو انشر الوسيط وضع رابط Worker للإنتاج. القالب المحلي يعمل الآن بديلًا.');
+      // مفتاح محلي للتجربة: بدائل مجانية عند حد المعدل فقط
+      let lastStatus = 0;
+      for (const model of PlatformCore.openrouterModelChain(settings.openrouterModel)) {
+        let resp;
+        try {
+          resp = await fetchWithTimeout('https://openrouter.ai/api/v1/chat/completions',
+            { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + localKey, 'HTTP-Referer': location.href, 'X-Title': 'Tawwar Shoghlak' },
+              body: JSON.stringify({ ...body, model }) }, o.timeoutMs || 60000, o.signal);
+        } catch (e) { throw new Error(PlatformCore.modelErrorHint(e, 'https://openrouter.ai', location.protocol)); }
+        if (resp.ok) return PlatformCore.parseOpenRouterResponse(await resp.json());
+        lastStatus = resp.status;
+        if (resp.status !== 429 && resp.status !== 404) break;
+      }
+      throw new Error(PlatformCore.openrouterErrorHint(lastStatus));
+    }
+    if (settings.provider === 'claude') {
+      const proxyUrl = settings.proxyUrl || window.TAWWAR_AI_PROXY_URL || '';
+      const proxy = PlatformCore.buildProxyRequest({ proxyUrl, body, provider: 'claude', model: settings.claudeModel });
       if (!proxy) throw new Error('رابط الوسيط الخلفي غير مضبوط بعد — انشر الوسيط وضع رابطه في إعدادات النموذج، أو استخدم القالب المحلي.');
       let resp;
       try { resp = await fetchWithTimeout(proxy.url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(proxy.body) }, o.timeoutMs || 60000, o.signal); }
@@ -55,18 +87,7 @@
       if (!resp.ok) throw new Error((data.error && data.error.message) || 'HTTP ' + resp.status);
       return PlatformCore.parseProxyResponse(data);
     }
-    // قالب محلي — مع توافق خلفي لمفتاح OpenRouter المباشر القديم إن لم تُحفظ إعدادات بعد
-    if (!hasSaved) {
-      const key = localStorage.getItem(AI_KEY) || '';
-      if (key) {
-        const resp = await fetchWithTimeout('https://openrouter.ai/api/v1/chat/completions',
-          { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify(body) },
-          o.timeoutMs || 60000, o.signal);
-        if (!resp.ok) throw new Error('HTTP ' + resp.status);
-        return PlatformCore.parseOpenRouterResponse(await resp.json());
-      }
-    }
-    return null;
+    return null; // قالب محلي صريح
   }
   // اختبار اتصال بلا أي بيانات نشاط: قائمة نماذج للخاص، وhealth للوسيط
   async function testModelConnection(settingsInput, signal) {
@@ -88,8 +109,24 @@
         : 'متصل بخادمك، لكنه لم يرجع قائمة نماذج مفهومة.' };
     }
     const proxyUrl = settings.proxyUrl || window.TAWWAR_AI_PROXY_URL || '';
+    if (settings.provider === 'openrouter') {
+      const localKey = localStorage.getItem(AI_KEY) || '';
+      const mode = settings.openrouterMode || 'auto';
+      const useProxy = mode === 'proxy' || (mode === 'auto' && !!proxyUrl);
+      if (!useProxy) {
+        if (!localKey) throw new Error('لا مفتاح OpenRouter محلي بعد ولا رابط وسيط — ضع مفتاحك الجديد في حقل المفتاح المحلي هنا للتجربة الفورية، أو انشر الوسيط للإنتاج.');
+        let resp;
+        try { resp = await fetchWithTimeout('https://openrouter.ai/api/v1/auth/key',
+          { method: 'GET', headers: { Authorization: 'Bearer ' + localKey } }, 15000, signal); }
+        catch (e) { throw new Error(PlatformCore.modelErrorHint(e, 'https://openrouter.ai', location.protocol)); }
+        if (!resp.ok) throw new Error(PlatformCore.openrouterErrorHint(resp.status));
+        const data = await resp.json().catch(() => ({}));
+        const label = data && data.data && data.data.label ? ' (' + data.data.label + ')' : '';
+        return { ok: true, message: 'مفتاح OpenRouter المحلي صالح' + label + ' — النموذج الافتراضي ' + settings.openrouterModel + '، وعند حد المعدل تُجرَّب البدائل المجانية. لم تُرسل أي بيانات نشاط.' };
+      }
+    }
     const endpoint = PlatformCore.proxyEndpoint(proxyUrl);
-    if (!endpoint) throw new Error('رابط الوسيط غير مضبوط بعد — انشره وضع رابطه أولًا.');
+    if (!endpoint) throw new Error('رابط الوسيط غير مضبوط بعد — انشره وضع رابطه أولًا، أو بدّل OpenRouter لمفتاحك المحلي.');
     const healthUrl = endpoint.replace(/\/api\/ai$/, '/health');
     let resp;
     try { resp = await fetchWithTimeout(healthUrl, { method: 'GET' }, 15000, signal); }
@@ -103,7 +140,7 @@
       : 'الوسيط يعمل لكن ' + (prov === 'anthropic' ? 'ANTHROPIC_API_KEY' : 'OPENROUTER_API_KEY') + ' غير مضبوط كسر عليه بعد.' };
   }
   window.TawwarCallAI = callAI;
-  window.TawwarModelSettings = { load: loadModelSettings, save: saveModelSettings, test: testModelConnection, OWN_KEY };
+  window.TawwarModelSettings = { load: loadModelSettings, save: saveModelSettings, test: testModelConnection, OWN_KEY, AI_KEY };
   const grid = $('#toolGrid');
   PlatformCore.TOOLS.forEach(t => {
     const b = document.createElement('button');
@@ -174,7 +211,7 @@
       const text = await callAI(req.body);
       if (text == null) {
         show(PlatformCore.templateResult(toolId, fields()), t.title);
-        $('#genStatus').textContent = 'المسار الحالي قالب محلي، فأنشأت لك قالبًا فوريًا كاملًا. اربط نموذجك أو Claude من وجهة «نموذجي» للتوليد الذكي.';
+        $('#genStatus').textContent = 'المسار الحالي قالب محلي، فأنشأت لك قالبًا فوريًا كاملًا. الافتراضي OpenRouter من وجهة «نموذجي» للتوليد الذكي.';
       } else {
         show(text, t.title);
         $('#genStatus').textContent = 'تم التوليد وحُفظت النتيجة في متصفحك.';
@@ -637,7 +674,7 @@
     try {
       const req = PlatformCore.buildReportPolishRequest({ model: localStorage.getItem('shop-openrouter-model') || undefined, report: lastReport });
       const text = await window.TawwarCallAI(req.body);
-      if (text == null) { $('#reportStatus').textContent = 'المسار الحالي قالب محلي — التقرير المحلي كامل كما هو. اربط نموذجًا من وجهة «نموذجي» لتحسين الصياغة.'; return; }
+      if (text == null) { $('#reportStatus').textContent = 'المسار الحالي قالب محلي — التقرير المحلي كامل كما هو. الافتراضي OpenRouter من وجهة «نموذجي» لتحسين الصياغة.'; return; }
       const check = PlatformCore.validatePolishedReport(lastReport, text);
       if (!check.ok) { $('#reportStatus').textContent = 'رفض المدقق نسخة الذكاء لأنها أضافت أرقامًا أو روابط جديدة — تقريرك المحلي سليم كما هو.'; return; }
       lastReport = text;
@@ -997,20 +1034,24 @@
   const $ = s => document.querySelector(s);
   const form = $('#modelForm'); if (!form || !window.TawwarModelSettings) return;
   const status = $('#modelStatus'), badge = $('#modelStatusBadge');
-  const labels = { local: 'قالب محلي', own: 'نموذجي الخاص', claude: 'Claude عبر الوسيط', openrouter: 'OpenRouter عبر الوسيط' };
+  const labels = { local: 'قالب محلي', own: 'نموذجي الخاص', claude: 'Claude عبر الوسيط', openrouter: 'OpenRouter (الافتراضي)' };
   function fill(settings) {
     const s = PlatformCore.normalizeModelSettings(settings);
     form.querySelectorAll('input[name="modelProvider"]').forEach(r => { r.checked = r.value === s.provider; });
     $('#ownBaseUrl').value = s.ownBaseUrl; $('#ownModel').value = s.ownModel;
     $('#proxyUrl').value = s.proxyUrl; $('#claudeModel').value = s.claudeModel; $('#openrouterModel').value = s.openrouterModel;
+    form.querySelectorAll('input[name="openrouterMode"]').forEach(r => { r.checked = r.value === s.openrouterMode; });
+    $('#openrouterLocalKey').value = localStorage.getItem(window.TawwarModelSettings.AI_KEY) || '';
     $('#ownModelKey').value = localStorage.getItem(window.TawwarModelSettings.OWN_KEY) || '';
     if (badge) badge.textContent = labels[s.provider];
     return s;
   }
   function collect() {
     const provider = (form.querySelector('input[name="modelProvider"]:checked') || {}).value || 'local';
+    const openrouterMode = (form.querySelector('input[name="openrouterMode"]:checked') || {}).value || 'auto';
     return PlatformCore.normalizeModelSettings({
-      provider, ownBaseUrl: $('#ownBaseUrl').value, ownModel: $('#ownModel').value,
+      provider, openrouterMode, openrouterDefaultApplied: true,
+      ownBaseUrl: $('#ownBaseUrl').value, ownModel: $('#ownModel').value,
       proxyUrl: $('#proxyUrl').value, claudeModel: $('#claudeModel').value, openrouterModel: $('#openrouterModel').value,
     });
   }
@@ -1039,6 +1080,9 @@
     const key = $('#ownModelKey').value.trim();
     if (key) localStorage.setItem(window.TawwarModelSettings.OWN_KEY, key);
     else localStorage.removeItem(window.TawwarModelSettings.OWN_KEY);
+    const orKey = $('#openrouterLocalKey').value.trim();
+    if (orKey) { localStorage.setItem(window.TawwarModelSettings.AI_KEY, orKey); localStorage.setItem('shop-openrouter-model', saved.openrouterModel); }
+    else localStorage.removeItem(window.TawwarModelSettings.AI_KEY);
     fill(saved);
     status.className = 'note ok';
     status.textContent = 'اتحفظت إعدادات «' + labels[saved.provider] + '» على جهازك فقط. أي مفتاح خاص بقى في جهازك ولا يدخل النسخ الاحتياطي.';
@@ -1063,5 +1107,7 @@
       status.textContent = (e && e.name === 'AbortError') ? 'أُلغي اختبار الاتصال.' : (e.message || 'تعذر اختبار الاتصال.');
     } finally { btn.disabled = false; cancel.hidden = true; testController = null; }
   };
+  const delOr = $('#openrouterDeleteKeyBtn');
+  if (delOr) delOr.onclick = () => { localStorage.removeItem(window.TawwarModelSettings.AI_KEY); $('#openrouterLocalKey').value = ''; status.className = 'note ok'; status.textContent = 'حُذف مفتاح OpenRouter المحلي من جهازك بضغطة. مسار الوسيط والقالب المحلي كما هما.'; };
   $('#modelCancelBtn').onclick = () => { if (testController) testController.abort(); };
 })();

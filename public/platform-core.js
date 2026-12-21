@@ -1027,25 +1027,53 @@
     return { url, body: { provider: prov, model: model || (body && body.model), messages: body && body.messages, temperature: body && body.temperature, max_tokens: body && body.max_tokens } };
   }
   // ===== مسارات النموذج: خاص متوافق OpenAI / Claude وOpenRouter عبر الوسيط / قالب محلي =====
+  const OPENROUTER_MODELS = [
+    'meta-llama/llama-3.3-70b-instruct:free',
+    'openrouter/free',
+    'qwen/qwen3-coder:free',
+  ];
+  const OPENROUTER_DEFAULT_MODEL = OPENROUTER_MODELS[0];
   const MODEL_PROVIDERS = [
-    { id: 'local', label: 'قالب محلي بلا نموذج', desc: 'يعمل فورًا دون اتصال أو مفتاح.' },
+    { id: 'openrouter', label: 'OpenRouter (الافتراضي)', desc: 'الافتراضي: عبر الوسيط الخلفي المشفر للإنتاج، أو بمفتاحك المحلي للتجربة الفورية.' },
     { id: 'own', label: 'نموذجي الخاص', desc: 'أي خادم متوافق OpenAI: Ollama أو LM Studio أو vLLM أو خادمك.' },
     { id: 'claude', label: 'Claude عبر الوسيط الخلفي', desc: 'المفتاح سر على خادم الوسيط فقط، لا في متصفحك.' },
-    { id: 'openrouter', label: 'OpenRouter عبر الوسيط الخلفي', desc: 'المفتاح سر على خادم الوسيط فقط، لا في متصفحك.' },
+    { id: 'local', label: 'قالب محلي بلا نموذج', desc: 'يعمل فورًا دون اتصال أو مفتاح، وهو البديل عند أي فشل.' },
   ];
   const CLAUDE_MODEL_SUGGESTIONS = ['claude-sonnet-4-5', 'claude-haiku-4-5', 'claude-opus-4-5'];
   const OWN_MODEL_SUGGESTIONS = ['qwen2.5:3b', 'qwen2.5-coder:1.5b'];
   function normalizeModelSettings(input) {
     const i = input || {};
-    const provider = MODEL_PROVIDERS.some(x => x.id === i.provider) ? i.provider : 'local';
+    const provider = MODEL_PROVIDERS.some(x => x.id === i.provider) ? i.provider : 'openrouter';
     return {
       provider,
+      openrouterMode: ['auto', 'proxy', 'direct'].includes(i.openrouterMode) ? i.openrouterMode : 'auto',
+      openrouterDefaultApplied: i.openrouterDefaultApplied === true,
       ownBaseUrl: s(i.ownBaseUrl, 'http://localhost:11434/v1'),
       ownModel: s(i.ownModel, 'qwen2.5:3b'),
       proxyUrl: s(i.proxyUrl),
       claudeModel: s(i.claudeModel, CLAUDE_MODEL_SUGGESTIONS[0]),
-      openrouterModel: s(i.openrouterModel, 'meta-llama/llama-3.3-70b-instruct:free'),
+      openrouterModel: s(i.openrouterModel, OPENROUTER_DEFAULT_MODEL),
     };
+  }
+  // ترحيل مرة واحدة بأمر المستخدم «استخدم OpenRouter»: إعدادات قديمة بلا علم الترحيل تصبح OpenRouter،
+  // وأي اختيار صريح لاحق يُحفظ مع العلم فلا يُفرض عليه شيء بعدها.
+  function applyOpenRouterDefault(saved) {
+    const clean = normalizeModelSettings(saved || {});
+    if (!clean.openrouterDefaultApplied) { clean.provider = 'openrouter'; clean.openrouterDefaultApplied = true; }
+    return clean;
+  }
+  // ترتيب محاولة النماذج المجانية: المختار أولًا ثم البدائل المسموحة عند حد المعدل
+  function openrouterModelChain(model) {
+    const first = s(model, OPENROUTER_DEFAULT_MODEL);
+    return [first, ...OPENROUTER_MODELS.filter(m => m !== first)];
+  }
+  function openrouterErrorHint(status) {
+    if (status === 401 || status === 403) return 'مفتاح OpenRouter مرفوض (HTTP ' + status + '): تأكد أنك نسخت المفتاح الجديد كاملًا وأنك ألغيت القديم المكشوف ولم تعد تستخدمه. القالب المحلي جاهز بديلًا.';
+    if (status === 402) return 'رصيد OpenRouter لا يكفي لهذا النموذج (HTTP 402): اختر نموذجًا مجانيًا من القائمة أو اشحن حسابك. القالب المحلي جاهز بديلًا.';
+    if (status === 404) return 'النموذج غير متاح على OpenRouter الآن (HTTP 404): جرّب بديلًا مجانيًا من القائمة. القالب المحلي جاهز بديلًا.';
+    if (status === 429) return 'حد معدل OpenRouter (HTTP 429): جرّبنا البدائل المجانية المسموحة وما زال مزدحمًا — استنى دقيقة وجرّب تاني، والقالب المحلي جاهز بديلًا.';
+    if (status >= 500) return 'OpenRouter رد بخطأ خادم (HTTP ' + status + '): جرّب بعد قليل، والقالب المحلي جاهز بديلًا.';
+    return 'OpenRouter رد بخطأ HTTP ' + status + ' — راجع المفتاح واسم النموذج في وجهة «نموذجي». القالب المحلي جاهز بديلًا.';
   }
   function ownModelEndpoint(baseUrl, kind) {
     let u = s(baseUrl).replace(/\/+$/, '');
@@ -1118,7 +1146,7 @@
     catch (_) { throw new Error('كلمة السر خاطئة أو الملف تالف — لم يتغير أي شيء'); }
     return JSON.parse(new TextDecoder().decode(plain));
   }
-  const api = { TOOLS, buildPrompt, templateResult, pricingMath, buildOpenRouterRequest, parseOpenRouterResponse, pricingCalc, MESSAGE_TEMPLATES, renderMessage, weeklyPlan, proInterestText, normalizeProject, allocateBudget, channelPlan, scoreSuppliers, decisionEngine, searchLinks, buildProjectReport, buildReportPolishRequest, dataConfidence, consistencyWarnings, productEconomics, healthScores, demandForecast, cashflow12, sensitivity, importShopData, validatePolishedReport, compareReportVersions, monteCarlo, productMixOptimization, priceElasticityTest, exponentialSmoothingForecast, reorderServiceLevel, restockPriority, diminishingReturnsAllocation, analyzeWeeklyLog, splitReportSections, seededRng, invNorm, proxyEndpoint, buildProxyRequest, parseProxyResponse, MODEL_PROVIDERS, CLAUDE_MODEL_SUGGESTIONS, OWN_MODEL_SUGGESTIONS, normalizeModelSettings, ownModelEndpoint, buildOwnModelRequest, parseModelList, modelErrorHint, SECTOR_PACKS, sectorPackFor, WIZARD_DEPTHS, wizardDepthPlan, hijriSeasonality, hijriMonthOf, makeVsBuy, encryptBackup, decryptBackup, BACKUP_FORMAT };
+  const api = { TOOLS, buildPrompt, templateResult, pricingMath, buildOpenRouterRequest, parseOpenRouterResponse, pricingCalc, MESSAGE_TEMPLATES, renderMessage, weeklyPlan, proInterestText, normalizeProject, allocateBudget, channelPlan, scoreSuppliers, decisionEngine, searchLinks, buildProjectReport, buildReportPolishRequest, dataConfidence, consistencyWarnings, productEconomics, healthScores, demandForecast, cashflow12, sensitivity, importShopData, validatePolishedReport, compareReportVersions, monteCarlo, productMixOptimization, priceElasticityTest, exponentialSmoothingForecast, reorderServiceLevel, restockPriority, diminishingReturnsAllocation, analyzeWeeklyLog, splitReportSections, seededRng, invNorm, proxyEndpoint, buildProxyRequest, parseProxyResponse, MODEL_PROVIDERS, CLAUDE_MODEL_SUGGESTIONS, OWN_MODEL_SUGGESTIONS, OPENROUTER_MODELS, OPENROUTER_DEFAULT_MODEL, normalizeModelSettings, applyOpenRouterDefault, openrouterModelChain, openrouterErrorHint, ownModelEndpoint, buildOwnModelRequest, parseModelList, modelErrorHint, SECTOR_PACKS, sectorPackFor, WIZARD_DEPTHS, wizardDepthPlan, hijriSeasonality, hijriMonthOf, makeVsBuy, encryptBackup, decryptBackup, BACKUP_FORMAT };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.PlatformCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);

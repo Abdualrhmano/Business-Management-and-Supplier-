@@ -112,7 +112,7 @@
       <a class="task task-model" href="#/model">
         <span class="task-top"><span class="task-num">10</span><span class="task-ic" aria-hidden="true">🤖</span></span>
         <h2>نموذجي الخاص أو Claude</h2>
-        <p>اربط نموذجك على جهازك (Ollama وغيره) أو Claude وOpenRouter عبر الوسيط الخلفي — أو اكتفِ بالقالب المحلي.</p>
+        <p>الافتراضي OpenRouter: عبر الوسيط الخلفي المشفر للإنتاج أو بمفتاحك المحلي للتجربة الفورية. نموذجك الخاص وClaude والقالب المحلي بدائل.</p>
         <span class="task-link">إعدادات النموذج ←</span>
       </a>
     </div>
@@ -612,15 +612,24 @@
       <div class="section-head">
         <span class="section-ic" aria-hidden="true">🤖</span>
         <div>
-          <h2 id="modelTitle">نموذجي الخاص أو Claude</h2>
+          <h2 id="modelTitle">OpenRouter الافتراضي — ونموذجي وClaude بدائل</h2>
           <p class="sub">اختر مسار التوليد الذكي. الأرقام دائمًا بالكود، والنموذج للصياغة فقط ويخضع لمدقق يرفض أي أرقام أو روابط جديدة في تحسين التقرير.</p>
         </div>
-        <span class="badge" id="modelStatusBadge">قالب محلي</span>
+        <span class="badge" id="modelStatusBadge">OpenRouter (الافتراضي)</span>
       </div>
       <form id="modelForm" class="model-grid">
         <fieldset class="panel model-card">
-          <legend><label class="model-choice"><input type="radio" name="modelProvider" value="local"> <strong>قالب محلي بلا نموذج</strong></label></legend>
-          <p class="note">يعمل فورًا دون اتصال أو مفتاح، وهو البديل دائمًا عند أي فشل.</p>
+          <legend><label class="model-choice"><input type="radio" name="modelProvider" value="openrouter" checked> <strong>OpenRouter (الافتراضي المختار)</strong></label></legend>
+          <p class="note">النموذج الافتراضي المجاني المناسب للعربي: <span dir="ltr">meta-llama/llama-3.3-70b-instruct:free</span>، وعند حد المعدل تُجرَّب البدائل المجانية المسموحة تلقائيًا.</p>
+          <label>نموذج OpenRouter<input id="openrouterModel" dir="ltr" value="meta-llama/llama-3.3-70b-instruct:free" list="openrouterModelList" autocomplete="off" spellcheck="false"></label>
+          <datalist id="openrouterModelList"><option value="meta-llama/llama-3.3-70b-instruct:free"></option><option value="openrouter/free"></option><option value="qwen/qwen3-coder:free"></option></datalist>
+          <p class="note"><strong>مساران:</strong> اختر واحدًا أو اترك «تلقائي» فيُفضَّل الوسيط إن وُضع رابطه وإلا مفتاحك المحلي.</p>
+          <label class="model-choice"><input type="radio" name="openrouterMode" value="auto" checked> تلقائي (المفضل): وسيط إن وُجد، وإلا مفتاحي المحلي</label>
+          <label class="model-choice"><input type="radio" name="openrouterMode" value="proxy"> (1) عبر الوسيط الخلفي المشفر — للإنتاج: المفتاح سر على خادم Worker ولا يصل لمتصفحك (ضع رابط Worker أسفل)</label>
+          <label class="model-choice"><input type="radio" name="openrouterMode" value="direct"> (2) بمفتاحي المحلي — للتجربة الفورية على جهازي فقط</label>
+          <label>مفتاح OpenRouter المحلي <small>(للتجربة فقط: يبقى في جهازك، لا يدخل النسخ الاحتياطي، واحذفه بضغطة. لا ترسله في أي شات)</small><input id="openrouterLocalKey" type="password" dir="ltr" autocomplete="off" placeholder="sk-or-… (مفتاحك الجديد، لا القديم المكشوف)"></label>
+          <div class="actions"><button class="btn btn-ghost btn-small" type="button" id="openrouterDeleteKeyBtn">حذف المفتاح المحلي</button></div>
+          <p class="note">تحذير بصدق: أي مفتاح في المتصفح يمكن لسكربتات الصفحة قراءته، فالمحلي للتجربة الشخصية فقط؛ للإنتاج وتعدد العملاء استخدم الوسيط. اصنع مفتاحًا جديدًا من OpenRouter وألغِ القديم المكشوف في تاريخ المستودع ولا تعيد استخدامه.</p>
         </fieldset>
         <fieldset class="panel model-card">
           <legend><label class="model-choice"><input type="radio" name="modelProvider" value="own"> <strong>نموذجي الخاص (متوافق OpenAI)</strong></label></legend>
@@ -646,11 +655,10 @@
           <datalist id="claudeModelList"><option value="claude-sonnet-4-5"></option><option value="claude-haiku-4-5"></option><option value="claude-opus-4-5"></option></datalist>
         </fieldset>
         <fieldset class="panel model-card">
-          <legend><label class="model-choice"><input type="radio" name="modelProvider" value="openrouter"> <strong>OpenRouter عبر الوسيط الخلفي</strong></label></legend>
-          <p class="note">مفتاح OpenRouter سر مشفر على خادم الوسيط (<span dir="ltr">OPENROUTER_API_KEY</span>) ولا يصل لمتصفحك أبدًا.</p>
-          <label>نموذج OpenRouter<input id="openrouterModel" dir="ltr" value="meta-llama/llama-3.3-70b-instruct:free" autocomplete="off" spellcheck="false"></label>
+          <legend><label class="model-choice"><input type="radio" name="modelProvider" value="local"> <strong>قالب محلي بلا نموذج</strong></label></legend>
+          <p class="note">يعمل فورًا دون اتصال أو مفتاح، وهو البديل دائمًا عند أي فشل.</p>
         </fieldset>
-        <div class="panel model-card model-proxy">
+<div class="panel model-card model-proxy">
           <h3>رابط الوسيط الخلفي (لـClaude وOpenRouter)</h3>
           <label>رابط Worker العام <small>(ليس سرًا)</small><input id="proxyUrl" dir="ltr" placeholder="https://tawwar-ai-proxy.example.workers.dev" autocomplete="off" spellcheck="false"></label>
           <p class="note">إن تركته فارغًا يُستخدم رابط المنصة المضبوط في <span dir="ltr">ai-config.js</span> إن وُجد. خطوات النشر في دليل <span dir="ltr">docs/ai-proxy-deploy-ar.md</span> بالمستودع: أنشئ Worker، ضع المفتاح كسر بنفسك، ألغِ المفتاح القديم المكشوف في تاريخ المستودع، ثم ضع رابط Worker هنا.</p>
@@ -676,9 +684,9 @@
         </summary>
         <div class="details-body">
           <div class="panel advanced-panel">
-            <p>إعدادات النموذج في وجهتها لوحدها: نموذجك الخاص على جهازك، أو Claude وOpenRouter عبر الوسيط الخلفي بمفتاح سر على الخادم، أو قالب محلي بلا نموذج.</p>
+            <p>الافتراضي OpenRouter من وجهة «نموذجي»: وسيط خلفي مشفر للإنتاج أو مفتاحك المحلي للتجربة الفورية، ونموذجك الخاص وClaude والقالب المحلي بدائل.</p>
             <a class="btn btn-ghost" href="#/model">🤖 إعدادات النموذج</a>
-            <button id="keyBtn" class="btn btn-ghost" type="button">🔑 مفتاح OpenRouter المباشر (قديم/اختياري)</button>
+            <button id="keyBtn" class="btn btn-ghost" type="button">🔑 مفتاح OpenRouter المحلي (تجربة فورية)</button>
             <button id="installBtn" class="btn btn-ghost" type="button" hidden>📲 ثبّت المنصة على جهازك</button>
             <p class="note" id="pwaNote" role="status"></p>
             <p class="note" id="eventsNote"></p>
@@ -746,7 +754,7 @@
 <dialog id="keyDialog" aria-labelledby="keyDialogTitle">
   <form method="dialog" class="key-form">
     <h2 id="keyDialogTitle">مفتاح OpenRouter الخاص بك</h2>
-    <p>هذا خيار متقدم فقط: ذكاء المنصة الخلفي لا يحتاج مفتاحك. إن حفظت مفتاحك يُحفظ في متصفحك فقط ولا يوضع في كود المنصة أبدًا.</p>
+    <p>للتجربة الفورية على جهازك فقط: يُحفظ في متصفحك ولا يدخل النسخ الاحتياطي ولا يوضع في كود المنصة أبدًا. للإنتاج استخدم الوسيط الخلفي من وجهة «نموذجي». استخدم مفتاحًا جديدًا وألغِ القديم المكشوف.</p>
     <label>المفتاح<input id="aiKey" type="password" placeholder="sk-or-…" autocomplete="off"></label>
     <label>النموذج<input id="aiModel" value="meta-llama/llama-3.3-70b-instruct:free" autocomplete="off"></label>
     <div class="actions">

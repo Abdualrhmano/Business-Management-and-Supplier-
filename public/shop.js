@@ -571,11 +571,11 @@ $('#aiRun').addEventListener('click', async () => {
   const key = ($('#aiKey').value.trim() || localStorage.getItem(AI_KEY) || '');
   const status = $('#aiStatus'), result = $('#aiResult'), btn = $('#aiRun');
   // مسار النموذج من وجهة «نموذجي» بالمنصة: خاص / Claude / OpenRouter عبر وسيط / محلي
-  let settings = null, hasSaved = false;
-  try { const raw = localStorage.getItem('platform-model-settings'); hasSaved = !!raw; settings = PlatformCore.normalizeModelSettings(raw ? JSON.parse(raw) : { provider: window.TAWWAR_AI_PROXY_URL ? 'openrouter' : 'local' }); }
-  catch (_) { settings = PlatformCore.normalizeModelSettings({ provider: 'local' }); }
-  if (settings.provider === 'local' && (hasSaved || !key)) {
-    status.textContent = 'مسار النموذج الحالي «قالب محلي» — اربط نموذجك الخاص أو Claude من وجهة «نموذجي» بالمنصة الرئيسية. باقي النظام يعمل كاملًا بدونه.'; return;
+  let settings = null;
+  try { const raw = localStorage.getItem('platform-model-settings'); settings = PlatformCore.applyOpenRouterDefault(raw ? JSON.parse(raw) : {}); localStorage.setItem('platform-model-settings', JSON.stringify(settings)); }
+  catch (_) { settings = PlatformCore.applyOpenRouterDefault({}); }
+  if (settings.provider === 'local') {
+    status.textContent = 'مسار النموذج الحالي «قالب محلي» — الافتراضي OpenRouter من وجهة «نموذجي» بالمنصة الرئيسية. باقي النظام يعمل كاملًا بدونه.'; return;
   }
   const task = $('#aiTask').value, question = $('#aiQuestion').value.trim();
   if ((task === 'message' || task === 'free') && !question) { status.textContent = 'اكتب طلبك أو سؤالك أولًا.'; return; }
@@ -596,23 +596,29 @@ $('#aiRun').addEventListener('click', async () => {
       catch (e) { throw new Error(PlatformCore.modelErrorHint(e, settings.ownBaseUrl, location.protocol)); }
       if (!res.ok) throw new Error('خادم نموذجك رد HTTP ' + res.status);
       text = PlatformCore.parseOpenRouterResponse(await res.json());
+    } else if (settings.provider === 'openrouter' && !(settings.openrouterMode === 'proxy' || ((settings.openrouterMode || 'auto') === 'auto' && (settings.proxyUrl || window.TAWWAR_AI_PROXY_URL)))) {
+      // OpenRouter بمفتاح محلي للتجربة الفورية + بدائل مجانية عند حد المعدل
+      if (!key) throw new Error('OpenRouter هو الافتراضي ويحتاج خطوة واحدة: ضع مفتاحك الجديد هنا محليًا للتجربة، أو انشر الوسيط وضع رابطه في وجهة «نموذجي» للإنتاج.');
+      let lastStatus = 0;
+      for (const model of PlatformCore.openrouterModelChain(settings.openrouterModel)) {
+        const res = await fetch(req.url, { method: 'POST', signal: controller.signal,
+          headers: { 'Authorization': `Bearer ${key}`, 'Content-Type': 'application/json',
+            'HTTP-Referer': location.href, 'X-Title': 'Tawwar Shoghlak Shop' },
+          body: JSON.stringify({ ...req.body, model }) });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok) { text = data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content; break; }
+        lastStatus = res.status;
+        if (res.status !== 429 && res.status !== 404) break;
+      }
+      if (!text) throw new Error(PlatformCore.openrouterErrorHint(lastStatus));
     } else if (settings.provider === 'claude' || settings.provider === 'openrouter') {
       const proxy = PlatformCore.buildProxyRequest({ proxyUrl: settings.proxyUrl || window.TAWWAR_AI_PROXY_URL || '', body: req.body,
         provider: settings.provider, model: settings.provider === 'claude' ? settings.claudeModel : settings.openrouterModel });
-      if (!proxy) throw new Error('رابط الوسيط الخلفي غير مضبوط بعد — ضعه في إعدادات النموذج.');
+      if (!proxy) throw new Error('رابط الوسيط الخلفي غير مضبوط بعد — انشره وضع رابطه في وجهة «نموذجي»، أو استخدم مفتاح OpenRouter المحلي هنا للتجربة.');
       const res = await fetch(proxy.url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(proxy.body), signal: controller.signal });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error((data.error && data.error.message) || `HTTP ${res.status}`);
+      if (!res.ok) throw new Error(res.status === 429 ? PlatformCore.openrouterErrorHint(429) : ((data.error && data.error.message) || `HTTP ${res.status}`));
       text = PlatformCore.parseProxyResponse(data);
-    } else {
-      // توافق خلفي: مفتاح OpenRouter المباشر القديم
-      const res = await fetch(req.url, { method: 'POST', signal: controller.signal,
-        headers: { 'Authorization': `Bearer ${key}`, 'Content-Type': 'application/json',
-          'HTTP-Referer': location.href, 'X-Title': 'Shop Manager AI' },
-        body: JSON.stringify(req.body) });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error((data.error && data.error.message) || `HTTP ${res.status}`);
-      text = data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
     }
     if (!text) throw new Error('رد فارغ من النموذج');
     result.textContent = text; result.hidden = false; status.textContent = 'تم.';

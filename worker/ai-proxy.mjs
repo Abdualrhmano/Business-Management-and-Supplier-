@@ -122,41 +122,55 @@ export function createHandler(deps = {}) {
       for (const [k, v] of perIp) if (t - v.start >= 60000) perIp.delete(k);
     }
 
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), cfg.timeoutMs);
-    let upstream;
-    try {
-      if (provider === 'anthropic') {
-        const system = messages.filter(m => m.role === 'system').map(m => m.content).join('\n');
-        const chat = messages.filter(m => m.role !== 'system');
-        upstream = await upstreamFetch(UPSTREAMS.anthropic, {
-          method: 'POST', signal: controller.signal,
-          headers: { 'Content-Type': 'application/json', 'x-api-key': cfg.keys.anthropic, 'anthropic-version': '2023-06-01' },
-          body: JSON.stringify({ model, max_tokens: maxTokens, temperature, ...(system ? { system } : {}), messages: chat }),
-        });
-      } else {
-        upstream = await upstreamFetch(UPSTREAMS.openrouter, {
-          method: 'POST', signal: controller.signal,
-          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + cfg.keys.openrouter, 'HTTP-Referer': origin, 'X-Title': 'Tawwar Shoghlak' },
-          body: JSON.stringify({ model, messages, temperature, max_tokens: maxTokens }),
-        });
+    // OpenRouter الافتراضي: عند حد المعدل/غياب النموذج جرّب البدائل المجانية المسموحة بالترتيب
+    const modelChain = provider === 'openrouter'
+      ? [model, ...cfg.models.openrouter.filter(m => m !== model)] : [model];
+    let lastStatus = 0;
+    for (const tryModel of modelChain) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), cfg.timeoutMs);
+      let upstream;
+      try {
+        if (provider === 'anthropic') {
+          const system = messages.filter(m => m.role === 'system').map(m => m.content).join('\n');
+          const chat = messages.filter(m => m.role !== 'system');
+          upstream = await upstreamFetch(UPSTREAMS.anthropic, {
+            method: 'POST', signal: controller.signal,
+            headers: { 'Content-Type': 'application/json', 'x-api-key': cfg.keys.anthropic, 'anthropic-version': '2023-06-01' },
+            body: JSON.stringify({ model: tryModel, max_tokens: maxTokens, temperature, ...(system ? { system } : {}), messages: chat }),
+          });
+        } else {
+          upstream = await upstreamFetch(UPSTREAMS.openrouter, {
+            method: 'POST', signal: controller.signal,
+            headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + cfg.keys.openrouter, 'HTTP-Referer': origin, 'X-Title': 'Tawwar Shoghlak' },
+            body: JSON.stringify({ model: tryModel, messages, temperature, max_tokens: maxTokens }),
+          });
+        }
+      } catch (_) {
+        return fail(502, 'upstream_unreachable', 'تعذّر الوصول لمزود النموذج، جرّب تاني أو استخدم القالب المحلي.', origin);
+      } finally { clearTimeout(timer); }
+      if (!upstream.ok) {
+        lastStatus = upstream.status;
+        // لا نمرر نص خطأ المزود أبدًا حتى لا يتسرب شيء؛ البديل فقط عند 429/404
+        if (provider === 'openrouter' && (upstream.status === 429 || upstream.status === 404)) continue;
+        break;
       }
-    } catch (_) {
-      return fail(502, 'upstream_unreachable', 'تعذّر الوصول لمزود النموذج، جرّب تاني أو استخدم القالب المحلي.', origin);
-    } finally { clearTimeout(timer); }
-
-    if (!upstream.ok) {
-      // لا نمرر نص خطأ المزود أبدًا حتى لا يتسرب شيء
-      const status = upstream.status === 429 ? 429 : 502;
-      return fail(status, 'upstream_error', 'مزود النموذج رد بخطأ، جرّب تاني أو استخدم القالب المحلي.', origin);
+      let data;
+      try { data = await upstream.json(); } catch (_) { return fail(502, 'upstream_bad_response', 'رد المزود غير مفهوم.', origin); }
+      const text = provider === 'anthropic'
+        ? (data && Array.isArray(data.content) ? data.content.filter(b => b && b.type === 'text').map(b => b.text).join('') : '')
+        : (data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content);
+      if (!text || !String(text).trim()) return fail(502, 'upstream_empty', 'النموذج رجّع ردًا فارغًا.', origin);
+      return json(200, { ok: true, text: String(text).trim(), model: tryModel, provider,
+        ...(tryModel !== model ? { fallbackFrom: model } : {}) }, origin);
     }
-    let data;
-    try { data = await upstream.json(); } catch (_) { return fail(502, 'upstream_bad_response', 'رد المزود غير مفهوم.', origin); }
-    const text = provider === 'anthropic'
-      ? (data && Array.isArray(data.content) ? data.content.filter(b => b && b.type === 'text').map(b => b.text).join('') : '')
-      : (data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content);
-    if (!text || !String(text).trim()) return fail(502, 'upstream_empty', 'النموذج رجّع ردًا فارغًا.', origin);
-    return json(200, { ok: true, text: String(text).trim(), model, provider }, origin);
+    if (provider === 'openrouter' && lastStatus === 429)
+      return fail(429, 'upstream_rate_limited', 'حد معدل OpenRouter حتى بعد تجربة البدائل المجانية — استنى دقيقة وجرّب تاني، أو استخدم القالب المحلي.', origin);
+    if (provider === 'openrouter' && (lastStatus === 401 || lastStatus === 403))
+      return fail(502, 'upstream_auth', 'مفتاح OpenRouter على الوسيط مرفوض — حدّث OPENROUTER_API_KEY كسر على الخادم بمفتاح جديد، أو استخدم القالب المحلي.', origin);
+    if (provider === 'openrouter' && lastStatus === 404)
+      return fail(502, 'upstream_model', 'نماذج OpenRouter المسموحة غير متاحة الآن — جرّب بعد قليل، أو استخدم القالب المحلي.', origin);
+    return fail(502, 'upstream_error', 'مزود النموذج رد بخطأ، جرّب تاني أو استخدم القالب المحلي.', origin);
   };
 }
 
