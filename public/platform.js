@@ -965,8 +965,15 @@
     document.querySelectorAll('.tabbar a[data-tab]').forEach(a => {
       const on = a.dataset.tab === r.tab;
       a.classList.toggle('active', on);
+      if (on) { a.setAttribute('aria-current', 'page'); requestAnimationFrame(() => a.scrollIntoView({ inline: 'nearest', block: 'nearest' })); }
+      else a.removeAttribute('aria-current');
+    });
+    document.querySelectorAll('.main-nav a[data-nav]').forEach(a => {
+      const on = a.dataset.nav === r.tab;
+      a.classList.toggle('active', on);
       if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
+    if (window.TawwarTabbarScroll) window.TawwarTabbarScroll();
     const bar = $('#viewBar');
     if (bar) { bar.hidden = r.view === 'home'; $('#viewTitle').textContent = r.title || ''; }
     document.title = (r.view === 'home' ? 'طوّر شغلك — كل أداة في وجهتها' : r.title + ' — طوّر شغلك');
@@ -985,6 +992,37 @@
   }
   window.addEventListener('hashchange', () => applyRoute(true));
   applyRoute(false);
+})();
+
+
+// ===== أزرار تمرير شريط التبويبات: تظهر فقط عند وجود المزيد في كل اتجاه =====
+(function () {
+  'use strict';
+  const bar = document.getElementById('tabbar');
+  const prev = document.getElementById('tabbarPrev');
+  const next = document.getElementById('tabbarNext');
+  if (!bar || !prev || !next) return;
+  // نموذج تمرير RTL: Chrome/Firefox سالب، Safari موجب متناقص؛ نكشفه مرة واحدة
+  let negativeModel = true;
+  if (bar.scrollWidth > bar.clientWidth) {
+    bar.scrollLeft = -1;
+    negativeModel = bar.scrollLeft === -1;
+    bar.scrollLeft = negativeModel ? 0 : bar.scrollWidth;
+  }
+  function update() {
+    const max = bar.scrollWidth - bar.clientWidth;
+    if (max <= 4) { prev.hidden = true; next.hidden = true; return; }
+    const pos = negativeModel ? Math.abs(bar.scrollLeft) : max - bar.scrollLeft;
+    prev.hidden = pos <= 4;
+    next.hidden = pos >= max - 4;
+  }
+  // نحو النهاية في RTL دائمًا دلتا سالبة في النموذجين
+  prev.addEventListener('click', () => bar.scrollBy({ left: 260, behavior: 'smooth' }));
+  next.addEventListener('click', () => bar.scrollBy({ left: -260, behavior: 'smooth' }));
+  bar.addEventListener('scroll', update, { passive: true });
+  window.addEventListener('resize', update);
+  window.TawwarTabbarScroll = update;
+  update();
 })();
 
 

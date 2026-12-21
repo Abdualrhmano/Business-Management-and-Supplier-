@@ -532,3 +532,58 @@ html[data-theme="light"] .badge-gold{color:#92400e}html[data-theme="light"] .day
   body.printing-report .chart-card{background:#fff;border-color:#cbd5e1;color:#111827;break-inside:avoid}
   body.printing-report .report-out{font-size:11.5pt;line-height:1.9;white-space:pre-wrap}
 }
+
+/* ===== إصلاح الهيدر والتبويبات: لا تداخل عند أي عرض (قياس فعلي لعروض النصوص) =====
+   ميزانية العرض: هوية بلا وصف ~168px، روابط أساسية 4 ~346px، طبقة ثانية 3 ~250px،
+   أزرار أيقونية 96px، CTA ~134px، فجوات 36px. الحاوية الداخلية = min(العرض,1320) ناقص الحشو.
+   861px: المجموع ~764 من 813 متاحة. 1180px مع الطبقة الثانية ~1030 من 1116. 1280px مع الوصف ~1167 من 1216. */
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.topbar-inner{max-width:1320px;flex-wrap:nowrap;gap:12px;padding:10px clamp(14px,3vw,32px)}
+.brand{flex:0 0 auto;min-width:0}
+.brand-text{min-width:0}
+.brand-text strong{white-space:nowrap}
+.brand-text small{display:none;white-space:nowrap}
+.main-nav{flex:1 1 auto;min-width:0;justify-content:center;gap:2px;overflow:visible}
+.main-nav a{flex:0 0 auto;white-space:nowrap;display:inline-flex;align-items:center;min-height:44px;padding:8px 11px;font-size:.97rem}
+.main-nav a.active{color:var(--text);background:linear-gradient(135deg,rgba(34,211,238,.26),rgba(139,92,246,.3));border:1px solid rgba(139,92,246,.5);padding:7px 10px}
+.main-nav .nav-tier-2{display:none}
+.header-actions{flex:0 0 auto;margin-inline-start:0}
+.header-actions .icon-btn{width:44px;height:44px;min-width:44px;padding:0;border-radius:50%}
+.btn-header{flex:0 0 auto;white-space:nowrap;min-height:44px;padding:9px 18px}
+/* حالة الحفظ تطفو تحت الهيدر حتى لا تزحم الصف ولا تزيح العناصر عند ظهورها */
+.save-state{position:absolute;top:calc(100% + 8px);inset-inline-end:16px;z-index:45;box-shadow:var(--shadow-sm)}
+@media(max-width:1023px){.main-nav a{padding:8px 9px}.main-nav a.active{padding:7px 8px}}
+@media(min-width:1180px){.main-nav .nav-tier-2{display:inline-flex}}
+@media(min-width:1280px){.brand-text small{display:block}}
+@media(max-width:860px){
+  .main-nav{display:none}
+  .header-actions{margin-inline-start:auto}
+  .btn-header{display:none}
+  .topbar-inner{padding:9px 12px;gap:8px}
+}
+
+/* شريط التبويبات: تمرير ناعم، تدرج طرفي وأزرار تمرير تبين وجود المزيد، لا زر مقصوص صامت */
+.tabbar-wrap{position:sticky;top:78px;z-index:30;margin:0 0 8px;border-radius:999px}
+.tabbar-wrap::before,.tabbar-wrap::after{content:"";position:absolute;top:1px;bottom:1px;width:58px;z-index:2;pointer-events:none}
+.tabbar-wrap::before{inset-inline-start:1px;border-radius:999px 0 0 999px;background:linear-gradient(to left,var(--tabbar-bg),transparent)}
+.tabbar-wrap::after{inset-inline-end:1px;border-radius:0 999px 999px 0;background:linear-gradient(to right,var(--tabbar-bg),transparent)}
+.tabbar{position:static;margin:0;padding:8px 42px;scroll-behavior:smooth;scroll-snap-type:x proximity;overscroll-behavior-x:contain}
+.tabbar a{flex:0 0 auto;scroll-snap-align:start}
+.tabbar-scroll-btn{position:absolute;top:50%;transform:translateY(-50%);z-index:3;width:36px;height:36px;display:grid;place-items:center;border-radius:50%;border:1px solid var(--line-strong);background:var(--glass-strong);color:var(--text);cursor:pointer;box-shadow:var(--shadow-sm)}
+.tabbar-scroll-btn[hidden]{display:none}
+.tabbar-scroll-btn:hover{border-color:var(--a)}
+.tabbar-scroll-prev{inset-inline-start:5px}
+.tabbar-scroll-prev .ui-icon{transform:rotate(180deg)}
+.tabbar-scroll-next{inset-inline-end:5px}
+@media(max-width:860px){.tabbar-wrap{top:66px;border-radius:var(--r-lg)}.tabbar{border-radius:var(--r-lg);padding:8px 40px}.tabbar-wrap::before,.tabbar-wrap::after{border-radius:var(--r-lg)}}
+@media(prefers-reduced-motion:reduce){.tabbar{scroll-behavior:auto}}
+
+/* شريط الرجوع والعنوان: كبسولة زجاجية متناسقة */
+.view-bar{display:flex;align-items:center;gap:12px;flex-wrap:nowrap;margin:16px 0 10px;padding:8px 10px;background:var(--glass);border:1px solid var(--line);border-radius:999px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.view-bar[hidden]{display:none}
+.view-home{display:inline-flex;align-items:center;gap:7px;flex:0 0 auto;min-height:40px;padding:7px 14px;border-radius:999px;border:1px solid var(--line-strong);background:var(--glass-strong);color:var(--text);text-decoration:none;font-weight:800;white-space:nowrap;transition:border-color .18s,transform .18s}
+.view-home:hover{border-color:var(--a);transform:translateY(-1px)}
+.view-bar-sep{flex:0 0 auto;width:22px;height:2px;border-radius:2px;background:linear-gradient(90deg,var(--a),var(--b))}
+.view-bar strong{font-size:1.12rem;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:420px){.view-bar-sep{display:none}.view-bar strong{font-size:1rem}}
+@media print{body.printing-report .tabbar-wrap{display:none!important}}
