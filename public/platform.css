@@ -307,3 +307,10 @@ dialog h2{margin-top:0}
   body.printing-report .panel,body.printing-report .result{background:#fff;color:#111;border-color:#ccc;box-shadow:none}
   body.printing-report .report-out{max-height:none;overflow:visible}
 }
+
+.product-rows{display:grid;gap:12px}
+.product-row{display:grid;grid-template-columns:minmax(0,1.6fr) repeat(4,minmax(0,.8fr));gap:10px;align-items:end;background:rgba(0,0,0,.24);border:1px solid var(--line);border-radius:var(--r-md);padding:12px 14px}
+.product-row label{margin:4px 0;font-size:.92rem}
+.unknown-toggle{display:inline-flex;gap:6px;align-items:center;font-size:.85rem;color:var(--muted);margin-top:6px;cursor:pointer}
+.unknown-toggle input{width:20px;height:20px;min-height:20px}
+@media(max-width:700px){.product-row{grid-template-columns:1fr 1fr}.product-row label:first-child{grid-column:1/-1}}

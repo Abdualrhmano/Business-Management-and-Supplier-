@@ -216,7 +216,7 @@
         <span class="section-ic" aria-hidden="true">📋</span>
         <div>
           <h2 id="reportTitle">تقرير المشروع الكامل</h2>
-          <p class="sub">ادخل بيانات مشروعك أو شركتك، وارجع بتقرير قرارات كامل: تسويق وعميل وتسعير وموردون وموزعون ووكلاء وعمليات وخطة 90 يومًا — أرقامه محسوبة بالكود من بياناتك.</p>
+          <p class="sub">ادخل بيانات مشروعك أو شركتك، وارجع بتقرير 23 قسمًا: قرارات أولًا وثقة بيانات ودرجات صحة ومنتجات متعددة وتوقع طلب وتدفق نقدي 12 شهرًا وموردون وموزعون ووكلاء — أرقامه محسوبة بالكود من بياناتك، و«مش عارف» لا يمنعك.</p>
         </div>
         <span class="badge">نظام قرارات مصغر</span>
       </div>
@@ -228,6 +228,7 @@
         <form id="reportForm">
           <fieldset class="wizard-step" data-step="1">
             <legend>بيانات النشاط أو الشركة</legend>
+            <div class="actions"><button class="btn btn-ghost btn-small" id="importShopBtn" type="button">استيراد من أداة المحل المحلية</button><span class="note" id="importShopStatus" role="status"></span></div>
             <div class="row">
               <label>اسم المشروع / الشركة<input name="business" placeholder="مثال: بوتيك نور" autocomplete="off"></label>
               <label>القطاع<input name="industry" placeholder="مثال: ملابس حريمي" autocomplete="off"></label>
@@ -272,6 +273,8 @@
               <label>رسوم ثابتة<input name="feeFixed" type="number" inputmode="decimal" min="0" step="any" value="5"></label>
             </div>
             <label>نسبة مرتجعات متوقعة %<input name="returnRatePercent" type="number" inputmode="decimal" min="0" step="any" value="10"></label>
+            <h3 class="hist-title">منتجاتك حتى 5 <small>(اختياري — اقتصاديات وABC لكل منتج)</small></h3>
+            <div class="product-rows" id="productRows"></div>
           </fieldset>
           <fieldset class="wizard-step" data-step="3" hidden>
             <legend>السوق والعميل والمنافسون</legend>
@@ -279,6 +282,16 @@
             <label>قنوات البيع الحالية<input name="channels" placeholder="مثال: واتساب وإنستجرام ومحل صغير" autocomplete="off"></label>
             <label>المنافسون كما تعرفهم<textarea name="competitors" rows="3" placeholder="أسماء أو أنواع منافسين وأسعارهم ونقاط قوتهم كما تعرفها أنت…"></textarea></label>
             <label>طلب شهري متوقع (وحدة)<input name="monthlyDemand" type="number" inputmode="decimal" min="0" step="any" value="300"></label>
+            <div class="row">
+              <label>هدف وحدات 90 يومًا<input name="goalUnits" type="number" inputmode="decimal" min="0" step="any" placeholder="900"></label>
+              <label>نسبة تحويل الاستفسار لبيع %<input name="conversionRatePercent" type="number" inputmode="decimal" min="0" step="any" placeholder="10"></label>
+            </div>
+            <div class="row">
+              <label>متوسط طلبات العميل الواحد<input name="repeatOrders" type="number" inputmode="decimal" min="0" step="any" placeholder="1"></label>
+              <label>الموسمية
+                <select name="seasonality"><option>ثابتة</option><option>صيفية</option><option>شتوية</option><option>رمضانية/مواسم</option></select>
+              </label>
+            </div>
           </fieldset>
           <fieldset class="wizard-step" data-step="4" hidden>
             <legend>العمليات والمخزون والموردون</legend>
@@ -320,6 +333,7 @@
           </div>
         </div>
         <div id="reportSummary" class="report-summary"></div>
+        <div id="reportCompare" class="note" role="status"></div>
         <div id="reportOut" class="result report-out" aria-live="polite"></div>
       </article>
     </section>

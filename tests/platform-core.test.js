@@ -65,7 +65,7 @@ assert.ok(dec.decisions.length >= 4 && dec.decisions.every(x => x.title && x.why
 const losingDec = P.decisionEngine({ ...proj, sellPrice: 250 });
 assert.ok(losingDec.decisions[0].title.includes('أوقف'), 'losing price decision first');
 const report = P.buildProjectReport(proj);
-for (const sec of ['ملخص تنفيذي', 'العميل المثالي', 'عرض القيمة', 'التسعير والهامش', 'خطة تسويق 90 يومًا', 'المبيعات والمتابعة', 'الموردون والموزعون والوكلاء', 'نموذج تواصل', 'العمليات والمخزون', 'سيناريوهات', 'مخاطر', 'خطة تنفيذ 30/60/90', 'أسبوع 13']) assert.ok(report.includes(sec), 'report section: ' + sec);
+for (const sec of ['ملخص تنفيذي', 'العملاء: من وأين وكيف', 'عرض القيمة', 'التسعير والهامش', 'خطة التسويق 90 يومًا', 'المبيعات والمتابعة', 'الموزعون والوكلاء', 'نموذج تواصل', 'المخزون وإعادة الطلب', 'السيناريوهات', 'سجل المخاطر', 'خطة تنفيذ 7/30/60/90', 'أسبوع 13']) assert.ok(report.includes(sec), 'report section: ' + sec);
 assert.ok(report.includes('302٫86') || report.includes('302.86'), 'report carries computed break-even');
 assert.ok(report.includes('افتراض'), 'assumptions labelled');
 const links = P.searchLinks(proj);
@@ -80,3 +80,51 @@ assert.ok(!JSON.stringify(polish).match(/sk-or-[A-Za-z0-9]{10}/), 'no key materi
 const emptyReport = P.buildProjectReport({});
 assert.ok(emptyReport.length > 2000 && emptyReport.includes('غير محسوب'), 'empty project report honest');
 console.log('project-report: all tests passed');
+// دفعة الشمولية: 23 قسمًا ومحرك موسع
+const proj2 = { ...proj, goalUnits: 900, conversionRatePercent: 10, repeatOrders: 2, seasonality: 'صيفية',
+  unknownFields: ['capacity'],
+  products: [
+    { name: 'فستان', price: 399, cost: 180, units: 200, stock: 80 },
+    { name: 'بلوزة', price: 299, cost: 120, units: 100, stock: 40 },
+    { name: 'خاسر', price: 200, cost: 190, units: 50, stock: 10 },
+  ] };
+const dec2 = P.decisionEngine(proj2);
+assert.strictEqual(dec2.health.length, 8, '8 health scores');
+assert.ok(dec2.health.every(h => h.score >= 0 && h.score <= 100 && h.band && h.driver), 'health bands/drivers');
+assert.strictEqual(dec2.confidence.unknown, 1, 'unknown field counted');
+assert.ok(dec2.confidence.rows.some(r => r.field === 'capacity' && r.state === 'مجهول'), 'unknown state');
+assert.ok(dec2.confidence.completeness > 0 && dec2.confidence.completeness <= 100);
+assert.strictEqual(dec2.products.length, 3);
+assert.strictEqual(dec2.products[0].abc, 'A', 'top contributor is A');
+assert.ok(dec2.products.some(x => x.abc === 'خاسر' && x.profit <= 0), 'loser flagged');
+assert.ok(dec2.priceBands.floor < dec2.priceBands.target && dec2.priceBands.target < dec2.priceBands.ceiling, 'price bands ordered');
+assert.strictEqual(dec2.forecast.length, 12);
+assert.ok(dec2.forecast.every(m => m.low <= m.base && m.base <= m.high), 'forecast ranges');
+assert.strictEqual(dec2.cashflow.length, 12);
+assert.ok(dec2.cashflow.every(m => Number.isFinite(m.cash)), 'cashflow finite');
+assert.strictEqual(dec2.funnel.leadsNeeded, 9000, 'reverse funnel leads');
+assert.ok(dec2.cac > 0 && dec2.ltv > 0 && dec2.paybackOrders > 0, 'CAC/LTV/payback');
+assert.ok(dec2.channelEconomics.every(c => c.cac == null || c.cac >= 0), 'channel CAC');
+assert.strictEqual(dec2.sensitivity.length, 8, 'sensitivity ±10% x4');
+assert.ok(dec2.sensitivity[0].net > dec2.sensitivity[1].net, 'price up beats price down');
+assert.ok(dec2.reverseStress.demandDropToZeroPercent != null, 'reverse stress');
+assert.ok(Array.isArray(dec2.risks) && Array.isArray(dec2.warnings));
+const report2 = P.buildProjectReport(proj2);
+const headings = report2.split('\n').filter(x => /^## \d+\)/.test(x));
+assert.strictEqual(headings.length, 23, '23 report sections: ' + headings.length);
+for (const sec of ['صفحة القرارات أولًا','ثقة البيانات والافتراضات','درجات الصحة','لقطة النشاط','محفظة المنتجات','توقع الطلب','القنوات وربحيتها','قمع عكسي','اللوجستيات','التدفق النقدي 12 شهرًا','الفريق والمسؤوليات','الحساسية واختبار الضغط','سجل المخاطر','مؤشرات بأهداف','7/30/60/90','تحقق قبل أن تدفع']) assert.ok(report2.includes(sec), 'section: ' + sec);
+assert.ok(report2.includes('منتجات خاسرة'), 'losers in report');
+// مدقق ذكاء آمن
+assert.strictEqual(P.validatePolishedReport(report2, report2).ok, true, 'identical polish passes');
+const tampered = P.validatePolishedReport(report2, report2 + '\nرقم جديد 987654');
+assert.strictEqual(tampered.ok, false, 'new number rejected');
+assert.ok(tampered.newNumbers.includes('987654'));
+assert.strictEqual(P.validatePolishedReport('هامش 21%', 'هامش ٢١٪').ok, true, 'arabic digits normalized');
+// استيراد محل ومقارنة إصدارات
+const imp = P.importShopData({ dataMode:'real', settings:{shopName:'محل النور'}, products:[{name:'سكر',price:40,cost:32,stock:48}], suppliers:[{company:'النور للتوريدات'}] });
+assert.strictEqual(imp.business, 'محل النور'); assert.strictEqual(imp.currentStock, 48); assert.strictEqual(imp.isDemo, false);
+assert.strictEqual(P.importShopData({dataMode:'demo'}).isDemo, true);
+const cmp = P.compareReportVersions({readiness:50,breakEven:300,margin:20,netMonthly:1000},{readiness:60,breakEven:290,margin:25,netMonthly:1500});
+assert.deepStrictEqual(cmp, {readiness:10,breakEven:-10,margin:5,netMonthly:500});
+assert.strictEqual(P.compareReportVersions(null, {}), null);
+console.log('comprehensive-report: all tests passed');

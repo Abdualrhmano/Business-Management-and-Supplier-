@@ -344,6 +344,23 @@
       criteria.map(([k, label]) => `<label>${label}<input name="sup${i}${k}" type="number" inputmode="numeric" min="0" max="5" step="1" placeholder="1–5"></label>`).join('');
     rowsBox.appendChild(row);
   }
+  // منتجات متعددة حتى 5
+  const productBox = $('#productRows');
+  if (productBox) for (let i = 0; i < 5; i++) {
+    const row = document.createElement('div'); row.className = 'product-row';
+    row.innerHTML = `<label>منتج ${i + 1}<input name="prod${i}name" placeholder="اسم المنتج" autocomplete="off"></label>` +
+      [['price','سعر'],['cost','تكلفة'],['units','وحدات/شهر'],['stock','مخزون']].map(([k,label]) =>
+        `<label>${label}<input name="prod${i}${k}" type="number" inputmode="decimal" min="0" step="any"></label>`).join('');
+    productBox.appendChild(row);
+  }
+  // «مش عارف» لكل حقل رقمي أساسي — لا يمنع الإكمال
+  const NUMERIC_FIELDS = ['capital','marketingBudget','sellPrice','productCost','packaging','shipping','adPerSale','fixedMonthly','feePercent','feeFixed','returnRatePercent','monthlyDemand','currentStock','capacity','leadTimeDays','orderCost','holdingRatePercent'];
+  NUMERIC_FIELDS.forEach(name => {
+    const el = form.elements[name]; if (!el || !el.parentElement) return;
+    const lab = document.createElement('label'); lab.className = 'unknown-toggle';
+    lab.innerHTML = `<input type="checkbox" name="unknown_${name}"> مش عارف`;
+    el.parentElement.appendChild(lab);
+  });
   // استئناف محفوظ + تعبئة من ملف النشاط
   const saved = load(PROJECT, {});
   const profile = load('platform-profile', {});
@@ -351,6 +368,12 @@
   for (const [k, v] of Object.entries({ ...prefill, ...saved })) {
     const el = form.elements[k]; if (el && v != null && v !== '') el.value = v;
   }
+  NUMERIC_FIELDS.forEach(name => { const c = form.elements['unknown_' + name]; if (c && Array.isArray(saved.unknownFields)) c.checked = saved.unknownFields.includes(name); });
+  if (Array.isArray(saved.products)) saved.products.forEach((prod, i) => {
+    [['name','name'],['price','price'],['cost','cost'],['units','units'],['stock','stock']].forEach(([k]) => {
+      const el = form.elements[`prod${i}${k}`]; if (el && prod[k] != null && prod[k] !== '') el.value = prod[k];
+    });
+  });
   function collect() {
     const o = Object.fromEntries(new FormData(form).entries());
     o.supplierCandidates = [0, 1, 2].map(i => ({
@@ -359,9 +382,36 @@
       leadTime: Number(o[`sup${i}leadTime`]) || 0, reliability: Number(o[`sup${i}reliability`]) || 0,
       payment: Number(o[`sup${i}payment`]) || 0,
     })).filter(c => c.name.trim());
+    o.products = [0,1,2,3,4].map(i => ({
+      name: o[`prod${i}name`] || '', price: Number(o[`prod${i}price`]) || 0,
+      cost: Number(o[`prod${i}cost`]) || 0, units: Number(o[`prod${i}units`]) || 0,
+      stock: Number(o[`prod${i}stock`]) || 0,
+    })).filter(x => x.name.trim() || x.price > 0);
+    o.unknownFields = NUMERIC_FIELDS.filter(name => { const c = form.elements['unknown_' + name]; return c && c.checked; });
     save(PROJECT, o);
     return o;
   }
+  const importBtn = $('#importShopBtn');
+  if (importBtn) importBtn.onclick = () => {
+    const status = $('#importShopStatus');
+    let state = null;
+    try { state = JSON.parse(localStorage.getItem('shop-manager-v1') || 'null'); } catch (_) {}
+    if (!state) { status.textContent = 'لا بيانات محل محلية في هذا المتصفح بعد.'; return; }
+    const imp = PlatformCore.importShopData(state);
+    if (imp.isDemo) { status.textContent = 'بيانات المحل الحالية تجريبية، فلم أستوردها. أدخل بيانات حقيقية في أداة المحل أولًا.'; return; }
+    if (imp.business) form.elements.business.value = imp.business;
+    if (imp.product) form.elements.product.value = imp.product;
+    if (imp.sellPrice) form.elements.sellPrice.value = imp.sellPrice;
+    if (imp.productCost) form.elements.productCost.value = imp.productCost;
+    if (imp.currentStock) form.elements.currentStock.value = imp.currentStock;
+    if (imp.suppliersText) form.elements.suppliers.value = imp.suppliersText;
+    imp.products.forEach((prod, i) => {
+      const set = (k, v) => { const el = form.elements[`prod${i}${k}`]; if (el) el.value = v; };
+      set('name', prod.name); set('price', prod.price); set('cost', prod.cost); set('stock', prod.stock);
+    });
+    collect();
+    status.textContent = `استوردت محليًا ${imp.products.length} منتجًا ومخزونًا وموردين من أداة المحل — راجع وحدات/شهر لكل منتج.`;
+  };
   form.addEventListener('input', collect);
   // تنقل الخطوات
   let step = 1; const total = 5;
@@ -396,6 +446,16 @@
          <div class="kpi"><small>نقطة إعادة الطلب</small><b>${d.reorderPoint == null ? '—' : d.reorderPoint + ' وحدة'}</b></div>
          <div class="kpi"><small>أولوية التسويق</small><b class="kpi-small">${d.channels[0] ? d.channels[0].name : '—'}</b></div>
        </div>`;
+    // إصدارات تقارير محلية ومقارنة آخر إصدارين
+    const VERSIONS = 'platform-report-versions';
+    const versions = load(VERSIONS, []);
+    const current = { at: new Date().toISOString(), readiness: d.readiness, breakEven: d.pricing ? d.pricing.breakEven : null, margin: d.margin, netMonthly: d.scenarios[1].netMonthly, report: lastReport };
+    const prev = versions[0];
+    save(VERSIONS, [current, ...versions].slice(0, 5));
+    const cmp = PlatformCore.compareReportVersions(prev, current);
+    $('#reportCompare').textContent = cmp
+      ? `مقارنة بالإصدار السابق (${String(prev.at).slice(0,10)}): جاهزية ${cmp.readiness >= 0 ? '+' : ''}${cmp.readiness}، تعادل ${cmp.breakEven == null ? '—' : (cmp.breakEven >= 0 ? '+' : '') + cmp.breakEven} ${cur}، هامش ${cmp.margin == null ? '—' : (cmp.margin >= 0 ? '+' : '') + cmp.margin + '%'}، صافي شهري ${cmp.netMonthly == null ? '—' : (cmp.netMonthly >= 0 ? '+' : '') + cmp.netMonthly + ' ' + cur}. حُفظ إصدارك محليًا (آخر 5).`
+      : 'حُفظ هذا الإصدار محليًا؛ التقرير القادم سيقارن به تلقائيًا.';
     // عرض مع روابط قابلة للضغط دون حقن HTML من مدخلات المستخدم
     const out = $('#reportOut'); out.textContent = '';
     lastReport.split(/(\[[^\]]+\]\(https?:\/\/[^)]+\))/g).forEach(part => {
@@ -426,9 +486,11 @@
       const req = PlatformCore.buildReportPolishRequest({ model: localStorage.getItem('shop-openrouter-model') || undefined, report: lastReport });
       const text = await window.TawwarCallAI(req.body);
       if (text == null) { $('#reportStatus').textContent = 'ذكاء المنصة غير مفعّل بعد — التقرير المحلي كامل كما هو.'; return; }
+      const check = PlatformCore.validatePolishedReport(lastReport, text);
+      if (!check.ok) { $('#reportStatus').textContent = 'رفض المدقق نسخة الذكاء لأنها أضافت أرقامًا أو روابط جديدة — تقريرك المحلي سليم كما هو.'; return; }
       lastReport = text;
       $('#reportOut').textContent = lastReport;
-      $('#reportStatus').textContent = 'اتحسنت الصياغة — راجع الأرقام قبل الاعتماد.';
+      $('#reportStatus').textContent = 'اتحسنت الصياغة واجتازت مدقق الأرقام والروابط — راجع قبل الاعتماد.';
     } catch (err) {
       $('#reportStatus').textContent = 'تعذر تحسين الصياغة (' + err.message + ') — تقريرك المحلي سليم كما هو.';
     } finally { btn.disabled = false; btn.textContent = 'تحسين صياغة بالذكاء'; }

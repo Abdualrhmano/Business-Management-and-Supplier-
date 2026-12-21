@@ -170,6 +170,12 @@
       goal90: txt('goal90', 'نمو المبيعات'), constraints: txt('constraints'),
       currency: txt('currency', 'ج.م'),
       supplierCandidates: Array.isArray(p.supplierCandidates) ? p.supplierCandidates.slice(0, 5) : [],
+      products: (Array.isArray(p.products) ? p.products.slice(0, 5) : []).filter(x => x && (s(x.name) || num(x.price) > 0)).map(x => ({
+        name: s(x.name, 'منتج'), price: num(x.price), cost: num(x.cost), units: num(x.units), stock: num(x.stock),
+      })),
+      unknownFields: Array.isArray(p.unknownFields) ? p.unknownFields.map(String) : [],
+      conversionRatePercent: num(p.conversionRatePercent), repeatOrders: num(p.repeatOrders),
+      goalUnits: num(p.goalUnits), seasonality: txt('seasonality', 'ثابتة'),
     };
   }
   // توزيع ميزانية بقيود: حد أدنى وأقصى لكل قناة، توزيع تناسبي مع إعادة توزيع الفائض (water-filling)
@@ -223,6 +229,97 @@
       return { name: s(c.name), score: r2(score), detail, verdict: score >= 75 ? 'مرشح قوي — ابدأ بعينة وطلب صغير' : score >= 55 ? 'مقبول بشروط — قارن واطلب ضمانات' : 'ضعيف — لا تعتمد عليه وحده' };
     }).sort((a, b) => b.score - a.score);
   }
+
+  const CORE_NUMERIC = ['capital','marketingBudget','sellPrice','productCost','packaging','shipping','adPerSale','fixedMonthly','feePercent','feeFixed','returnRatePercent','monthlyDemand','currentStock','capacity','leadTimeDays','orderCost','holdingRatePercent'];
+  const FIELD_LABELS = {capital:'رأس المال',marketingBudget:'ميزانية التسويق',sellPrice:'سعر البيع',productCost:'تكلفة المنتج',packaging:'التغليف',shipping:'الشحن',adPerSale:'الإعلان لكل بيعة',fixedMonthly:'المصاريف الثابتة',feePercent:'الرسوم النسبية',feeFixed:'الرسوم الثابتة',returnRatePercent:'نسبة المرتجعات',monthlyDemand:'الطلب الشهري',currentStock:'المخزون الحالي',capacity:'الطاقة الشهرية',leadTimeDays:'مهلة التوريد',orderCost:'تكلفة الطلب',holdingRatePercent:'تكلفة الاحتفاظ'};
+  function dataConfidence(p) {
+    const unknown = new Set(p.unknownFields || []);
+    const rows = CORE_NUMERIC.map(k => ({ field:k, label:FIELD_LABELS[k], state: unknown.has(k) ? 'مجهول' : (p[k] > 0 ? 'معروف' : 'مقدر') }));
+    const known = rows.filter(r=>r.state==='معروف').length, estimated = rows.filter(r=>r.state==='مقدر').length, unknownCount = rows.filter(r=>r.state==='مجهول').length;
+    const completeness = Math.round((known + estimated*0.5) / rows.length * 100);
+    const assumptions = rows.filter(r=>r.state!=='معروف').map(r=>`${r.label}: ${r.state==='مجهول'?'علّمتَه «مش عارف» فاستُخدمت القيمة المدخلة/الافتراضية بحذر':'غير مدخل، عومل كصفر أو افتراض معلن'} (ثقة منخفضة)`);
+    return { rows, known, estimated, unknown: unknownCount, completeness, assumptions };
+  }
+  function consistencyWarnings(p, pricing) {
+    const w=[]; const unknown=new Set(p.unknownFields||[]);
+    if (p.sellPrice>0 && p.productCost>=p.sellPrice) w.push('تكلفة المنتج تساوي سعر البيع أو تتجاوزه قبل أي مصروف آخر.');
+    if (p.capacity>0 && p.monthlyDemand>p.capacity) w.push('الطلب المتوقع أكبر من الطاقة الشهرية المعلنة.');
+    if (p.marketingBudget>0 && p.capital>0 && p.marketingBudget>p.capital) w.push('ميزانية تسويق شهر واحد أكبر من رأس المال المعلن.');
+    if (p.currentStock>0 && p.monthlyDemand>0 && p.currentStock>p.monthlyDemand*6) w.push('المخزون الحالي يكفي أكثر من 6 أشهر بالطلب المتوقع — راجع الراكد والسيولة.');
+    if (p.feePercent+p.returnRatePercent>=60) w.push('الرسوم والمرتجعات معًا 60% فأكثر من السعر — تحقق من الإدخال.');
+    if (pricing && pricing.losing) w.push('السعر الحالي تحت خط التعادل على أرقامك.');
+    if (unknown.has('sellPrice')||unknown.has('productCost')) w.push('السعر أو التكلفة مجهول: قرارات التسعير مؤقتة حتى تدخل رقمًا فعليًا.');
+    return w;
+  }
+  function productEconomics(p, pricing) {
+    const keep = pricing ? pricing.keepRate : Math.max(0, 1-(p.feePercent+p.returnRatePercent)/100);
+    const shared = p.packaging+p.shipping+p.feeFixed+p.adPerSale;
+    const list = (p.products && p.products.length ? p.products : [{name:p.product,price:p.sellPrice,cost:p.productCost,units:p.monthlyDemand,stock:p.currentStock}])
+      .map(x=>{ const profit=r2(x.price*keep-(x.cost+shared)); return {...x, profit, marginPercent:x.price>0?r2(profit/x.price*100):null, revenue:r2(x.price*x.units), contribution:r2(profit*x.units), stockDays:x.units>0?r2(x.stock/(x.units/30)):null}; })
+      .sort((a,b)=>b.contribution-a.contribution);
+    const totalContribution = list.reduce((a,x)=>a+Math.max(0,x.contribution),0)||1; let cum=0;
+    list.forEach(x=>{ const before=cum; cum+=Math.max(0,x.contribution)/totalContribution*100; x.abc = x.contribution<=0?'خاسر':before<70?'A':before<90?'B':'C'; x.sharePercent=r2(Math.max(0,x.contribution)/totalContribution*100); });
+    return list;
+  }
+  function healthScores(p, d) {
+    const band=v=>v>=75?'قوي':v>=55?'مقبول':v>=35?'ضعيف':'خطر';
+    const mk=(name,score,driver)=>({name,score:Math.round(clamp(score,0,100)),band:band(clamp(score,0,100)),driver});
+    const cashMonths = (p.marketingBudget+p.fixedMonthly)>0 ? p.capital/(p.marketingBudget+p.fixedMonthly) : 0;
+    return [
+      mk('التسعير والهامش', d.margin==null?10:clamp(d.margin*2.5,0,100), d.margin==null?'بيانات سعر/تكلفة ناقصة':`هامش ${d.margin}%`),
+      mk('السيولة', clamp(cashMonths*18,0,100), `رأس المال يغطي ${r2(cashMonths)} شهر من التسويق والثابت المعلن`),
+      mk('الطلب', p.monthlyDemand>0?65:15, p.monthlyDemand>0?`طلب متوقع ${p.monthlyDemand}/شهر`:'لا توقع طلب'),
+      mk('المخزون', d.stockDays==null?30:d.stockDays>=p.leadTimeDays*2&&d.stockDays<=90?85:d.stockDays>=p.leadTimeDays?60:30, d.stockDays==null?'تغطية غير محسوبة':`تغطية ${d.stockDays} يوم`),
+      mk('القنوات', p.channels?70:25, p.channels?'قنوات قائمة مذكورة':'لا قنوات مذكورة'),
+      mk('الموردون', d.suppliers.length?75:p.suppliers?55:20, d.suppliers.length?'مرشحون مقيّمون':p.suppliers?'موردون مذكورون دون تقييم':'لا موردون مذكورون'),
+      mk('العمليات والفريق', (p.capacity>0?55:30)+(p.team>=2?25:10), `فريق ${p.team}، طاقة ${p.capacity||'غير مذكورة'}`),
+      mk('ثقة البيانات', d.confidence.completeness, `اكتمال ${d.confidence.completeness}%`),
+    ];
+  }
+  function demandForecast(p) {
+    const presets={'ثابتة':[1,1,1,1,1,1,1,1,1,1,1,1],'صيفية':[.9,.9,1,1.05,1.15,1.25,1.3,1.2,1.05,.95,.9,.9],'شتوية':[1.2,1.1,.95,.9,.85,.8,.8,.85,.95,1.05,1.15,1.25],'رمضانية/مواسم':[.95,.95,1,1.3,1.15,.9,.95,1,1,1.05,1.1,1.2]};
+    const f=presets[p.seasonality]||presets['ثابتة'];
+    return f.map((factor,i)=>{ const base=Math.round(p.monthlyDemand*factor*Math.pow(1.02,i)); return {month:i+1,factor,base,low:Math.round(base*.75),high:Math.round(base*1.3)}; });
+  }
+  function cashflow12(p,d,forecast) {
+    let cash=p.capital, stock=p.currentStock; const keep=d.pricing?d.pricing.keepRate:1;
+    return forecast.map(m=>{ const revenue=r2(m.base*p.sellPrice*keep); const buyUnits=Math.max(0,m.base-stock); const purchases=r2(buyUnits*(p.productCost+p.packaging)); stock=Math.max(0,stock+buyUnits-m.base);
+      const out=r2(purchases+p.marketingBudget+p.fixedMonthly+m.base*(p.shipping+p.feeFixed+p.adPerSale)); const net=r2(revenue-out); cash=r2(cash+net);
+      return {month:m.month,units:m.base,revenue,purchases,marketing:p.marketingBudget,fixed:p.fixedMonthly,net,cash,stock:Math.round(stock)}; });
+  }
+  function sensitivity(p,d) {
+    const base=d.scenarios[1].netMonthly;
+    const mk=(label,units,profit,marketing)=>{ const net=profit==null?null:r2(units*profit-marketing-p.fixedMonthly); return {label,net,delta:net==null||base==null?null:r2(net-base)}; };
+    const priceUp=pricingCalc({...p,sellPrice:p.sellPrice*1.1}), priceDown=pricingCalc({...p,sellPrice:p.sellPrice*.9});
+    const costUp=pricingCalc({...p,productCost:p.productCost*1.1}), costDown=pricingCalc({...p,productCost:p.productCost*.9});
+    return [mk('سعر +10%',p.monthlyDemand,priceUp&&priceUp.profit,p.marketingBudget),mk('سعر −10%',p.monthlyDemand,priceDown&&priceDown.profit,p.marketingBudget),
+      mk('تكلفة +10%',p.monthlyDemand,costUp&&costUp.profit,p.marketingBudget),mk('تكلفة −10%',p.monthlyDemand,costDown&&costDown.profit,p.marketingBudget),
+      mk('طلب +10%',p.monthlyDemand*1.1,d.profitUnit,p.marketingBudget),mk('طلب −10%',p.monthlyDemand*.9,d.profitUnit,p.marketingBudget),
+      mk('تسويق +10%',p.monthlyDemand,d.profitUnit,p.marketingBudget*1.1),mk('تسويق −10%',p.monthlyDemand,d.profitUnit,p.marketingBudget*.9)];
+  }
+  function importShopData(state) {
+    const st=state||{}; const products=(Array.isArray(st.products)?st.products:[]).slice(0,5).map(x=>({name:s(x.name,'منتج'),price:num(x.price),cost:num(x.cost),units:0,stock:num(x.stock)}));
+    const suppliers=(Array.isArray(st.suppliers)?st.suppliers:[]).map(x=>s(x.company||x.name)).filter(Boolean);
+    return { business:s(st.settings&&st.settings.shopName), products, suppliersText:suppliers.join('، '),
+      currentStock:products.reduce((a,x)=>a+x.stock,0), sellPrice:products[0]?products[0].price:0, productCost:products[0]?products[0].cost:0,
+      product:products[0]?products[0].name:'', isDemo:st.dataMode==='demo' };
+  }
+  function extractNumbers(text) {
+    const norm=String(text||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/٫/g,'.').replace(/٬/g,'');
+    return (norm.match(/-?\d+(?:\.\d+)?/g)||[]).map(x=>String(Number(x)));
+  }
+  function validatePolishedReport(original, polished) {
+    const allowed=new Map(); extractNumbers(original).forEach(n=>allowed.set(n,(allowed.get(n)||0)+1));
+    const newNumbers=[];
+    extractNumbers(polished).forEach(n=>{ const c=allowed.get(n)||0; if(c>0) allowed.set(n,c-1); else newNumbers.push(n); });
+    const origLinks=(String(original).match(/https?:\/\/[^\s)]+/g)||[]); const newLinks=(String(polished).match(/https?:\/\/[^\s)]+/g)||[]).filter(u=>!origLinks.includes(u));
+    return { ok:newNumbers.length===0&&newLinks.length===0, newNumbers:[...new Set(newNumbers)], newLinks };
+  }
+  function compareReportVersions(prev,current) {
+    if(!prev||!current) return null;
+    const diff=k=>(prev[k]==null||current[k]==null)?null:r2(current[k]-prev[k]);
+    return { readiness:diff('readiness'), breakEven:diff('breakEven'), margin:diff('margin'), netMonthly:diff('netMonthly') };
+  }
   function decisionEngine(input) {
     const p = normalizeProject(input);
     const pricing = pricingCalc(p);
@@ -264,7 +361,29 @@
     if (channels.length && p.marketingBudget > 0) decisions.push({ title: `ركّز الميزانية على: ${channels[0].name}`, why: `${channels[0].amount} ${p.currency} (${channels[0].percent}%) من ميزانية ${p.marketingBudget} ${p.currency}، بقيود حد أدنى/أقصى لكل قناة حتى لا تراهن على قناة واحدة.`, linked: 'التسويق ← المخزون والسعر: لا توسّع قناة ناجحة قبل تأمين مخزون وهامش.' });
     if (capacityUse != null && capacityUse > 85) decisions.push({ title: 'طاقتك قريبة من الامتلاء', why: `الطلب المتوقع يستخدم ${capacityUse}% من طاقتك الشهرية؛ أي نمو تسويقي يحتاج طاقة أو موردًا بديلًا أولًا.`, linked: 'التسويق ← العمليات: الطلب الزائد بلا طاقة يتحول تأخيرًا ومرتجعات.' });
     if (suppliers.length) decisions.push({ title: `أفضل مورد مرشح بتقييمك: ${suppliers[0].name} (${suppliers[0].score}/100)`, why: 'تقييم موزون: سعر 30%، جودة 25%، موثوقية 20%، مهلة 15%، شروط دفع 10% — على درجاتك أنت، فتحقق بعينة وطلب صغير.', linked: 'المورد ← السعر والمخزون: مهلة أقصر تخفض مخزون الأمان المطلوب.' });
-    return { project: p, pricing, margin, profitUnit, dailyDemand: r2(dailyDemand), stockDays, safetyStock, reorderPoint, eoq, capacityUse, budgetPerUnit, readiness, readinessParts: parts, readinessLabel: readiness >= 75 ? 'جاهز للنمو بحذر' : readiness >= 50 ? 'جاهز للتنفيذ مع إصلاحات' : readiness >= 30 ? 'يحتاج تأسيسًا قبل التوسع' : 'غير جاهز — عالج الأساسيات أولًا', scenarios, channels, suppliers, decisions };
+    const confidence = dataConfidence(p);
+    const partial = { margin, stockDays, suppliers, confidence };
+    const products = productEconomics(p, pricing);
+    const forecast = demandForecast(p);
+    const cashflow = cashflow12(p, { pricing }, forecast);
+    const priceBands = pricing ? { floor: pricing.breakEven, target: (pricing.keepRate-0.25)>0?r2(pricing.fixedCosts/(pricing.keepRate-0.25)):null, ceiling: r2(Math.max(p.sellPrice*1.3, pricing.breakEven*1.45)) } : null;
+    const goalUnits = p.goalUnits>0?p.goalUnits:Math.round(p.monthlyDemand*3);
+    const conv = p.conversionRatePercent>0?p.conversionRatePercent:10;
+    const funnel = { goalUnits, conversionRatePercent:conv, conversionAssumed:!(p.conversionRatePercent>0), leadsNeeded:goalUnits>0?Math.ceil(goalUnits/(conv/100)):null, clicksNeeded:goalUnits>0?Math.ceil(goalUnits/(conv/100)/0.02):null };
+    const cac = goalUnits>0&&p.marketingBudget>0?r2(p.marketingBudget*3/goalUnits):null;
+    const ltv = profitUnit!=null?r2(profitUnit*(p.repeatOrders>0?p.repeatOrders:1)):null;
+    const channelEconomics = channels.map(c=>{ const units=p.monthlyDemand>0?Math.round(p.monthlyDemand*c.percent/100):0; return {...c, expectedUnits:units, cac:units>0?r2(c.amount/units):null, contribution:units>0&&profitUnit!=null?r2(units*profitUnit-c.amount):null}; });
+    const risks=[]; const addRisk=(risk,signal,mitigation)=>risks.push({risk,signal,mitigation});
+    if(pricing&&pricing.losing)addRisk('بيع بخسارة','سعر تحت التعادل','ارفع السعر أو اخفض التكلفة قبل الإعلان');
+    if(stockDays!=null&&stockDays<p.leadTimeDays)addRisk('نفاد مخزون','تغطية أقل من مهلة التوريد','اطلب الآن وابنِ موردًا بديلًا');
+    if(capacityUse!=null&&capacityUse>85)addRisk('اختناق طاقة','استخدام فوق 85%','طاقة إضافية أو حد للطلبات');
+    if(cashflow.some(m=>m.cash<0))addRisk('سيولة سالبة','شهر نقدي تحت الصفر في التوقع','قلل كمية الطلب أو أجل دفع/تسويق');
+    if(confidence.completeness<60)addRisk('قرارات على بيانات ناقصة','اكتمال أقل من 60%','استبدل المجهول بأرقام فعلية');
+    if(!suppliers.length)addRisk('اعتماد مورد غير مقيّم','لا مرشحين مقيمين','قيّم 3 موردين بعينات');
+    const sens = sensitivity(p,{scenarios,profitUnit});
+    const reverseStress = { demandDropToZeroPercent:(profitUnit>0&&p.monthlyDemand>0)?r2(clamp((1-(p.marketingBudget+p.fixedMonthly)/(p.monthlyDemand*profitUnit))*100,-100,100)):null };
+    const health = healthScores(p,{margin,stockDays,suppliers,confidence});
+    return { confidence, warnings: consistencyWarnings(p,pricing), products, forecast, cashflow, priceBands, funnel, cac, ltv, paybackOrders:(cac!=null&&profitUnit>0)?r2(cac/profitUnit):null, channelEconomics, risks, sensitivity:sens, reverseStress, health, project: p, pricing, margin, profitUnit, dailyDemand: r2(dailyDemand), stockDays, safetyStock, reorderPoint, eoq, capacityUse, budgetPerUnit, readiness, readinessParts: parts, readinessLabel: readiness >= 75 ? 'جاهز للنمو بحذر' : readiness >= 50 ? 'جاهز للتنفيذ مع إصلاحات' : readiness >= 30 ? 'يحتاج تأسيسًا قبل التوسع' : 'غير جاهز — عالج الأساسيات أولًا', scenarios, channels, suppliers, decisions };
   }
   function searchLinks(input) {
     const p = normalizeProject(input);
@@ -301,90 +420,166 @@
     const d = decisionEngine(input), p = d.project, cur = p.currency;
     const money = n => n == null ? 'غير محسوب (بيانات ناقصة)' : `${Number(n).toLocaleString('ar-EG')} ${cur}`;
     const links = searchLinks(p);
-    const weeks = [
-      'تثبيت العرض والسعر فوق خط التعادل وكتابة وعد قيمة واحد', 'بناء قائمة 30 عميلًا محتملًا والتواصل الشخصي معهم',
-      'محتوى قصير يومي: مشكلة/حل/دليل وسعر واضح', 'طلب عينات من 3 موردين ومقارنة موزونة',
-      'عرض افتتاحي محدود وقياس تحويل الاستفسار لبيع', 'شراكتان مكملتان وتبادل ترشيحات',
-      'مراجعة أرقام: هامش ومرتجعات وتكلفة عميل وتعديل قناة ضعيفة', 'تواصل مع 5 موزعين/وكلاء مرشحين بنموذج التواصل',
-      'حملة إعادة استهداف لزوار/سائلين لم يشتروا', 'تحسين صفحة/كتالوج واتساب وسرعة الرد',
-      'عرض للعملاء الحاليين وطلب ترشيحات وشهادات', 'تفاوض مورد على أجل دفع أو سعر كمية',
-      'مراجعة 90 يومًا: ما نجح يضاعف، ما فشل يوقف، وتحديث التقرير',
-    ];
+    const linkLines = type => links.filter(x => x.type === type).flatMap(x => x.links.map(l => `- [${l.label}](${l.url})`));
+    const weeks = ['تثبيت العرض والسعر فوق خط التعادل وكتابة وعد قيمة واحد','بناء قائمة 30 عميلًا محتملًا والتواصل الشخصي معهم','محتوى قصير يومي: مشكلة/حل/دليل وسعر واضح','طلب عينات من 3 موردين ومقارنة موزونة','عرض افتتاحي محدود وقياس تحويل الاستفسار لبيع','شراكتان مكملتان وتبادل ترشيحات','مراجعة أرقام: هامش ومرتجعات وتكلفة عميل وتعديل قناة ضعيفة','تواصل مع 5 موزعين/وكلاء مرشحين بنموذج التواصل','حملة إعادة استهداف لزوار/سائلين لم يشتروا','تحسين صفحة/كتالوج واتساب وسرعة الرد','عرض للعملاء الحاليين وطلب ترشيحات وشهادات','تفاوض مورد على أجل دفع أو سعر كمية','مراجعة 90 يومًا: ما نجح يضاعف، ما فشل يوقف، وتحديث التقرير'];
     const L = [];
     L.push(`# تقرير مشروع كامل — ${p.business}`);
     L.push(`> تقرير قرارات حتمي من بياناتك أنت: كل رقم محسوب بالكود بقاعدة معلنة، والافتراضات موسومة. لا أسماء شركات أو أرقام سوق مختلقة؛ أماكن البحث روابط ومنهجية تتحقق منها بنفسك. ليست نصيحة قانونية أو ضريبية أو استثمارية.`);
-    L.push(`\n## 1) ملخص تنفيذي`);
-    L.push(`- النشاط: ${p.business} — ${p.industry}، المنتج: ${p.product}، المكان: ${p.city}، ${p.country}، المرحلة: ${p.stage}، الفريق: ${p.team}.`);
-    L.push(`- **درجة الجاهزية: ${d.readiness}/100 — ${d.readinessLabel}.**`);
-    L.push(`- هدف 90 يومًا كما كتبته: ${p.goal90}.`);
-    if (d.pricing) L.push(`- سعر البيع ${money(p.sellPrice)}، خط التعادل ${money(d.pricing.breakEven)}، ربح البيعة ${money(d.profitUnit)}، الهامش ${d.margin}%.`);
-    else L.push(`- التسعير غير محسوب: أدخل سعر بيع وتكلفة منتج أكبر من صفر ونسب رسوم/مرتجعات أقل من 100% مجتمعة.`);
-    L.push(`- ميزانية التسويق الشهرية: ${money(p.marketingBudget)}${d.budgetPerUnit != null ? ` (حوالي ${money(d.budgetPerUnit)} لكل وحدة متوقعة)` : ''}. رأس المال المعلن: ${money(p.capital)}.`);
-    L.push(`\n### أهم القرارات الآن`);
-    d.decisions.forEach((x, i) => L.push(`${i + 1}. **${x.title}** — ${x.why}\n   - ترابط: ${x.linked}`));
-    L.push(`\n## 2) تشخيص الجاهزية`);
+    // 1 قرارات أولًا
+    L.push(`\n## 1) صفحة القرارات أولًا — ملخص تنفيذي`);
+    L.push(`- **درجة الجاهزية: ${d.readiness}/100 — ${d.readinessLabel}.** اكتمال البيانات ${d.confidence.completeness}%.`);
+    const cashVals = d.cashflow.map(m=>m.cash);
+    L.push(`- مدى نقدي متوقع خلال 12 شهرًا (افتراضات معلنة أدناه): من ${money(Math.min(...cashVals))} إلى ${money(Math.max(...cashVals))}، بدءًا من رأس مال ${money(p.capital)}.`);
+    L.push(`### أهم القرارات الآن (3–5)`);
+    d.decisions.slice(0,5).forEach((x,i)=>L.push(`${i+1}. **${x.title}** — ${x.why}\n   - ترابط: ${x.linked}`));
+    L.push(`### أكبر المخاطر`);
+    (d.risks.length?d.risks:[{risk:'لا أعلام خطر حادة من المحرك',signal:'—',mitigation:'استمر في القياس الأسبوعي'}]).slice(0,4).forEach(r=>L.push(`- **${r.risk}**: ${r.signal}. التخفيف: ${r.mitigation}.`));
+    L.push(`### أكبر الروافع`);
+    L.push(`- السعر فوق التعادل، قناة التسويق الأولى (${d.channels[0]?d.channels[0].name:'غير محددة'})، وتأمين مخزون قبل أي توسع طلب.`);
+    // 2 ثقة
+    L.push(`\n## 2) ثقة البيانات والافتراضات`);
+    L.push(`- اكتمال البيانات **${d.confidence.completeness}%**: معروف ${d.confidence.known}، مقدر/غير مدخل ${d.confidence.estimated}، مجهول «مش عارف» ${d.confidence.unknown} من ${d.confidence.rows.length} حقلًا رقميًا أساسيًا.`);
+    L.push(`| الحقل | الحالة |`); L.push(`|---|---|`);
+    d.confidence.rows.forEach(r=>L.push(`| ${r.label} | ${r.state} |`));
+    if(d.confidence.assumptions.length){ L.push(`\nافتراضات منخفضة الثقة:`); d.confidence.assumptions.forEach(a=>L.push(`- ${a}`)); }
+    if(d.warnings.length){ L.push(`\nتحذيرات اتساق (لا تمنع التقرير):`); d.warnings.forEach(w=>L.push(`- ⚠️ ${w}`)); }
+    // 3 صحة
+    L.push(`\n## 3) درجات الصحة (8)`);
+    L.push(`| المجال | الدرجة | النطاق | المحرك |`); L.push(`|---|---:|---|---|`);
+    d.health.forEach(h=>L.push(`| ${h.name} | ${h.score}/100 | ${h.band} | ${h.driver} |`));
+    L.push(`> درجات قواعد معلنة للاختبار لا حقائق سوق؛ راجع المحرك لا الرقم وحده.`);
+    L.push(`\n### مكونات الجاهزية`);
     L.push(`| المكون | الدرجة | الحد |`); L.push(`|---|---:|---:|`);
-    d.readinessParts.forEach(x => L.push(`| ${x.name} | ${x.score} | ${x.max} |`));
-    L.push(`\n## 3) العميل المثالي: من هو وأين يوجد وكيف تصل إليه`);
-    L.push(`- عميلك كما وصفته: **${p.audience}**. صِغه في جملة: شخص/جهة لديها مشكلة محددة، تدفع مقابل نتيجة، ويمكن الوصول إليها في مكان معروف.`);
-    L.push(`- أين يوجد غالبًا (افتراض تتحقق منه): مجتمعات واتساب/فيسبوك المتخصصة، بحث جوجل وخرائط عند نية الشراء، أنشطة مكملة ترشحك، ومعارض/لقاءات القطاع إن كان عميلك شركة.`);
-    L.push(`- كيف تصل: عرض بداية صغير منخفض المخاطرة، دليل نتيجة (قبل/بعد أو شهادة بإذن)، سعر واضح، رد خلال ساعة عمل، ومتابعة بعد 24 ساعة ثم 3 أيام دون إلحاح.`);
-    L.push(`- قنواتك الحالية: ${p.channels || 'غير مذكورة — ابدأ بقناة واحدة تتقنها قبل التشتت.'}`);
-    links.filter(x => x.type === 'عملاء').forEach(x => x.links.forEach(l => L.push(`- رابط بحث عميل: [${l.label}](${l.url})`)));
-    L.push(`\n## 4) عرض القيمة والتميز`);
-    L.push(`- وعد واحد: «${p.product} لـ${p.audience} بنتيجة واضحة وسعر معلن ومتابعة شخصية». لا تنافس بالسعر وحده؛ نافس بالسرعة أو الوضوح أو التخصص أو الضمان.`);
-    L.push(`- منافسون كما ذكرتهم: ${p.competitors || 'غير مذكورين — ادرس 3 منافسين حقيقيين: سعرهم وسرعتهم ونقطة ضعفهم قبل أي ادعاء.'}`);
-    L.push(`\n## 5) التسعير والهامش`);
-    if (d.pricing) {
+    d.readinessParts.forEach(x=>L.push(`| ${x.name} | ${x.score} | ${x.max} |`));
+    // 4 لقطة
+    L.push(`\n## 4) لقطة النشاط للتأكيد`);
+    L.push(`- النشاط: ${p.business} — ${p.industry}، المنتج الأساسي: ${p.product}، المكان: ${p.city}، ${p.country}، المرحلة: ${p.stage}، الفريق: ${p.team}.`);
+    L.push(`- عميلك: ${p.audience}. قنواتك: ${p.channels||'غير مذكورة'}. هدف 90 يومًا: ${p.goal90}.`);
+    L.push(`- رأس مال ${money(p.capital)}، تسويق ${money(p.marketingBudget)}/شهر، ثابت ${money(p.fixedMonthly)}/شهر، طلب متوقع ${p.monthlyDemand} وحدة/شهر، مخزون ${p.currentStock}، طاقة ${p.capacity||'غير مذكورة'}.`);
+    L.push(`> إن وجدت خطأ في اللقطة، صحّح المدخلات وأعد التوليد؛ كل الأقسام تتغير معها.`);
+    // 5 منتجات
+    L.push(`\n## 5) اقتصاديات الوحدة ومحفظة المنتجات`);
+    L.push(`| المنتج | سعر | تكلفة | وحدات/شهر | ربح وحدة | هامش | مساهمة شهرية | ABC | مخزون/أيام |`);
+    L.push(`|---|---:|---:|---:|---:|---:|---:|---|---:|`);
+    d.products.forEach(x=>L.push(`| ${x.name} | ${money(x.price)} | ${money(x.cost)} | ${x.units} | ${money(x.profit)} | ${x.marginPercent==null?'—':x.marginPercent+'%'} | ${money(x.contribution)} | ${x.abc} | ${x.stock} / ${x.stockDays==null?'—':x.stockDays} |`));
+    const losers=d.products.filter(x=>x.profit<=0);
+    L.push(losers.length?`- ⚠️ منتجات خاسرة على أرقامك: ${losers.map(x=>x.name).join('، ')} — ارفع سعرها أو اخفض تكلفتها أو أوقفها؛ لا تعوّضها بحجم أكبر.`:'- لا منتج خاسر في القائمة المدخلة.');
+    L.push(`- توصية مزيج: ركّز تسويقًا ومخزونًا على A، حسّن B بسعر/تكلفة، وراجع C/الخاسر قبل إعادة طلبه. ABC هنا بالمساهمة الشهرية لا بالإيراد.`);
+    // 6 تسعير
+    L.push(`\n## 6) التسعير والهامش`);
+    if(d.pricing&&d.priceBands){
+      L.push(`- **أرضية سعر (تعادل): ${money(d.priceBands.floor)}** — تحتها تخسر. **هدف (هامش 25%): ${money(d.priceBands.target)}**. **سقف اختبار مقترح: ${money(d.priceBands.ceiling)}** (افتراض اختبار لا سعر سوق). سعرك الحالي ${money(p.sellPrice)}، ربح البيعة ${money(d.profitUnit)}، الهامش ${d.margin}%.`);
       L.push(`| السيناريو | السعر | ربح البيعة | الهامش |`); L.push(`|---|---:|---:|---:|`);
-      ['سعر التعادل', 'سعرك الحالي', 'سعرك +15%'].forEach((n, i) => { const sc = d.pricing.scenarios[i]; L.push(`| ${n} | ${money(sc.price)} | ${money(sc.profit)} | ${sc.marginPercent}% |`); });
-      L.push(`- قاعدة خصم: لا خصم ينزل بالسعر تحت ${money(d.pricing.breakEven)}، واربط الخصم بكمية أو دفع مقدم أو مدة.`);
-    } else L.push(`- أكمل بيانات السعر والتكلفة والرسوم والمرتجعات لحساب خط التعادل.`);
-    L.push(`\n## 6) خطة تسويق 90 يومًا والميزانية`);
-    if (d.channels.length && p.marketingBudget > 0) {
-      L.push(`| القناة | المبلغ شهريًا | النسبة | لماذا |`); L.push(`|---|---:|---:|---|`);
-      d.channels.forEach(c => L.push(`| ${c.name} | ${money(c.amount)} | ${c.percent}% | ${c.why} |`));
-      L.push(`> توزيع تقريبي بقيود حد أدنى/أقصى لكل قناة، يراجع كل أسبوعين حسب تكلفة العميل الفعلية.`);
-    } else L.push(`- لا ميزانية تسويق معلنة: اعتمد على المحتوى والواتساب والشراكات حتى أول مبيعات، ثم خصص نسبة من الربح لا من رأس المال.`);
+      ['سعر التعادل','سعرك الحالي','سعرك +15%'].forEach((n,i)=>{const sc=d.pricing.scenarios[i];L.push(`| ${n} | ${money(sc.price)} | ${money(sc.profit)} | ${sc.marginPercent}% |`);});
+      L.push(`- خطة اختبار سعر: أسبوع بسعرك الحالي، أسبوع بسعر الهدف على شريحة/قناة واحدة، قارن تحويلًا وربحًا إجماليًا لا مبيعات فقط؛ ثبّت الأعلى ربحًا إن لم تنهار نسبة التحويل.`);
+      L.push(`- قاعدة خصم: لا خصم تحت الأرضية، واربطه بكمية أو دفع مقدم أو مدة.`);
+    } else L.push(`- التسعير غير محسوب: أدخل سعر بيع وتكلفة أكبر من صفر ونسب رسوم/مرتجعات أقل من 100% مجتمعة.`);
+    // 7 طلب
+    L.push(`\n## 7) توقع الطلب والمبيعات 12 شهرًا`);
+    L.push(`> افتراض معلن: طلب أساسي ${p.monthlyDemand}/شهر، موسمية «${p.seasonality}» بعوامل بسيطة، نمو 2% شهريًا، نطاق منخفض −25% ومرتفع +30%. عدّل الموسمية من خبرتك.`);
+    L.push(`| شهر | عامل موسمية | منخفض | أساسي | مرتفع |`); L.push(`|---:|---:|---:|---:|---:|`);
+    d.forecast.forEach(m=>L.push(`| ${m.month} | ${m.factor} | ${m.low} | ${m.base} | ${m.high} |`));
+    // 8 عملاء
+    L.push(`\n## 8) العملاء: من وأين وكيف`);
+    L.push(`- عميلك كما وصفته: **${p.audience}**. صِغه: جهة لديها مشكلة محددة وتدفع مقابل نتيجة ويمكن الوصول إليها في مكان معروف.`);
+    L.push(`- أين يوجد غالبًا (افتراض تتحقق منه): مجتمعات واتساب/فيسبوك المتخصصة، بحث جوجل وخرائط عند نية الشراء، أنشطة مكملة ترشحك، ومعارض/لقاءات القطاع إن كان عميلك شركة.`);
+    L.push(`- كيف تصل: عرض بداية صغير، دليل نتيجة بإذن، سعر واضح، رد خلال ساعة عمل، متابعة بعد 24 ساعة ثم 3 أيام دون إلحاح.`);
+    linkLines('عملاء').forEach(l=>L.push(l.replace('- ','- رابط بحث عميل: ')));
+    L.push(`- عرض القيمة: «${p.product} لـ${p.audience} بنتيجة واضحة وسعر معلن ومتابعة شخصية». منافسون كما ذكرتهم: ${p.competitors||'غير مذكورين — ادرس 3 حقيقيين قبل أي ادعاء.'}`);
+    // 9 قنوات
+    L.push(`\n## 9) القنوات وربحيتها`);
+    if(d.channelEconomics.length&&p.marketingBudget>0){
+      L.push(`| القناة | ميزانية | نسبة | وحدات متوقعة* | CAC تقريبي | مساهمة بعد الميزانية | لماذا |`);
+      L.push(`|---|---:|---:|---:|---:|---:|---|`);
+      d.channelEconomics.forEach(c=>L.push(`| ${c.name} | ${money(c.amount)} | ${c.percent}% | ${c.expectedUnits} | ${money(c.cac)} | ${money(c.contribution)} | ${c.why} |`));
+      L.push(`> *افتراض توزيع الوحدات بنسبة الميزانية للبدء فقط؛ استبدله بتحويل فعلي لكل قناة بعد أسبوعين.`);
+    } else L.push(`- لا ميزانية معلنة: محتوى وواتساب وشراكات حتى أول مبيعات، ثم نسبة من الربح.`);
+    // 10 تسويق
+    L.push(`\n## 10) خطة التسويق 90 يومًا وقمع عكسي`);
+    L.push(`- هدف وحدات 90 يومًا المستخدم في القمع: ${d.funnel.goalUnits} وحدة. نسبة تحويل ${d.funnel.conversionRatePercent}%${d.funnel.conversionAssumed?' (افتراض — أدخل نسبتك)':''} تعني حاجة تقريبية إلى ${d.funnel.leadsNeeded??'—'} عميل محتمل و${d.funnel.clicksNeeded??'—'} نقرة/وصول عند افتراض نقر 2%.`);
+    L.push(`- CAC تقريبي لهدف 90 يومًا: ${money(d.cac)}، قيمة عميل بربح وحدة × ${p.repeatOrders>0?p.repeatOrders:1} طلب: ${money(d.ltv)}${d.paybackOrders!=null?`، واسترداد CAC بعد حوالي ${d.paybackOrders} طلب`:''}.`);
     L.push(`\n### أسبوعًا بأسبوع`);
-    weeks.forEach((w, i) => L.push(`- **أسبوع ${i + 1}:** ${w}.`));
-    L.push(`\n### محتوى يبيع لا يزحم`);
-    L.push(`- 3 أعمدة محتوى: مشكلة العميل، إثبات نتيجة، خلف الكواليس/جودة. كل منشور ينتهي بدعوة واحدة: اطلب، اسأل، أو احجز.`);
-    L.push(`\n## 7) المبيعات والمتابعة`);
-    L.push(`- مسار بسيط: استفسار ← تأهيل بسؤالين ← عرض بسعر واضح ← متابعة 24 ساعة ← إغلاق أو موعد تذكير. سجّل كل استفسار ومصدره ونتيجته؛ بلا تسجيل لا تعرف قناتك الرابحة.`);
-    L.push(`- مؤشرات أسبوعية: استفسارات، نسبة تحويل، متوسط طلب، مرتجعات، زمن الرد.`);
-    L.push(`\n## 8) الموردون والموزعون والوكلاء: أين تبحث وكيف تختار`);
-    L.push(`- موردون حاليون كما ذكرتهم: ${p.suppliers || 'غير مذكورين — لا تعتمد على مورد واحد؛ ابنِ قائمة 5 وقارن.'}`);
-    L.push(`- أين تبحث (منهجية لا أسماء مختلقة): أسواق الجملة والمناطق الصناعية في ${p.city} والمدن الكبرى، معارض ${p.industry}، منصات B2B العالمية، الغرف التجارية، خرائط جوجل، وLinkedIn لمسؤولي المشتريات والتوزيع.`);
-    links.filter(x => x.type !== 'عملاء').forEach(x => { L.push(`\n### روابط بحث ${x.type} جاهزة`); x.links.forEach(l => L.push(`- [${l.label}](${l.url})`)); });
-    L.push(`\n### معايير اختيار وتقييم موزون`);
-    L.push(`سعر 30%، جودة 25%، موثوقية 20%، مهلة توريد 15%، شروط دفع 10%. قيّم كل مرشح 1–5 بعد عينة، ولا طلب كبير قبل طلب صغير ناجح.`);
-    if (d.suppliers.length) {
-      L.push(`| المرشح | الدرجة/100 | الحكم |`); L.push(`|---|---:|---|`);
-      d.suppliers.forEach(x => L.push(`| ${x.name} | ${x.score} | ${x.verdict} |`));
-    }
-    L.push(`\n### أسئلة تفاوض وعلامات خطر`);
-    L.push(`- اسأل: سعر الكميات، حد أدنى للطلب، مهلة التسليم، سياسة عيوب/استرجاع، أجل دفع، ثبات السعر ومدته، ومراجع عملاء.`);
-    L.push(`- علامات خطر: دفع كامل مقدمًا لجهة مجهولة، لا فاتورة/عقد، سعر أقل بكثير من السوق بلا تفسير، رفض عينة، ضغط «ادفع اليوم فقط».`);
+    weeks.forEach((w,i)=>L.push(`- **أسبوع ${i+1}:** ${w}.`));
+    L.push(`- محتوى: مشكلة العميل، إثبات نتيجة، خلف الكواليس/جودة؛ كل منشور دعوة واحدة.`);
+    // 11 مبيعات
+    L.push(`\n## 11) المبيعات والمتابعة`);
+    L.push(`- مسار: استفسار ← تأهيل بسؤالين ← عرض واضح ← متابعة 24 ساعة ← إغلاق/تذكير. سجّل المصدر والنتيجة لكل استفسار.`);
+    L.push(`- مؤشرات أسبوعية: استفسارات، تحويل، متوسط طلب، مرتجعات، زمن رد، CAC فعلي.`);
+    // 12 عمليات
+    L.push(`\n## 12) العمليات والطاقة`);
+    if(d.capacityUse!=null)L.push(`- استخدام طاقة متوقع ${d.capacityUse}% من ${p.capacity} وحدة/شهر${d.capacityUse>85?' — عنق زجاجة قريب: لا توسع تسويق قبل طاقة/مورد بديل.':'.'}`);
+    else L.push(`- أدخل طاقة شهرية لمعرفة عنق الزجاجة قبل التوسع.`);
+    L.push(`- فريق ${p.team}: وزّع مسؤوليات بيع ومتابعة ومخزون وتسويق بأسماء، لا «الكل يعمل كل شيء».`);
+    // 13 مخزون
+    L.push(`\n## 13) المخزون وإعادة الطلب`);
+    if(d.reorderPoint!=null)L.push(`- طلب ${p.monthlyDemand}/شهر (${d.dailyDemand}/يوم)، مخزون ${p.currentStock} يكفي ${d.stockDays} يوم، نقطة إعادة طلب **${d.reorderPoint}** (مهلة ${p.leadTimeDays} يوم + أمان ${d.safetyStock}).`);
+    else L.push(`- أدخل طلبًا ومخزونًا لحساب نقطة إعادة الطلب.`);
+    if(d.eoq)L.push(`- كمية طلب اقتصادية تقريبية **${d.eoq}** بافتراض تكلفة طلب ${money(p.orderCost)} واحتفاظ ${p.holdingRatePercent}% سنويًا؛ راجع السيولة والمساحة والصلاحية.`);
+    L.push(`- راكد محتمل: أي منتج تغطيته فوق 90 يومًا في جدول المنتجات راجعه بسعر/عرض قبل طلب جديد.`);
+    // 14 موردون
+    L.push(`\n## 14) الموردون: أين وكيف تختار`);
+    L.push(`- حاليون كما ذكرتهم: ${p.suppliers||'غير مذكورين — لا تعتمد على واحد؛ ابنِ قائمة 5 وقارن.'}`);
+    L.push(`- أين تبحث: أسواق جملة ومناطق صناعية في ${p.city} والمدن الكبرى، معارض ${p.industry}، منصات B2B، غرف تجارية، خرائط، LinkedIn.`);
+    linkLines('موردون').forEach(l=>L.push(l));
+    L.push(`- تقييم موزون: سعر 30%، جودة 25%، موثوقية 20%، مهلة 15%، دفع 10%؛ عينة ثم طلب صغير قبل الكبير.`);
+    if(d.suppliers.length){L.push(`| المرشح | الدرجة/100 | الحكم |`);L.push(`|---|---:|---|`);d.suppliers.forEach(x=>L.push(`| ${x.name} | ${x.score} | ${x.verdict} |`));}
+    L.push(`- اسأل: أسعار كميات، حد أدنى، مهلة، عيوب/استرجاع، أجل دفع، ثبات سعر، مراجع.`);
+    // 15 موزعون وكلاء
+    L.push(`\n## 15) الموزعون والوكلاء`);
+    L.push(`- لا تمنح حصرية قبل مبيعات مثبتة؛ ابدأ منطقة/مدة تجريبية وهدفًا رقميًا وشرط إنهاء مكتوبًا (ليست مشورة قانونية).`);
+    L.push(`- سلسلة هامش: سعرك للموزع يجب أن يترك له هامشًا ويبقيك فوق أرضية التعادل ${d.priceBands?money(d.priceBands.floor):'غير محسوبة'} بعد عمولات وشحن.`);
+    linkLines('موزعون').forEach(l=>L.push(l));
+    linkLines('وكلاء').forEach(l=>L.push(l));
     L.push(`\n### نموذج تواصل جاهز`);
     L.push(`> أهلًا، أنا من ${p.business} (${p.industry} — ${p.city}). نبحث عن مورد/موزع/وكيل لـ${p.product}. من فضلك أرسل: الأسعار حسب الكمية، الحد الأدنى، مهلة التسليم، شروط الدفع، وسياسة العيوب. سنبدأ بعينة/طلب صغير ونقارن بشفافية. شكرًا.`);
-    L.push(`\n## 9) العمليات والمخزون`);
-    if (d.reorderPoint != null) L.push(`- طلب متوقع ${p.monthlyDemand} وحدة/شهر (${d.dailyDemand}/يوم)، مخزون حالي ${p.currentStock} يكفي ${d.stockDays} يوم، نقطة إعادة طلب **${d.reorderPoint}** وحدة (مهلة ${p.leadTimeDays} يوم + أمان ${d.safetyStock}).`);
-    else L.push(`- أدخل طلبًا شهريًا متوقعًا ومخزونًا حاليًا لحساب نقطة إعادة الطلب.`);
-    if (d.eoq) L.push(`- كمية طلب اقتصادية تقريبية **${d.eoq}** وحدة بافتراض تكلفة طلب ${money(p.orderCost)} واحتفاظ ${p.holdingRatePercent}% سنويًا؛ راجعها مع السيولة والمساحة وصلاحية المنتج.`);
-    if (d.capacityUse != null) L.push(`- استخدام الطاقة المتوقع ${d.capacityUse}% من ${p.capacity} وحدة/شهر.`);
-    L.push(`- قرار مترابط: أي حملة ناجحة ترفع الطلب، فتقدّم موعد الطلب وتراجع السعر قبل نفاد المخزون لا بعده.`);
-    L.push(`\n## 10) مالية وسيناريوهات`);
+    // 16 لوجستيات
+    L.push(`\n## 16) اللوجستيات والتوصيل`);
+    L.push(`- شحن تتحمله حاليًا ${money(p.shipping)}/وحدة وتغليف ${money(p.packaging)}؛ قارن شركتين على الأقل بسعر ومهلة ونسبة تلف/مرتجع، وحدد مناطق تخدمها بسعر واضح ومناطق بسعر أعلى أو لا تخدمها.`);
+    L.push(`- مرتجعات متوقعة ${p.returnRatePercent}%: سياسة مكتوبة وسبب مرتجع يسجل لكل حالة.`);
+    // 17 مالية
+    L.push(`\n## 17) المالية والتدفق النقدي 12 شهرًا`);
+    L.push(`| شهر | وحدات | إيراد بعد رسوم/مرتجعات* | مشتريات | صافي شهر | نقد متراكم | مخزون آخر شهر |`);
+    L.push(`|---:|---:|---:|---:|---:|---:|---:|`);
+    d.cashflow.forEach(m=>L.push(`| ${m.month} | ${m.units} | ${money(m.revenue)} | ${money(m.purchases)} | ${money(m.net)} | ${money(m.cash)} | ${m.stock} |`));
+    L.push(`> *افتراضات: إيراد = وحدات × سعر × نسبة بقاء بعد رسوم/مرتجعات؛ مشتريات تغطي طلب الشهر بعد مخزون أوله بتكلفة منتج+تغليف؛ يخصم تسويق وثابت وشحن/رسوم/إعلان للوحدة. لا ضرائب أو آجل عملاء/موردين ما لم تدخلها في الثابت.`);
+    // 18 فريق
+    L.push(`\n## 18) الفريق والمسؤوليات`);
+    L.push(`- فريق ${p.team}: عيّن مالكًا لكل من المبيعات/المتابعة، المخزون/الموردين، المحتوى/الإعلان، والأرقام الأسبوعية. أول توظيف عند اختناق متكرر موثق لا عند انشغال عابر.`);
+    // 19 سيناريوهات
+    L.push(`\n## 19) السيناريوهات والحساسية واختبار الضغط`);
     L.push(`| السيناريو | وحدات/شهر | ربح إجمالي | صافي بعد تسويق وثابت |`); L.push(`|---|---:|---:|---:|`);
-    d.scenarios.forEach(x => L.push(`| ${x.name} | ${x.units} | ${money(x.grossProfit)} | ${money(x.netMonthly)} |`));
-    L.push(`> افتراضات السيناريوهات: طلب متحفظ 70% وأساسي 100% ومتفائل 140% من توقعك، بنفس ربح الوحدة. مصاريف ثابتة معلنة ${money(p.fixedMonthly)}/شهر.`);
-    L.push(`\n## 11) مخاطر وقيود`);
-    L.push(`- قيودك كما كتبتها: ${p.constraints || 'غير مذكورة — اكتب قيد السيولة والوقت والتوريد صراحة قبل التوسع.'}`);
-    L.push(`- مخاطر عامة: تقلب تكلفة/عملة، اعتماد مورد واحد، مرتجعات أعلى من المتوقع، إعلان قبل هامش موجب، ونمو طلب بلا طاقة. لكل خطر: مؤشر إنذار مبكر وخطة بديلة مكتوبة.`);
-    L.push(`\n## 12) خطة تنفيذ 30/60/90`);
-    L.push(`- **30 يومًا (تأسيس وإثبات):** سعر فوق التعادل، قائمة عملاء وموردين، محتوى يومي، أول مبيعات موثقة. مسؤول: صاحب المشروع.`);
-    L.push(`- **60 يومًا (تثبيت):** قناة رابحة واحدة تضاعف، مورد بديل مجرّب، متابعة مبيعات مسجلة، مراجعة هامش ومرتجعات.`);
-    L.push(`- **90 يومًا (نمو محسوب):** موزع/وكيل مرشح أو شراكة، إعادة تسعير ببيانات فعلية، تحديث هذا التقرير وقرار توسع أو تثبيت.`);
+    d.scenarios.forEach(x=>L.push(`| ${x.name} | ${x.units} | ${money(x.grossProfit)} | ${money(x.netMonthly)} |`));
+    L.push(`> طلب متحفظ 70% وأساسي 100% ومتفائل 140% بنفس ربح الوحدة.`);
+    L.push(`\n| حساسية ±10% | صافي شهري | فرق عن الأساسي |`); L.push(`|---|---:|---:|`);
+    d.sensitivity.forEach(x=>L.push(`| ${x.label} | ${money(x.net)} | ${money(x.delta)} |`));
+    if(d.reverseStress.demandDropToZeroPercent!=null)L.push(`- اختبار ضغط عكسي: يتحمل صافيك الشهري انخفاض طلب حتى حوالي ${d.reverseStress.demandDropToZeroPercent}% قبل الصفر على الافتراضات الحالية${d.reverseStress.demandDropToZeroPercent<0?' — أي أنك تحت الصفر أصلًا في الأساسي':''}.`);
+    // 20 مخاطر
+    L.push(`\n## 20) سجل المخاطر`);
+    if(d.risks.length){L.push(`| خطر | إشارة إنذار | تخفيف |`);L.push(`|---|---|---|`);d.risks.forEach(r=>L.push(`| ${r.risk} | ${r.signal} | ${r.mitigation} |`));}
+    else L.push(`- لا أعلام حادة؛ راقب تقلب التكلفة والمرتجعات واعتماد مورد واحد.`);
+    L.push(`- قيودك كما كتبتها: ${p.constraints||'غير مذكورة — اكتب سيولة ووقت وتوريد صراحة.'}`);
+    // 21 مؤشرات
+    L.push(`\n## 21) مؤشرات بأهداف من خط أساسك`);
+    L.push(`| مؤشر | خط أساس من بياناتك | هدف مراجعة | إيقاع |`); L.push(`|---|---|---|---|`);
+    L.push(`| هامش | ${d.margin==null?'غير محسوب':d.margin+'%'} | لا ينزل تحت 15% دون قرار سعر | أسبوعي |`);
+    L.push(`| وحدات/شهر | ${p.monthlyDemand} | توقع الشهر من قسم الطلب | أسبوعي/شهري |`);
+    L.push(`| CAC | ${money(d.cac)} | أقل من ربح وحدة ${money(d.profitUnit)} | أسبوعي |`);
+    L.push(`| تغطية مخزون | ${d.stockDays==null?'غير محسوبة':d.stockDays+' يوم'} | بين مهلة التوريد و90 يومًا | أسبوعي |`);
+    L.push(`| مرتجعات | ${p.returnRatePercent}% متوقعة | لا تتجاوز المتوقع دون تحقيق سبب | أسبوعي |`);
+    L.push(`| نقد | ${money(p.capital)} | لا شهر سالب في التوقع | شهري |`);
+    // 22 خطة
+    L.push(`\n## 22) خطة تنفيذ 7/30/60/90 و12 شهرًا`);
+    L.push(`- **7 أيام:** سعر فوق الأرضية، قائمة 30 عميلًا و5 موردين، محتوى يومي، تسجيل كل استفسار.`);
+    L.push(`- **30 يومًا:** أول مبيعات موثقة، عينات موردين، قناة أولى تقاس بـCAC.`);
+    L.push(`- **60 يومًا:** قناة رابحة تضاعف، مورد بديل مجرب، اختبار سعر الهدف.`);
+    L.push(`- **90 يومًا:** موزع/وكيل تجريبي أو شراكة، إعادة تسعير ببيانات فعلية، تحديث التقرير.`);
+    L.push(`- **12 شهرًا:** راجع التوقع والتدفق شهريًا؛ توسع فقط إن بقي الهامش موجبًا والنقد غير سالب والطاقة غير مختنقة.`);
+    // 23 تحقق
+    L.push(`\n## 23) تحقق قبل أن تدفع لأي أحد وإخلاء مسؤولية`);
+    L.push(`- تحقق من هوية الجهة وسجلها/عنوانها بوسيلة مستقلة، واطلب فاتورة/عقدًا مكتوبًا قبل دفع كبير.`);
+    L.push(`- عينة وطلب صغير أولًا؛ لا دفع كامل مقدمًا لجهة مجهولة؛ احذر سعرًا أقل بكثير من السوق وضغط «ادفع اليوم فقط» ورفض العينة.`);
+    L.push(`- ادفع بوسيلة قابلة للتتبع، ووثّق الكمية والجودة والمهلة وسياسة العيوب كتابة.`);
+    L.push(`- هذا التقرير أداة قرار من بياناتك وافتراضات معلنة، لا ضمان ربح ولا مشورة قانونية/ضريبية/استثمارية. تحقق من أي اسم أو سعر خارجي قبل الالتزام.`);
     L.push(`\n---\nأُنشئ من بياناتك في «طوّر شغلك». حدّث البيانات كل شهر؛ القرار الجيد يتغير بتغير الأرقام.`);
     return L.join('\n');
   }
@@ -418,7 +613,7 @@
     if (!text || !String(text).trim()) throw new Error((json && json.error && json.error.message) || 'رد فارغ من الوسيط');
     return String(text).trim();
   }
-  const api = { TOOLS, buildPrompt, templateResult, pricingMath, buildOpenRouterRequest, parseOpenRouterResponse, pricingCalc, MESSAGE_TEMPLATES, renderMessage, weeklyPlan, proInterestText, normalizeProject, allocateBudget, channelPlan, scoreSuppliers, decisionEngine, searchLinks, buildProjectReport, buildReportPolishRequest, proxyEndpoint, buildProxyRequest, parseProxyResponse };
+  const api = { TOOLS, buildPrompt, templateResult, pricingMath, buildOpenRouterRequest, parseOpenRouterResponse, pricingCalc, MESSAGE_TEMPLATES, renderMessage, weeklyPlan, proInterestText, normalizeProject, allocateBudget, channelPlan, scoreSuppliers, decisionEngine, searchLinks, buildProjectReport, buildReportPolishRequest, dataConfidence, consistencyWarnings, productEconomics, healthScores, demandForecast, cashflow12, sensitivity, importShopData, validatePolishedReport, compareReportVersions, proxyEndpoint, buildProxyRequest, parseProxyResponse };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.PlatformCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);
