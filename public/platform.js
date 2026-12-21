@@ -941,6 +941,8 @@
   function parseRoute() {
     let h = location.hash || '#/';
     if (LEGACY[h]) { history.replaceState(null, '', LEGACY[h]); h = LEGACY[h]; }
+    const rm = h.match(/^#\/report\/(\d{1,2})$/);
+    if (rm) return { view: 'report', tab: 'report', title: TITLES.report, reportSection: Math.max(0, Math.min(23, Number(rm[1]))) };
     const m = h.match(/^#\/tool\/([\w-]+)/);
     if (m && PlatformCore.TOOLS.some(t => t.id === m[1])) return { view: 'tools', tool: m[1], tab: 'tools', title: (PlatformCore.TOOLS.find(t => t.id === m[1]) || {}).title };
     const name = h.replace(/^#\/?/, '') || 'home';
@@ -955,6 +957,11 @@
     const det = $('#otherTools'); if (det) det.open = true;
     const adv = $('#advanced'); if (adv) adv.open = true;
     if (r.tool && window.TawwarSelectTool) window.TawwarSelectTool(r.tool);
+    document.querySelectorAll('.mobile-bottom-nav a[data-bottom-tab]').forEach(a => {
+      const on = a.dataset.bottomTab === r.tab;
+      a.classList.toggle('active', on);
+      if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    });
     document.querySelectorAll('.tabbar a[data-tab]').forEach(a => {
       const on = a.dataset.tab === r.tab;
       a.classList.toggle('active', on);
@@ -963,6 +970,13 @@
     const bar = $('#viewBar');
     if (bar) { bar.hidden = r.view === 'home'; $('#viewTitle').textContent = r.title || ''; }
     document.title = (r.view === 'home' ? 'طوّر شغلك — كل أداة في وجهتها' : r.title + ' — طوّر شغلك');
+    if (r.reportSection != null) {
+      setTimeout(() => {
+        const btns = document.querySelectorAll('#reportNav button');
+        if (btns[r.reportSection]) { btns[r.reportSection].click(); const panel = $('#reportPanel'); if (panel) panel.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+        else { const st = $('#reportStatus'); if (st) st.textContent = 'اعمل تقريرك أولًا، ثم سيفتح البحث القسم المطلوب مباشرة.'; }
+      }, 60);
+    }
     if (focus) {
       window.scrollTo({ top: 0, behavior: 'instant' in window ? 'instant' : 'auto' });
       const sec = document.querySelector('[data-view="' + r.view + '"]:not([hidden]) h1, [data-view="' + r.view + '"]:not([hidden]) h2');
@@ -1144,6 +1158,18 @@
   let lastDecision=null, lastReportText='';
   function onReport(d, report){
     lastDecision=d; lastReportText=report||'';
+    const cover=$('#reportPrintCover'), toc=$('#reportPrintToc');
+    if(cover&&d){
+      const when=new Date().toLocaleDateString('ar-EG',{year:'numeric',month:'long',day:'numeric'});
+      cover.innerHTML='<div class="print-brand">طوّر شغلك</div><h2>تقرير مشروع<br>'+esc(d.project.business||'نشاطي')+'</h2>'
+        +'<p>'+esc([d.project.industry,d.project.city,d.project.country].filter(Boolean).join(' · '))+'</p>'
+        +'<p>درجة الجاهزية '+esc(d.readiness)+'/100 — '+esc(d.readinessLabel)+'</p><p>'+esc(when)+'</p>'
+        +'<p>أرقام محسوبة بالكود من بياناتك وافتراضات معلنة داخل التقرير.</p>';
+    }
+    if(toc&&report){
+      const secs=PlatformCore.splitReportSections(report).slice(1);
+      toc.innerHTML='<h2>فهرس التقرير</h2><ol>'+secs.map(s=>'<li>'+esc(s.title.replace(/^\d+\)\s*/,''))+'</li>').join('')+'</ol>';
+    }
     const box=$('#reportCharts'); if(!box||!d) return;
     box.innerHTML =
       '<figure class="chart-card">'+PlatformCore.chartLineSvg((d.cashflow||[]).map(m=>({label:'شهر '+m.month,value:m.cash})),{title:'النقد التراكمي 12 شهرًا',unit:d.project.currency})+'</figure>'
@@ -1167,7 +1193,7 @@
           {label:(e.week||'أسبوع')+' خطة',value:Math.round(plan.weeklyOrders||0)}]),{title:'طلبات: خطة مقابل فعلي',unit:'طلب'})+'</figure>'
       : '';
     const sum=$('#weeklyTaskSummary');
-    if(sum){ const a=PlatformCore.taskAlerts(load('platform-tasks',[]));
+    if(sum){ const a=PlatformCore.smartTaskAlerts(load('platform-tasks',[]));
       sum.textContent = a.total ? ('مهام القرارات: أنجزت '+a.done+' من '+a.total+' ('+a.completionPercent+'%)'+(a.overdue.length?' — متأخر '+a.overdue.length:'')+'.') : ''; }
   }
   window.TawwarGrowth={onReport,onSim,onWeekly};
@@ -1179,19 +1205,31 @@
     sales:'الأسبوع,مبيعات,طلبات,نقد,إنفاق تسويقي\nأسبوع 1,12000,30,25000,1500\nأسبوع 2,13500,34,27000,1500',
     expenses:'البند,المبلغ,التاريخ,التصنيف\nإيجار مخزن,2500,2026-12-01,ثابت\nإنترنت,400,2026-12-01,ثابت'
   };
-  function renderImportPreview(){
+  function renderImportPreview(manualMapping){
     const kind=$('#importKind').value, text=$('#importText').value;
     if(!text.trim()){ $('#importStatus').textContent='الصق جدولًا أو ارفع ملفًا أولًا.'; return; }
-    pendingImport=PlatformCore.importTable(text,kind);
-    const map=Object.entries(pendingImport.mapping).map(([f,i])=>f+' ← «'+esc(pendingImport.headers[i]||'')+'»').join(' · ')||'لا أعمدة معروفة';
+    pendingImport=PlatformCore.importTable(text,kind,manualMapping);
+    const fields=PlatformCore.importFields(kind);
+    const mappingControls='<div class="mapping-grid" aria-label="ربط أعمدة الاستيراد يدويًا">'+fields.map(f=>{
+      const selected=pendingImport.mapping[f.field];
+      const options='<option value="-1"'+(selected==null?' selected':'')+'>تجاهل هذا الحقل</option>'
+        +pendingImport.headers.map((h,i)=>'<option value="'+i+'"'+(selected===i?' selected':'')+'>'+esc(h)+'</option>').join('');
+      return '<label>'+esc(f.label)+(f.required?' *':'')+'<select data-import-map="'+esc(f.field)+'">'+options+'</select></label>';
+    }).join('')+'</div><p class="note">غيّر أي قائمة لربط الحقل بعمود آخر أو تجاهله؛ تتحدث المعاينة فورًا ولا يُطبق شيء قبل زر التطبيق.</p>';
+    const map=Object.entries(pendingImport.mapping).map(([f,i])=>f+' ← «'+esc(pendingImport.headers[i]||'')+'»').join(' · ')||'لا أعمدة مرتبطة';
     const rows=pendingImport.records.slice(0,8).map(r=>'<tr>'+Object.values(r).map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>').join('');
     const heads=pendingImport.records[0]?Object.keys(pendingImport.records[0]).map(h=>'<th>'+esc(h)+'</th>').join(''):'';
-    $('#importPreview').innerHTML='<p class="note">ربط الأعمدة: '+map+'</p>'
+    $('#importPreview').innerHTML='<p class="note">ربط الأعمدة الحالي: '+map+'</p>'+mappingControls
       +'<p class="note">صفوف صالحة: <b>'+pendingImport.records.length+'</b> من '+pendingImport.totalRows+' — فاصل مكتشف: '+(pendingImport.delimiter==='\t'?'Tab (Excel)':esc(pendingImport.delimiter))+'</p>'
       +(pendingImport.warnings.length?'<ul class="warn-list">'+pendingImport.warnings.slice(0,12).map(w=>'<li>صف '+w.row+': '+esc(w.message)+'</li>').join('')+'</ul>':'<p class="note ok">لا تحذيرات.</p>')
       +(rows?'<div class="sim-table-wrap" role="region" aria-label="معاينة الصفوف المستوردة" tabindex="0"><table class="sim-table"><thead><tr>'+heads+'</tr></thead><tbody>'+rows+'</tbody></table></div>':'');
     $('#importApplyBtn').disabled=!pendingImport.records.length;
-    $('#importStatus').textContent=pendingImport.records.length?'راجع المعاينة ثم طبّق — لن يتغير شيء قبل ضغط التطبيق.':'لا صفوف صالحة للتطبيق؛ صحح التحذيرات.';
+    $('#importStatus').textContent=pendingImport.records.length?'راجع المعاينة ثم طبّق — لن يتغير شيء قبل ضغط التطبيق.':'لا صفوف صالحة للتطبيق؛ صحح التحذيرات أو اربط الأعمدة يدويًا.';
+    document.querySelectorAll('[data-import-map]').forEach(sel=>sel.onchange=()=>{
+      const manual={};
+      document.querySelectorAll('[data-import-map]').forEach(s=>{ manual[s.dataset.importMap]=Number(s.value); });
+      renderImportPreview(manual);
+    });
   }
   if($('#importPreviewBtn')){
     $('#importPreviewBtn').onclick=renderImportPreview;
@@ -1250,9 +1288,9 @@
   // --- مهام القرارات ---
   function getTasks(){ return load('platform-tasks',[]); }
   function renderTasks(){
-    const tasks=getTasks(), a=PlatformCore.taskAlerts(tasks);
-    const alertHtml=(a.overdue.length||a.dueSoon.length)
-      ? '⏰ تنبيه محلي: '+(a.overdue.length?a.overdue.length+' مهمة متأخرة':'')+(a.overdue.length&&a.dueSoon.length?' و':'')+(a.dueSoon.length?a.dueSoon.length+' تستحق خلال 3 أيام':'')+' — <a href="#/decisions">افتح لوحة قراراتي</a>.' : '';
+    const tasks=getTasks(), a=PlatformCore.smartTaskAlerts(tasks);
+    const alertHtml=a.message
+      ? esc(a.message)+' <a href="#/decisions">افتح لوحة قراراتي</a>.' : '';
     ['#taskAlerts','#taskAlerts2'].forEach(sel=>{ const el=$(sel); if(el){ el.innerHTML=alertHtml; el.hidden=!alertHtml; } });
     const badge=$('#taskBadge'); if(badge)badge.textContent=a.total?('أنجزت '+a.done+'/'+a.total):'محلي';
     const prog=$('#taskProgress'); if(prog)prog.textContent=a.completionPercent+'% منجز';
@@ -1337,4 +1375,239 @@
       catch(_){ $('#feedbackStatus').textContent=text; }
     };
   }
+})();
+
+// ===== شكل وتطوير: بحث فوري، وضع فاتح، حفظ مرئي، تراجع عام، بطاقة قرار =====
+(function () {
+  'use strict';
+  const $ = s => document.querySelector(s);
+  const esc = v => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || 'null') ?? d; } catch (_) { return d; } };
+
+  // --- الوضع الفاتح/الداكن ---
+  function applyTheme(theme, saveIt) {
+    const next = theme === 'light' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = next;
+    const label = $('#themeToggleLabel');
+    if (label) label.textContent = next === 'light' ? 'داكن' : 'فاتح';
+    const btn = $('#themeToggleBtn');
+    if (btn) btn.setAttribute('aria-pressed', next === 'light' ? 'true' : 'false');
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', next === 'light' ? '#eef4ff' : '#070d1f');
+    if (saveIt) { try { localStorage.setItem('platform-theme', next); } catch (_) {} }
+  }
+  let savedTheme = 'dark';
+  try { savedTheme = localStorage.getItem('platform-theme') || document.documentElement.dataset.theme || 'dark'; } catch (_) {}
+  applyTheme(savedTheme, false);
+  const themeBtn = $('#themeToggleBtn');
+  if (themeBtn) themeBtn.onclick = () => applyTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light', true);
+
+  // --- حفظ تلقائي مرئي ---
+  const saveState = $('#saveState');
+  let saveTimer = null;
+  function showSave(text, saving) {
+    if (!saveState) return;
+    saveState.hidden = false;
+    saveState.textContent = text;
+    saveState.classList.toggle('saving', !!saving);
+    clearTimeout(saveTimer);
+    if (!saving) saveTimer = setTimeout(() => { saveState.hidden = true; }, 2600);
+  }
+  document.addEventListener('input', e => {
+    const el = e.target;
+    if (!el || el.type === 'password' || el.id === 'globalSearchInput') return;
+    if (el.matches && el.matches('input,textarea,select')) showSave('جارٍ الحفظ…', true);
+  }, true);
+  try {
+    const rawSet = localStorage.setItem.bind(localStorage);
+    const rawRemove = localStorage.removeItem.bind(localStorage);
+    localStorage.setItem = function (k, v) {
+      try { rawSet(k, v); }
+      catch (err) { showSave('تعذر الحفظ على الجهاز', true); throw err; }
+      if (k !== 'platform-events') showSave('تم الحفظ على جهازك ✓', false);
+    };
+    localStorage.removeItem = function (k) {
+      rawRemove(k);
+      if (k !== 'platform-events') showSave('تم الحفظ على جهازك ✓', false);
+    };
+  } catch (_) { /* بعض المتصفحات تمنع إعادة تعريف التخزين؛ مؤشر الإدخال يبقى */ }
+
+  // --- تراجع عام لآخر إجراء مدمر (دون مفاتيح سرية أبدًا) ---
+  const UNDO_KEYS = ['platform-profile','platform-products','platform-results','platform-form','platform-project','platform-report-versions','platform-weekly-log','platform-model-settings','platform-tasks','platform-expenses','platform-trial','platform-last-decisions','shop-manager-v1','shop-openrouter-model'];
+  let undoSnapshot = null, undoTimer = null;
+  function snapshotStorage() {
+    const snap = {};
+    UNDO_KEYS.forEach(k => { try { snap[k] = localStorage.getItem(k); } catch (_) { snap[k] = null; } });
+    return snap;
+  }
+  function sameSnapshot(a, b) { return UNDO_KEYS.every(k => a[k] === b[k]); }
+  function hideUndo() { const toast = $('#undoToast'); if (toast) toast.hidden = true; }
+  function offerUndo(before, label) {
+    undoSnapshot = before;
+    const toast = $('#undoToast'), text = $('#undoToastText');
+    if (!toast || !text) return;
+    text.textContent = 'تم: ' + label + '. تقدر تتراجع عن آخر إجراء.';
+    toast.hidden = false;
+    clearTimeout(undoTimer);
+    undoTimer = setTimeout(hideUndo, 12000);
+  }
+  function doUndo() {
+    if (!undoSnapshot) return;
+    const snap = undoSnapshot; undoSnapshot = null;
+    UNDO_KEYS.forEach(k => {
+      try { if (snap[k] == null) localStorage.removeItem(k); else localStorage.setItem(k, snap[k]); } catch (_) {}
+    });
+    hideUndo();
+    showSave('اتتراجع عن آخر إجراء ✓', false);
+    setTimeout(() => location.reload(), 250);
+  }
+  const undoBtn = $('#undoToastBtn'); if (undoBtn) undoBtn.onclick = doUndo;
+  const undoClose = $('#undoToastClose'); if (undoClose) undoClose.onclick = hideUndo;
+  document.addEventListener('click', e => {
+    const btn = e.target.closest && e.target.closest('button');
+    if (!btn || btn.id === 'undoToastBtn') return;
+    const destructive = btn.matches('[data-task-del],[data-paction="delete"],#weeklyClearBtn,#trialResetBtn,#backupImportBtn,#importApplyBtn')
+      || (btn.textContent.trim() === 'حذف' && btn.closest('#history,#productList,.history'));
+    if (!destructive) return;
+    const before = snapshotStorage();
+    const label = (btn.textContent || 'إجراء').trim().slice(0, 60);
+    setTimeout(() => { if (!sameSnapshot(before, snapshotStorage())) offerUndo(before, label); }, 450);
+  }, true);
+
+  // --- بحث فوري ---
+  const dialog = $('#globalSearchDialog'), input = $('#globalSearchInput'), resultsBox = $('#globalSearchResults');
+  let searchResults = [], activeIdx = 0;
+  function renderSearch() {
+    if (!resultsBox || !input) return;
+    searchResults = PlatformCore.searchPlatform(input.value, { tasks: load('platform-tasks', []) });
+    activeIdx = Math.max(0, Math.min(activeIdx, searchResults.length - 1));
+    resultsBox.innerHTML = searchResults.length
+      ? searchResults.map((r, i) => '<button type="button" role="option" aria-selected="' + (i === activeIdx) + '" class="search-result' + (i === activeIdx ? ' active' : '') + '" data-search-idx="' + i + '"><span class="search-result-type">' + esc(r.type) + '</span><span class="search-result-title">' + esc(r.title) + '</span></button>').join('')
+      : '<div class="empty-state">لا نتيجة مطابقة — جرّب كلمة أقصر مثل «سعر» أو «مهمة» أو «مورد».</div>';
+    resultsBox.querySelectorAll('[data-search-idx]').forEach(b => {
+      b.onclick = () => openSearchResult(Number(b.dataset.searchIdx));
+      b.onmouseenter = () => { activeIdx = Number(b.dataset.searchIdx); renderSearch(); };
+    });
+  }
+  function openSearchResult(i) {
+    const r = searchResults[i]; if (!r) return;
+    if (dialog && dialog.open) dialog.close();
+    if (r.route === 'shop.html') { location.href = r.route; return; }
+    location.hash = r.route;
+    if (r.taskId) {
+      setTimeout(() => {
+        document.querySelectorAll('.task-item.highlight').forEach(el => el.classList.remove('highlight'));
+        const el = document.querySelector('[data-task-item="' + CSS.escape(r.taskId) + '"]');
+        if (el) { el.classList.add('highlight'); el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+      }, 180);
+    }
+  }
+  function openSearch() {
+    if (!dialog) return;
+    if (!dialog.open) dialog.showModal();
+    activeIdx = 0; renderSearch();
+    setTimeout(() => { input.focus(); input.select(); }, 30);
+  }
+  const searchBtn = $('#globalSearchBtn'); if (searchBtn) searchBtn.onclick = openSearch;
+  if (input) {
+    input.addEventListener('input', () => { activeIdx = 0; renderSearch(); });
+    input.addEventListener('keydown', e => {
+      if (e.key === 'ArrowDown') { e.preventDefault(); activeIdx = Math.min(searchResults.length - 1, activeIdx + 1); renderSearch(); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); activeIdx = Math.max(0, activeIdx - 1); renderSearch(); }
+      else if (e.key === 'Enter') { e.preventDefault(); openSearchResult(activeIdx); }
+    });
+  }
+  const shortcutList = $('#shortcutList');
+  if (shortcutList) shortcutList.innerHTML = PlatformCore.keyboardShortcuts().map(s => '<li><span>' + esc(s.action) + '</span><kbd>' + esc(s.keys) + '</kbd></li>').join('');
+
+  function isEditable(el) {
+    return !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName || ''));
+  }
+  document.addEventListener('keydown', e => {
+    const mod = e.ctrlKey || e.metaKey;
+    if (mod && (e.key.toLowerCase() === 'k')) { e.preventDefault(); openSearch(); return; }
+    if (mod && e.key.toLowerCase() === 'z' && !isEditable(e.target) && undoSnapshot) { e.preventDefault(); doUndo(); return; }
+    if (e.key === '/' && !isEditable(e.target)) { e.preventDefault(); openSearch(); return; }
+    if (e.altKey && !isEditable(e.target)) {
+      const routes = { '1': '#/', '2': '#/report', '3': '#/pricing', '4': '#/messages', '5': '#/decisions' };
+      if (routes[e.key]) { e.preventDefault(); location.hash = routes[e.key]; }
+      else if (e.key.toLowerCase() === 't') { e.preventDefault(); applyTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light', true); }
+    }
+  });
+
+  // --- بطاقة قرار PNG قابلة للمشاركة ---
+  function wrapCanvasText(ctx, text, maxWidth) {
+    const words = String(text || '').split(/\s+/).filter(Boolean), lines = [];
+    let line = '';
+    words.forEach(w => {
+      const test = line ? line + ' ' + w : w;
+      if (ctx.measureText(test).width > maxWidth && line) { lines.push(line); line = w; }
+      else line = test;
+    });
+    if (line) lines.push(line);
+    return lines.slice(0, 4);
+  }
+  async function decisionCardPng() {
+    const status = $('#decisionCardStatus'), btn = $('#decisionCardBtn');
+    const data = PlatformCore.decisionCardData(load('platform-tasks', []), load('platform-last-decisions', []));
+    if (btn) { btn.disabled = true; btn.setAttribute('aria-busy', 'true'); }
+    try {
+      const cv = document.createElement('canvas'); cv.width = 1080; cv.height = 1350;
+      const ctx = cv.getContext('2d');
+      const grad = ctx.createLinearGradient(0, 0, 1080, 1350);
+      grad.addColorStop(0, '#071633'); grad.addColorStop(.55, '#14245c'); grad.addColorStop(1, '#3b1470');
+      ctx.fillStyle = grad; ctx.fillRect(0, 0, 1080, 1350);
+      ctx.fillStyle = 'rgba(34,211,238,.16)'; ctx.beginPath(); ctx.arc(150, 150, 260, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(245,158,11,.14)'; ctx.beginPath(); ctx.arc(980, 1180, 300, 0, Math.PI * 2); ctx.fill();
+      ctx.direction = 'rtl'; ctx.textAlign = 'right';
+      ctx.fillStyle = '#67e8f9'; ctx.font = '800 38px "Segoe UI",Tahoma,sans-serif';
+      ctx.fillText('طوّر شغلك', 980, 110);
+      ctx.fillStyle = '#ffffff'; ctx.font = '900 76px "Segoe UI",Tahoma,sans-serif';
+      ctx.fillText(data.title, 980, 215);
+      ctx.fillStyle = '#c7d2fe'; ctx.font = '600 34px "Segoe UI",Tahoma,sans-serif';
+      ctx.fillText(data.subtitle, 980, 275);
+      ctx.fillStyle = 'rgba(255,255,255,.1)';
+      ctx.beginPath(); ctx.roundRect(90, 320, 900, 105, 28); ctx.fill();
+      ctx.fillStyle = '#a7f3d0'; ctx.font = '800 38px "Segoe UI",Tahoma,sans-serif';
+      ctx.fillText(data.progress, 940, 388);
+      let y = 520;
+      const items = data.items.length ? data.items : [{ title: 'اعمل تقرير مشروعك وحوّل أول قرار لمهمة', meta: 'ابدأ من وجهة التقرير' }];
+      items.forEach((item, i) => {
+        ctx.fillStyle = 'rgba(255,255,255,.09)';
+        ctx.beginPath(); ctx.roundRect(90, y - 58, 900, 150, 26); ctx.fill();
+        ctx.fillStyle = '#fbbf24'; ctx.font = '900 42px "Segoe UI",Tahoma,sans-serif';
+        ctx.fillText(String(i + 1), 940, y + 5);
+        ctx.fillStyle = '#ffffff'; ctx.font = '800 36px "Segoe UI",Tahoma,sans-serif';
+        const lines = wrapCanvasText(ctx, item.title, 760);
+        lines.slice(0, 2).forEach((line, j) => ctx.fillText(line, 875, y - 2 + j * 44));
+        ctx.fillStyle = '#b3bedd'; ctx.font = '600 27px "Segoe UI",Tahoma,sans-serif';
+        ctx.fillText(item.meta || '', 875, y + 72);
+        y += 180;
+      });
+      if (data.alert) {
+        ctx.fillStyle = '#fde68a'; ctx.font = '700 29px "Segoe UI",Tahoma,sans-serif';
+        wrapCanvasText(ctx, data.alert, 880).slice(0, 2).forEach((line, j) => ctx.fillText(line, 980, y + 28 + j * 40));
+      }
+      ctx.fillStyle = '#94a3b8'; ctx.font = '600 27px "Segoe UI",Tahoma,sans-serif';
+      ctx.fillText('خطة صغيرة واضحة خير من قرار كبير مؤجل', 980, 1285);
+      const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
+      if (!blob) throw new Error('تعذر إنشاء الصورة');
+      const file = new File([blob], 'decision-card.png', { type: 'image/png' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title: 'قراراتي القادمة — طوّر شغلك' });
+        if (status) { status.className = 'note ok'; status.textContent = 'اتشاركت بطاقة القرار.'; }
+      } else {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob); a.download = 'decision-card.png'; a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+        if (status) { status.className = 'note ok'; status.textContent = 'اتنزّلت بطاقة القرار PNG — شاركها من جهازك.'; }
+      }
+    } catch (err) {
+      if (status && err.name !== 'AbortError') { status.className = 'note err'; status.textContent = 'تعذر إنشاء البطاقة: ' + err.message; }
+    } finally {
+      if (btn) { btn.disabled = false; btn.removeAttribute('aria-busy'); }
+    }
+  }
+  const cardBtn = $('#decisionCardBtn');
+  if (cardBtn) cardBtn.onclick = decisionCardPng;
 })();

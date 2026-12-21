@@ -1193,9 +1193,27 @@
     const t=String(v).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/٫/g,'.').replace(/[٬,\s]/g,'').replace(/ج\.?م|ر\.?س|د\.?إ|\$|%/g,'');
     const n=Number(t); return Number.isFinite(n)?n:NaN;
   }
-  function importTable(text,kind){
-    const parsed=parseDelimited(text), mapping=mapImportColumns(parsed.headers,kind);
-    const warnings=[...parsed.warnings], records=[];
+  function importFields(kind){
+    const labels={name:'اسم المنتج',price:'سعر البيع',cost:'التكلفة',units:'وحدات شهرية',stock:'المخزون',week:'الأسبوع/الفترة',sales:'المبيعات',orders:'الطلبات',cash:'النقد',spend:'الإنفاق التسويقي',label:'البند',amount:'المبلغ',date:'التاريخ',category:'التصنيف'};
+    const required={products:['name','price'],sales:['week','sales'],expenses:['label','amount']}[kind]||[];
+    return Object.keys(IMPORT_FIELDS[kind]||{}).map(field=>({field,label:labels[field]||field,required:required.includes(field)}));
+  }
+  function importTable(text,kind,manualMapping){
+    const parsed=parseDelimited(text);
+    let mapping=mapImportColumns(parsed.headers,kind);
+    const manualWarnings=[];
+    if(manualMapping&&typeof manualMapping==='object'){
+      mapping={}; const used=new Map();
+      for(const field of Object.keys(IMPORT_FIELDS[kind]||{})){
+        const raw=manualMapping[field];
+        if(raw==null||raw===''||Number(raw)<0) continue;
+        const idx=Number(raw);
+        if(!Number.isInteger(idx)||idx>=parsed.headers.length){manualWarnings.push({row:1,message:'ربط يدوي غير صالح لحقل '+field});continue;}
+        if(used.has(idx)){manualWarnings.push({row:1,message:'العمود «'+parsed.headers[idx]+'» مربوط بأكثر من حقل؛ بقي للحقل '+used.get(idx)+' وتجاهلنا '+field});continue;}
+        mapping[field]=idx; used.set(idx,field);
+      }
+    }
+    const warnings=[...parsed.warnings,...manualWarnings], records=[];
     const required={products:['name'],sales:['week'],expenses:['label','amount']}[kind]||[];
     required.forEach(f=>{ if(mapping[f]==null)warnings.push({row:1,message:'عمود مطلوب غير معروف: '+f+' — راجع أسماء الأعمدة أو اربطها يدويًا من المعاينة'}); });
     const numeric={products:['price','cost','units','stock'],sales:['sales','orders','cash','spend'],expenses:['amount']}[kind]||[];
@@ -1303,7 +1321,84 @@
       '(نص جهّزته المنصة محليًا ولم يُرسل تلقائيًا؛ لا يحتوي مفاتيح أو بيانات مالية تفصيلية)'].join('\n');
   }
 
-  const api = { TOOLS, buildPrompt, templateResult, pricingMath, buildOpenRouterRequest, parseOpenRouterResponse, pricingCalc, MESSAGE_TEMPLATES, renderMessage, weeklyPlan, proInterestText, normalizeProject, allocateBudget, channelPlan, scoreSuppliers, decisionEngine, searchLinks, buildProjectReport, buildReportPolishRequest, dataConfidence, consistencyWarnings, productEconomics, healthScores, demandForecast, cashflow12, sensitivity, importShopData, validatePolishedReport, compareReportVersions, monteCarlo, productMixOptimization, priceElasticityTest, exponentialSmoothingForecast, reorderServiceLevel, restockPriority, diminishingReturnsAllocation, analyzeWeeklyLog, splitReportSections, seededRng, invNorm, proxyEndpoint, buildProxyRequest, parseProxyResponse, MODEL_PROVIDERS, CLAUDE_MODEL_SUGGESTIONS, OWN_MODEL_SUGGESTIONS, OPENROUTER_MODELS, OPENROUTER_DEFAULT_MODEL, normalizeModelSettings, applyOpenRouterDefault, openrouterModelChain, openrouterErrorHint, ownModelEndpoint, buildOwnModelRequest, parseModelList, modelErrorHint, SECTOR_PACKS, sectorPackFor, WIZARD_DEPTHS, wizardDepthPlan, hijriSeasonality, hijriMonthOf, makeVsBuy, encryptBackup, decryptBackup, BACKUP_FORMAT, parseDelimited, mapImportColumns, importTable, toCsv, productsCsvRows, weeklyCsvRows, reportCsvRows, tasksFromDecisions, taskAlerts, chartLineSvg, chartBarsSvg, trialSteps, trialExample, frictionSummary, feedbackText };
+  // ===== شكل وتطوير: بحث فوري، تنبيهات أذكى، بطاقة قرار، اختصارات =====
+  function normalizeSearchText(v){
+    return String(v||'').toLowerCase().replace(/[إأآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي')
+      .replace(/[\u064B-\u065F\u0670]/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim()
+      .split(' ').map(w=>{ let x=w; if(x.length>4&&x.startsWith('ال'))x=x.slice(2); if(x.length>5&&/(ين|ون)$/.test(x))x=x.slice(0,-2); return x; }).join(' ');
+  }
+  const SEARCH_DESTINATIONS=[
+    {type:'وجهة',title:'الرئيسية',route:'#/',keywords:'بداية كل الأدوات وجهات'},
+    {type:'وجهة',title:'احسب سعرك وهامشك',route:'#/pricing',keywords:'تسعير سعر تعادل هامش ربح خسارة تكلفة منتج'},
+    {type:'وجهة',title:'رسائل واتساب',route:'#/messages',keywords:'رسالة عميل مورد تفاوض تذكير دفع اعتذار'},
+    {type:'وجهة',title:'خطة الأسبوع',route:'#/week',keywords:'خطة سبعة أيام أسبوع تسويق'},
+    {type:'وجهة',title:'تقرير المشروع الكامل',route:'#/report',keywords:'تقرير 23 قسم قرارات محاكاة ملايين أفضل خطة موردون موزعون وكلاء'},
+    {type:'وجهة',title:'التسجيل الأسبوعي — خطة مقابل فعلي',route:'#/weekly',keywords:'مبيعات طلبات نقد انحراف أسبوعي'},
+    {type:'وجهة',title:'أدوات التطوير',route:'#/tools',keywords:'خطة عمل swot تسويق منافسون مساعد'},
+    {type:'وجهة',title:'ملف نشاطي',route:'#/profile',keywords:'بيانات نشاط مدينة قناة عملة'},
+    {type:'وجهة',title:'نموذجي وOpenRouter',route:'#/model',keywords:'ذكاء نموذج openrouter claude مفتاح وسيط ollama'},
+    {type:'وجهة',title:'بياناتي — استيراد وتصدير',route:'#/data',keywords:'csv excel استيراد تصدير منتجات مصروفات ربط أعمدة'},
+    {type:'وجهة',title:'لوحة قراراتي ومهامي',route:'#/decisions',keywords:'مهام قرارات أولوية موعد مسؤول تنبيه بطاقة قرار'},
+    {type:'وجهة',title:'تجربة 5 دقائق',route:'#/trial',keywords:'تجربة بائع مثال ملاحظات'},
+    {type:'وجهة',title:'متقدم وPro والنسخ الاحتياطي',route:'#/advanced',keywords:'نسخة احتياطية مشفرة تثبيت pwa pro إعدادات'},
+    {type:'وجهة',title:'إدارة المحل',route:'shop.html',keywords:'محل مخزون فواتير موردون عملاء خزينة'}
+  ];
+  const REPORT_SEARCH_SECTIONS=['صفحة القرارات أولًا','ثقة البيانات والافتراضات','درجات الصحة','لقطة النشاط','اقتصاديات الوحدة ومحفظة المنتجات','التسعير والهامش','توقع الطلب والمبيعات 12 شهرًا','العملاء: من وأين وكيف','القنوات وربحيتها','خطة التسويق 90 يومًا','المبيعات والمتابعة','العمليات والطاقة','المخزون وإعادة الطلب','الموردون: أين وكيف تختار','الموزعون والوكلاء','اللوجستيات والتوصيل','المالية والتدفق النقدي 12 شهرًا','الفريق والمسؤوليات','السيناريوهات والحساسية واختبار الضغط','سجل المخاطر','مؤشرات بأهداف من خط أساسك','خطة تنفيذ 7/30/60/90 و12 شهرًا','تحقق قبل أن تدفع لأي أحد'];
+  function searchPlatform(query,context){
+    const q=normalizeSearchText(query), ctx=context||{};
+    const items=[...SEARCH_DESTINATIONS,
+      ...TOOLS.map(tool=>({type:'أداة',title:tool.title,route:'#/tool/'+tool.id,keywords:tool.desc+' '+tool.id})),
+      ...REPORT_SEARCH_SECTIONS.map((title,i)=>({type:'قسم تقرير',title:(i+1)+') '+title,route:'#/report/'+(i+1),sectionIndex:i+1,keywords:'تقرير مشروع '+title})),
+      ...(Array.isArray(ctx.tasks)?ctx.tasks:[]).map(task=>({type:'مهمة',title:String(task.title||'مهمة'),route:'#/decisions',taskId:task.id,keywords:[task.why,task.priority,task.owner,task.due,task.status].filter(Boolean).join(' ')}))
+    ];
+    if(!q)return items.slice(0,12);
+    const words=q.split(' ').filter(Boolean);
+    return items.map(item=>{
+      const title=normalizeSearchText(item.title), hay=normalizeSearchText(item.title+' '+item.type+' '+(item.keywords||''));
+      let score=0;
+      if(title===q)score+=100; else if(title.startsWith(q))score+=70; else if(title.includes(q))score+=50;
+      words.forEach(w=>{ if(title.includes(w))score+=18; else if(hay.includes(w))score+=7; });
+      if(words.every(w=>hay.includes(w)))score+=12;
+      return {...item,score};
+    }).filter(x=>x.score>0).sort((a,b)=>b.score-a.score||a.title.localeCompare(b.title,'ar')).slice(0,20);
+  }
+  function keyboardShortcuts(){ return [
+    {keys:'Ctrl/⌘ + K',action:'فتح البحث الفوري'},
+    {keys:'/',action:'فتح البحث الفوري (خارج حقول الكتابة)'},
+    {keys:'↑ / ↓ ثم Enter',action:'التنقل في نتائج البحث وفتح النتيجة'},
+    {keys:'Esc',action:'إغلاق البحث أو النوافذ'},
+    {keys:'Alt + 1 … 5',action:'الرئيسية، التقرير، التسعير، الرسائل، قراراتي'},
+    {keys:'Alt + T',action:'تبديل الوضع الفاتح/الداكن'},
+    {keys:'Ctrl/⌘ + Z',action:'التراجع عن آخر إجراء مدمر (خارج حقول الكتابة)'}
+  ]; }
+  function smartTaskAlerts(tasks,todayISO){
+    const base=taskAlerts(tasks,todayISO), today=String(todayISO||new Date().toISOString()).slice(0,10);
+    const list=(Array.isArray(tasks)?tasks:[]).filter(t=>t.status!=='done');
+    const rank=p=>p==='عالية'?0:p==='متوسطة'?1:2;
+    const sorted=[...list].sort((a,b)=>String(a.due||'9999-12-31').localeCompare(String(b.due||'9999-12-31'))||rank(a.priority)-rank(b.priority));
+    const dueToday=list.filter(t=>t.due===today);
+    const highPriority=list.filter(t=>t.priority==='عالية');
+    const nextAction=sorted[0]||null;
+    const parts=[];
+    if(base.overdue.length)parts.push(base.overdue.length+' متأخرة');
+    if(dueToday.length)parts.push(dueToday.length+' تستحق اليوم');
+    else if(base.dueSoon.length)parts.push(base.dueSoon.length+' تستحق خلال 3 أيام');
+    if(highPriority.length)parts.push(highPriority.length+' عالية الأولوية');
+    return {...base,today,dueToday,highPriority,nextAction,
+      message:parts.length?('تنبيه مهام: '+parts.join('، ')+(nextAction?'. ابدأ بـ«'+nextAction.title+'»'+(nextAction.due?' (موعدها '+nextAction.due+')':'')+'.':'.')):''};
+  }
+  function decisionCardData(tasks,decisions){
+    const list=Array.isArray(tasks)?tasks:[], a=smartTaskAlerts(list);
+    const open=list.filter(t=>t.status!=='done');
+    const rank=p=>p==='عالية'?0:p==='متوسطة'?1:2;
+    const top=[...open].sort((x,y)=>rank(x.priority)-rank(y.priority)||String(x.due||'9999').localeCompare(String(y.due||'9999'))).slice(0,4);
+    const fallback=(Array.isArray(decisions)?decisions:[]).slice(0,4).map(d=>({title:String(d.title||d),priority:'—',due:'',owner:'أنا'}));
+    return {title:'قراراتي القادمة',subtitle:'من «طوّر شغلك» — خطة صغيرة قابلة للتنفيذ',
+      progress:a.total?('أنجزت '+a.done+' من '+a.total+' ('+a.completionPercent+'%)'):'لا مهام مسجلة بعد',
+      alert:a.message,items:(top.length?top:fallback).map(t=>({title:String(t.title||'قرار'),meta:['أولوية '+(t.priority||'—'),t.due?'موعد '+t.due:'',t.owner?'مسؤول '+t.owner:''].filter(Boolean).join(' · ')}))};
+  }
+
+  const api = { TOOLS, buildPrompt, templateResult, pricingMath, buildOpenRouterRequest, parseOpenRouterResponse, pricingCalc, MESSAGE_TEMPLATES, renderMessage, weeklyPlan, proInterestText, normalizeProject, allocateBudget, channelPlan, scoreSuppliers, decisionEngine, searchLinks, buildProjectReport, buildReportPolishRequest, dataConfidence, consistencyWarnings, productEconomics, healthScores, demandForecast, cashflow12, sensitivity, importShopData, validatePolishedReport, compareReportVersions, monteCarlo, productMixOptimization, priceElasticityTest, exponentialSmoothingForecast, reorderServiceLevel, restockPriority, diminishingReturnsAllocation, analyzeWeeklyLog, splitReportSections, seededRng, invNorm, proxyEndpoint, buildProxyRequest, parseProxyResponse, MODEL_PROVIDERS, CLAUDE_MODEL_SUGGESTIONS, OWN_MODEL_SUGGESTIONS, OPENROUTER_MODELS, OPENROUTER_DEFAULT_MODEL, normalizeModelSettings, applyOpenRouterDefault, openrouterModelChain, openrouterErrorHint, ownModelEndpoint, buildOwnModelRequest, parseModelList, modelErrorHint, SECTOR_PACKS, sectorPackFor, WIZARD_DEPTHS, wizardDepthPlan, hijriSeasonality, hijriMonthOf, makeVsBuy, encryptBackup, decryptBackup, BACKUP_FORMAT, parseDelimited, mapImportColumns, importFields, importTable, toCsv, productsCsvRows, weeklyCsvRows, reportCsvRows, tasksFromDecisions, taskAlerts, chartLineSvg, chartBarsSvg, trialSteps, trialExample, frictionSummary, feedbackText, normalizeSearchText, searchPlatform, keyboardShortcuts, smartTaskAlerts, decisionCardData, SEARCH_DESTINATIONS, REPORT_SEARCH_SECTIONS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.PlatformCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);
