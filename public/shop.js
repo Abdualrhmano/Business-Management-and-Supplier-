@@ -590,6 +590,32 @@ $('#aiRun').addEventListener('click', async () => {
   } finally { btn.disabled = false; }
 });
 
+$('#bugForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  $('#bugText').value = [
+    'بلاغ إدارة المحل والموردين',
+    `النوع: ${f.get('kind')}`,
+    `أين: ${f.get('where') || 'غير محدد'}`,
+    `التفاصيل: ${f.get('detail')}`,
+    `الوقت: ${new Date().toISOString()}`,
+    `المتصفح: ${navigator.userAgent}`,
+    'ملحوظة: لا بيانات محل ولا مفاتيح في هذا البلاغ.'
+  ].join('\n');
+  toast('جهز نص البلاغ — انسخه أو نزّله وأرسله بنفسك');
+});
+$('#bugCopy').addEventListener('click', async () => {
+  if (!$('#bugText').value) { toast('جهّز نص البلاغ أولًا'); return; }
+  try { await navigator.clipboard.writeText($('#bugText').value); toast('نُسخ البلاغ'); }
+  catch { $('#bugText').select(); toast('حدد النص وانسخه يدويًا'); }
+});
+$('#bugDownload').addEventListener('click', () => {
+  if (!$('#bugText').value) { toast('جهّز نص البلاغ أولًا'); return; }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([$('#bugText').value], { type: 'text/plain;charset=utf-8' }));
+  a.download = 'shop-bug-report.txt'; a.click(); URL.revokeObjectURL(a.href);
+});
+
 addLine();
 render();
 if (loadWarning) toast(loadWarning);

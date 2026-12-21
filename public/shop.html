@@ -28,6 +28,7 @@
   <button data-tab="reports">التقارير</button>
   <button data-tab="ai">مساعد ذكاء اصطناعي</button>
   <button data-tab="settings">إعدادات المحل والنسخ الاحتياطي</button>
+  <button data-tab="help">مساعدة وبلاغ</button>
 </nav>
 <main>
 <section id="tab-dashboard" class="tab active">
@@ -242,6 +243,22 @@
     <p id="modeText"></p>
     <p>البيانات التجريبية للتجربة فقط ولا تختلط ببدء نظيف: زر «بدء نظيف» يأخذ لقطة احتياطية أولًا ثم يمسح الصفوف ويبدأ بوضع حقيقي فارغ مع بقاء إعدادات المحل.</p>
   </article>
+</section>
+<section id="tab-help" class="tab">
+  <article class="card"><h2>مساعدة</h2>
+    <p><a href="landing.html">الصفحة التعريفية</a> · <a href="guide.html">دليل الاستخدام</a> · <a href="privacy.html">الخصوصية</a> · <a href="terms.html">شروط الاستخدام</a></p>
+    <p>بياناتك في متصفحك فقط. صدّر نسخة JSON أسبوعيًا، والمساعد اختياري بمفتاح OpenRouter الخاص بك.</p>
+  </article>
+  <form id="bugForm" class="card form"><h2>بلاغ عطل أو ملاحظة</h2>
+    <label>النوع<select name="kind"><option>عطل</option><option>ملاحظة</option><option>طلب ميزة</option></select></label>
+    <label>أين حدث؟<input name="where" placeholder="مثال: تبويب الفواتير عند إصدار فاتورة"></label>
+    <label>ماذا حدث وماذا توقعت؟<textarea name="detail" rows="4" required></textarea></label>
+    <p>يُجهز نص بلاغ للنسخ أو التنزيل فقط — لا يُرسل تلقائيًا ولا يتضمن بيانات محلك أو مفتاحك.</p>
+    <p><button type="submit" class="primary">تجهيز نص البلاغ</button>
+    <button type="button" id="bugCopy">نسخ البلاغ</button>
+    <button type="button" id="bugDownload">تنزيل البلاغ</button></p>
+    <textarea id="bugText" rows="8" readonly placeholder="سيظهر نص البلاغ هنا"></textarea>
+  </form>
 </section>
 </main>
 <div id="onboarding" class="modal" hidden><div class="modalCard" role="dialog" aria-modal="true" aria-labelledby="onboardTitle">
