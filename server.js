@@ -161,24 +161,25 @@ app.post('/api/generate', rateLimitMiddleware, async (req, res) => {
       3) خطوات تنفيذية (90 يوم): خطوات مقسمة حسب الأسابيع أو الأهداف.
     `;
 
-    const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
-    if (!GEMINI_API_KEY) {
-      console.warn('GEMINI_API_KEY غير مضبوط في متغيرات البيئة.');
+    const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY || '';
+    if (!OPENROUTER_API_KEY) {
+      console.warn('OPENROUTER_API_KEY غير مضبوط في متغيرات البيئة.');
       return res.status(500).json({ error: 'Server misconfiguration: API key missing.' });
     }
 
-    const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${GEMINI_API_KEY}`;
+    const API_URL = 'https://openrouter.ai/api/v1/chat/completions';
 
     const payload = {
-      contents: [{ parts: [{ text: promptText }] }],
-      generationConfig: { maxOutputTokens: 1200, temperature: 0.7 }
+      model: process.env.OPENROUTER_MODEL || 'meta-llama/llama-3.3-70b-instruct:free',
+      messages: [{ role: 'user', content: promptText }],
+      max_tokens: 1600, temperature: 0.7
     };
 
     let aiResp;
     try {
       aiResp = await fetchWithRetry(API_URL, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + OPENROUTER_API_KEY },
         body: JSON.stringify(payload)
       }, 2, 800, 25000);
     } catch (err) {
@@ -195,7 +196,7 @@ app.post('/api/generate', rateLimitMiddleware, async (req, res) => {
       return res.status(502).json({ error: 'Invalid AI response format', details: txt || err.message });
     }
 
-    let fullText = '';
+    let fullText = (aiJson.choices && aiJson.choices[0] && aiJson.choices[0].message && aiJson.choices[0].message.content) || '';
     if (aiJson.candidates && Array.isArray(aiJson.candidates) && aiJson.candidates[0]) {
       try {
         fullText = aiJson.candidates[0].content.parts[0].text || aiJson.candidates[0].text || '';
