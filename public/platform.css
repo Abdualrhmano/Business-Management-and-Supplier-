@@ -622,3 +622,16 @@ html[data-theme="light"] .badge-gold{color:#92400e}html[data-theme="light"] .day
 .scenario-table thead th{background:var(--surface-2)}
 .scenario-table td.best{color:var(--ok);font-weight:900;background:var(--ok-bg)}
 .scenario-table .delta{display:block;font-size:.82rem;color:var(--muted);font-weight:600}
+
+/* شريط التبويبات قابل للسحب: فأرة ولمس مع زخم، وإعادة ترتيب بالضغط المطول */
+.tabbar{cursor:grab;touch-action:pan-y;-webkit-touch-callout:none}
+.tabbar a{-webkit-user-drag:none;user-select:none;-webkit-user-select:none}
+.tabbar.dragging{cursor:grabbing;scroll-behavior:auto;scroll-snap-type:none}
+.tabbar.dragging a{pointer-events:none}
+.tabbar.momentum{scroll-behavior:auto;scroll-snap-type:none}
+.tabbar a.reorder-lift{position:relative;z-index:4;color:#fff;background:linear-gradient(135deg,rgba(34,211,238,.45),rgba(139,92,246,.55));border:1px solid var(--a);box-shadow:0 10px 26px rgba(0,0,0,.45);transform:scale(1.06)}
+.tabbar.reorder-mode{cursor:grabbing;scroll-snap-type:none}
+.tabbar-reset{position:absolute;top:calc(100% + 6px);inset-inline-end:8px;z-index:3;padding:6px 12px;border-radius:999px;border:1px solid var(--line-strong);background:var(--glass-strong);color:var(--muted);font:inherit;font-size:.82rem;font-weight:700;cursor:pointer;box-shadow:var(--shadow-sm)}
+.tabbar-reset[hidden]{display:none}
+.tabbar-reset:hover{color:var(--text);border-color:var(--a)}
+@media(prefers-reduced-motion:reduce){.tabbar a.reorder-lift{transform:none}}

@@ -996,13 +996,49 @@
 })();
 
 
-// ===== أزرار تمرير شريط التبويبات: تظهر فقط عند وجود المزيد في كل اتجاه =====
+// ===== شريط التبويبات: أزرار تمرير + سحب فأرة/لمس بزخم + إعادة ترتيب بالضغط المطول =====
 (function () {
   'use strict';
   const bar = document.getElementById('tabbar');
   const prev = document.getElementById('tabbarPrev');
   const next = document.getElementById('tabbarNext');
+  const resetBtn = document.getElementById('tabbarReset');
+  const live = document.getElementById('tabbarLive');
   if (!bar || !prev || !next) return;
+  const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const ORDER_KEY = 'platform-tab-order';
+  const DRAG_THRESHOLD = 6;      // بكسل قبل اعتبار الحركة سحبًا لا نقرة
+  const LONG_PRESS_MS = 500;     // ضغط مطول لإعادة الترتيب
+  const tabs = () => Array.from(bar.querySelectorAll('a[data-tab]'));
+  const defaultOrder = tabs().map(a => a.dataset.tab);
+  function announce(msg) { if (live) live.textContent = msg; }
+
+  // ترتيب محفوظ محليًا: معروف فقط، والجديد يُلحق بترتيبه الافتراضي، والرئيسية مثبّتة أولًا
+  function applyOrder(order) {
+    const known = order.filter(id => defaultOrder.includes(id));
+    const full = ['home'].concat(known.filter(id => id !== 'home'),
+      defaultOrder.filter(id => id !== 'home' && !known.includes(id)));
+    const byId = {}; tabs().forEach(a => { byId[a.dataset.tab] = a; });
+    full.forEach(id => bar.appendChild(byId[id]));
+    return full;
+  }
+  let customOrder = false;
+  try {
+    const saved = JSON.parse(localStorage.getItem(ORDER_KEY) || 'null');
+    if (Array.isArray(saved) && saved.length) {
+      const full = applyOrder(saved);
+      customOrder = full.join() !== defaultOrder.join();
+    }
+  } catch (_) {}
+  function syncReset() { if (resetBtn) resetBtn.hidden = !customOrder; }
+  syncReset();
+  if (resetBtn) resetBtn.addEventListener('click', () => {
+    applyOrder(defaultOrder);
+    customOrder = false;
+    try { localStorage.removeItem(ORDER_KEY); } catch (_) {}
+    syncReset(); update(); announce('رجع ترتيب التبويبات للافتراضي');
+  });
+
   // نموذج تمرير RTL: Chrome/Firefox سالب، Safari موجب متناقص؛ نكشفه مرة واحدة
   let negativeModel = true;
   if (bar.scrollWidth > bar.clientWidth) {
@@ -1018,12 +1054,164 @@
     next.hidden = pos >= max - 4;
   }
   // نحو النهاية في RTL دائمًا دلتا سالبة في النموذجين
-  prev.addEventListener('click', () => bar.scrollBy({ left: 260, behavior: 'smooth' }));
-  next.addEventListener('click', () => bar.scrollBy({ left: -260, behavior: 'smooth' }));
+  prev.addEventListener('click', () => { stopMomentum(); bar.scrollBy({ left: 260, behavior: 'smooth' }); });
+  next.addEventListener('click', () => { stopMomentum(); bar.scrollBy({ left: -260, behavior: 'smooth' }); });
   bar.addEventListener('scroll', update, { passive: true });
   window.addEventListener('resize', update);
   window.TawwarTabbarScroll = update;
   update();
+  const activeTab = bar.querySelector('a.active');
+  if (activeTab) requestAnimationFrame(() => activeTab.scrollIntoView({ inline: 'nearest', block: 'nearest' }));
+
+  // ===== زخم بعد إفلات السحب =====
+  let momentumRaf = 0;
+  function stopMomentum() {
+    if (momentumRaf) cancelAnimationFrame(momentumRaf);
+    momentumRaf = 0;
+    bar.classList.remove('momentum');
+  }
+  function startMomentum(velocity) { // بكسل/مللي ثانية في اتجاه scrollLeft
+    stopMomentum();
+    if (reducedMotion || Math.abs(velocity) < 0.05) return;
+    bar.classList.add('momentum');
+    let v = velocity, last = performance.now();
+    const step = now => {
+      const dt = Math.min(50, now - last); last = now;
+      bar.scrollLeft += v * dt;
+      v *= Math.pow(0.95, dt / 16.7); // احتكاك
+      if (Math.abs(v) > 0.02) momentumRaf = requestAnimationFrame(step);
+      else stopMomentum();
+    };
+    momentumRaf = requestAnimationFrame(step);
+  }
+
+  // ===== سحب بالفأرة واللمس + ضغط مطول لإعادة الترتيب =====
+  let drag = null;         // حالة المؤشر الحالي
+  let suppressClick = false;
+  bar.addEventListener('dragstart', e => e.preventDefault());
+  bar.addEventListener('contextmenu', e => { if (drag && drag.reordering) e.preventDefault(); });
+  bar.addEventListener('click', e => {
+    if (suppressClick) { e.preventDefault(); e.stopPropagation(); suppressClick = false; }
+  }, true);
+
+  bar.addEventListener('pointerdown', e => {
+    if (e.button != null && e.button !== 0) return;
+    stopMomentum();
+    const tab = e.target.closest ? e.target.closest('a[data-tab]') : null;
+    drag = {
+      id: e.pointerId, startX: e.clientX, startY: e.clientY,
+      startScroll: bar.scrollLeft, lastX: e.clientX, lastT: performance.now(),
+      velocity: 0, moved: false, tab: tab, reordering: false, timer: 0
+    };
+    if (tab && tab.dataset.tab !== 'home') {
+      drag.timer = setTimeout(() => {
+        if (!drag || drag.moved) return;
+        drag.reordering = true;
+        bar.classList.add('reorder-mode');
+        tab.classList.add('reorder-lift');
+        try { bar.setPointerCapture(drag.id); } catch (_) {}
+        if (navigator.vibrate) navigator.vibrate(15);
+        announce('وضع إعادة الترتيب: اسحب التبويب لمكانه الجديد ثم أفلت');
+      }, LONG_PRESS_MS);
+    }
+  });
+
+  bar.addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const dx = e.clientX - drag.startX;
+    if (drag.reordering) {
+      e.preventDefault();
+      reorderMove(e.clientX);
+      return;
+    }
+    if (!drag.moved && Math.abs(dx) > DRAG_THRESHOLD) {
+      drag.moved = true;
+      clearTimeout(drag.timer);
+      bar.classList.add('dragging');
+      try { bar.setPointerCapture(drag.id); } catch (_) {}
+    }
+    if (drag.moved) {
+      e.preventDefault();
+      bar.scrollLeft = drag.startScroll - dx; // صالحة لنموذجي RTL معًا
+      const now = performance.now(), dt = now - drag.lastT;
+      if (dt > 0) drag.velocity = -(e.clientX - drag.lastX) / dt;
+      drag.lastX = e.clientX; drag.lastT = now;
+    }
+  });
+
+  function reorderMove(clientX) {
+    const el = drag.tab;
+    // تمرير تلقائي قرب الطرفين أثناء إعادة الترتيب
+    const rect = bar.getBoundingClientRect();
+    if (clientX < rect.left + 48) bar.scrollLeft -= 8; // نحو النهاية يسارًا في RTL
+    else if (clientX > rect.right - 48) bar.scrollLeft += 8;
+    const siblings = tabs().filter(a => a !== el && a.dataset.tab !== 'home');
+    let placed = false;
+    for (const sib of siblings) {
+      const r = sib.getBoundingClientRect();
+      if (clientX > r.left + r.width / 2) { // بصريًا يمين منتصف الشقيق = قبله في RTL
+        if (el.nextElementSibling !== sib) bar.insertBefore(el, sib);
+        placed = true;
+        break;
+      }
+    }
+    if (!placed && bar.lastElementChild !== el) bar.appendChild(el);
+  }
+
+  function endDrag(e, cancelled) {
+    if (!drag || (e && e.pointerId !== drag.id)) return;
+    clearTimeout(drag.timer);
+    const wasReordering = drag.reordering, wasMoved = drag.moved, tab = drag.tab;
+    const velocity = (performance.now() - drag.lastT > 80) ? 0 : drag.velocity; // إمساك ساكن قبل الإفلات = لا زخم
+    drag = null;
+    bar.classList.remove('dragging', 'reorder-mode');
+    if (tab) tab.classList.remove('reorder-lift');
+    if (wasReordering) {
+      suppressClick = true;
+      const order = tabs().map(a => a.dataset.tab);
+      customOrder = order.join() !== defaultOrder.join();
+      try {
+        if (customOrder) localStorage.setItem(ORDER_KEY, JSON.stringify(order));
+        else localStorage.removeItem(ORDER_KEY);
+      } catch (_) {}
+      syncReset(); update();
+      announce(customOrder ? 'اتحفظ ترتيب التبويبات الجديد على جهازك' : 'الترتيب كما هو الافتراضي');
+    } else if (wasMoved) {
+      suppressClick = true; // الإفلات بعد سحب لا يفعّل نقرة تبويب
+      if (!cancelled) startMomentum(velocity);
+    }
+    setTimeout(() => { suppressClick = false; }, 350);
+  }
+  bar.addEventListener('pointerup', e => endDrag(e, false));
+  bar.addEventListener('pointercancel', e => endDrag(e, true));
+
+  // عجلة فأرة أفقية (أو Shift+عجلة) تمرّر الشريط، والرأسية تبقى للصفحة
+  bar.addEventListener('wheel', e => {
+    const horizontal = Math.abs(e.deltaX) > Math.abs(e.deltaY);
+    if (!horizontal && !e.shiftKey) return;
+    if (bar.scrollWidth <= bar.clientWidth) return;
+    e.preventDefault();
+    stopMomentum();
+    const delta = horizontal ? e.deltaX : e.deltaY;
+    bar.scrollLeft -= delta * (e.deltaMode === 1 ? 16 : 1);
+  }, { passive: false });
+
+  // أسهم لوحة المفاتيح بين التبويبات (RTL: اليسار = التالي بصريًا)
+  bar.addEventListener('keydown', e => {
+    const list = tabs();
+    const current = document.activeElement;
+    const i = list.indexOf(current);
+    if (i < 0) return;
+    let j = null;
+    if (e.key === 'ArrowLeft') j = Math.min(list.length - 1, i + 1);
+    else if (e.key === 'ArrowRight') j = Math.max(0, i - 1);
+    else if (e.key === 'Home') j = 0;
+    else if (e.key === 'End') j = list.length - 1;
+    if (j == null) return;
+    e.preventDefault();
+    list[j].focus();
+    list[j].scrollIntoView({ inline: 'nearest', block: 'nearest' });
+  });
 })();
 
 

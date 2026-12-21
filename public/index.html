@@ -13,7 +13,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <script>try{var __t=localStorage.getItem('platform-theme');if(__t==='light'||__t==='dark')document.documentElement.dataset.theme=__t;}catch(e){}</script>
-<link rel="stylesheet" href="platform.css?v=dash2">
+<link rel="stylesheet" href="platform.css?v=drag1">
 </head>
 <body>
 <a class="skip-link" href="#/pricing">تخطَّ إلى حاسبة التسعير</a>
@@ -156,23 +156,25 @@
       <strong id="viewTitle"></strong>
     </div>
     <div class="tabbar-wrap">
-    <nav class="tabbar" id="tabbar" aria-label="وجهات المنصة">
-      <a href="#/" data-tab="home"><svg class="ui-icon ui-icon-sm" aria-hidden="true" focusable="false"><use href="#ic-home"></use></svg><span>الرئيسية</span></a>
-      <a href="#/report" data-tab="report"><svg class="ui-icon ui-icon-sm" aria-hidden="true" focusable="false"><use href="#ic-report"></use></svg><span>التقرير</span></a>
-      <a href="#/pricing" data-tab="pricing"><svg class="ui-icon ui-icon-sm" aria-hidden="true" focusable="false"><use href="#ic-calc"></use></svg><span>التسعير</span></a>
-      <a href="#/messages" data-tab="messages"><svg class="ui-icon ui-icon-sm" aria-hidden="true" focusable="false"><use href="#ic-message"></use></svg><span>الرسائل</span></a>
-      <a href="#/week" data-tab="week"><svg class="ui-icon ui-icon-sm" aria-hidden="true" focusable="false"><use href="#ic-calendar"></use></svg><span>الأسبوع</span></a>
-      <a href="#/weekly" data-tab="weekly"><svg class="ui-icon ui-icon-sm" aria-hidden="true" focusable="false"><use href="#ic-chart"></use></svg><span>التسجيل</span></a>
-      <a href="#/tools" data-tab="tools"><svg class="ui-icon ui-icon-sm" aria-hidden="true" focusable="false"><use href="#ic-tools"></use></svg><span>الأدوات</span></a>
-      <a href="#/profile" data-tab="profile"><svg class="ui-icon ui-icon-sm" aria-hidden="true" focusable="false"><use href="#ic-user"></use></svg><span>ملفي</span></a>
-      <a href="#/model" data-tab="model"><svg class="ui-icon ui-icon-sm" aria-hidden="true" focusable="false"><use href="#ic-bot"></use></svg><span>نموذجي</span></a>
-      <a href="#/data" data-tab="data"><svg class="ui-icon ui-icon-sm" aria-hidden="true" focusable="false"><use href="#ic-download"></use></svg><span>بياناتي</span></a>
-      <a href="#/decisions" data-tab="decisions"><svg class="ui-icon ui-icon-sm" aria-hidden="true" focusable="false"><use href="#ic-check"></use></svg><span>قراراتي</span></a>
-      <a href="#/trial" data-tab="trial"><svg class="ui-icon ui-icon-sm" aria-hidden="true" focusable="false"><use href="#ic-timer"></use></svg><span>تجربة</span></a>
-      <a href="#/advanced" data-tab="advanced"><svg class="ui-icon ui-icon-sm" aria-hidden="true" focusable="false"><use href="#ic-settings"></use></svg><span>متقدم</span></a>
+    <nav class="tabbar" id="tabbar" aria-label="وجهات المنصة — اسحب للتمرير، واضغط مطولًا على تبويب لإعادة ترتيبه" title="اسحب للتمرير — اضغط مطولًا على تبويب لإعادة ترتيبه">
+      <a href="#/" data-tab="home" draggable="false"><svg class="ui-icon ui-icon-sm" aria-hidden="true" focusable="false"><use href="#ic-home"></use></svg><span>الرئيسية</span></a>
+      <a href="#/report" data-tab="report" draggable="false"><svg class="ui-icon ui-icon-sm" aria-hidden="true" focusable="false"><use href="#ic-report"></use></svg><span>التقرير</span></a>
+      <a href="#/pricing" data-tab="pricing" draggable="false"><svg class="ui-icon ui-icon-sm" aria-hidden="true" focusable="false"><use href="#ic-calc"></use></svg><span>التسعير</span></a>
+      <a href="#/messages" data-tab="messages" draggable="false"><svg class="ui-icon ui-icon-sm" aria-hidden="true" focusable="false"><use href="#ic-message"></use></svg><span>الرسائل</span></a>
+      <a href="#/week" data-tab="week" draggable="false"><svg class="ui-icon ui-icon-sm" aria-hidden="true" focusable="false"><use href="#ic-calendar"></use></svg><span>الأسبوع</span></a>
+      <a href="#/weekly" data-tab="weekly" draggable="false"><svg class="ui-icon ui-icon-sm" aria-hidden="true" focusable="false"><use href="#ic-chart"></use></svg><span>التسجيل</span></a>
+      <a href="#/tools" data-tab="tools" draggable="false"><svg class="ui-icon ui-icon-sm" aria-hidden="true" focusable="false"><use href="#ic-tools"></use></svg><span>الأدوات</span></a>
+      <a href="#/profile" data-tab="profile" draggable="false"><svg class="ui-icon ui-icon-sm" aria-hidden="true" focusable="false"><use href="#ic-user"></use></svg><span>ملفي</span></a>
+      <a href="#/model" data-tab="model" draggable="false"><svg class="ui-icon ui-icon-sm" aria-hidden="true" focusable="false"><use href="#ic-bot"></use></svg><span>نموذجي</span></a>
+      <a href="#/data" data-tab="data" draggable="false"><svg class="ui-icon ui-icon-sm" aria-hidden="true" focusable="false"><use href="#ic-download"></use></svg><span>بياناتي</span></a>
+      <a href="#/decisions" data-tab="decisions" draggable="false"><svg class="ui-icon ui-icon-sm" aria-hidden="true" focusable="false"><use href="#ic-check"></use></svg><span>قراراتي</span></a>
+      <a href="#/trial" data-tab="trial" draggable="false"><svg class="ui-icon ui-icon-sm" aria-hidden="true" focusable="false"><use href="#ic-timer"></use></svg><span>تجربة</span></a>
+      <a href="#/advanced" data-tab="advanced" draggable="false"><svg class="ui-icon ui-icon-sm" aria-hidden="true" focusable="false"><use href="#ic-settings"></use></svg><span>متقدم</span></a>
     </nav>
     <button class="tabbar-scroll-btn tabbar-scroll-prev" id="tabbarPrev" type="button" aria-label="تمرير التبويبات للخلف" hidden><svg class="ui-icon ui-icon-sm" aria-hidden="true" focusable="false"><use href="#ic-chevron"></use></svg></button>
     <button class="tabbar-scroll-btn tabbar-scroll-next" id="tabbarNext" type="button" aria-label="تمرير التبويبات للأمام" hidden><svg class="ui-icon ui-icon-sm" aria-hidden="true" focusable="false"><use href="#ic-chevron"></use></svg></button>
+    <button class="tabbar-reset" id="tabbarReset" type="button" hidden>إعادة ترتيب التبويبات الافتراضي</button>
+    <span class="sr-only" id="tabbarLive" role="status" aria-live="polite"></span>
     </div>
 
     <!-- ===== التسعير ===== -->
@@ -939,6 +941,6 @@
 
 <script defer src="ai-config.js"></script>
 <script defer src="platform-core.js"></script>
-<script defer src="platform.js?v=dash2"></script>
+<script defer src="platform.js?v=drag1"></script>
 </body>
 </html>
