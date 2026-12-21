@@ -8,11 +8,12 @@
 </head>
 <body>
 <header class="top">
-  <div><h1>إدارة المحل والموردين</h1><p>مخزون وفواتير وموردون وتقارير — يعمل محليًا على جهازك</p></div>
+  <div class="brand"><div id="shopLogo" class="shopLogo">م</div><div><h1 id="shopTitle">إدارة المحل والموردين</h1><p id="shopSubtitle">مخزون وفواتير وموردون وتقارير — يعمل محليًا على جهازك</p><p><span id="modeBadge" class="modeBadge"></span> <span id="exportReminder"></span></p></div></div>
   <div class="actions">
     <button id="exportBtn">تصدير نسخة</button>
     <label class="fileBtn">استيراد<input id="importFile" type="file" accept="application/json" hidden></label>
     <button id="demoBtn">بيانات تجريبية</button>
+    <button id="cleanBtn">بدء نظيف ببيانات حقيقية</button>
   </div>
 </header>
 <nav class="tabs" role="tablist">
@@ -26,6 +27,7 @@
   <button data-tab="cash">المرتجعات والخزينة</button>
   <button data-tab="reports">التقارير</button>
   <button data-tab="ai">مساعد ذكاء اصطناعي</button>
+  <button data-tab="settings">إعدادات المحل والنسخ الاحتياطي</button>
 </nav>
 <main>
 <section id="tab-dashboard" class="tab active">
@@ -208,7 +210,52 @@
     <article id="aiResult" class="aiResult" hidden></article>
   </article>
 </section>
+
+<section id="tab-settings" class="tab">
+  <form id="settingsForm" class="card form">
+    <h2>إعدادات المحل</h2>
+    <label>اسم المحل<input name="shopName" required maxlength="80"></label>
+    <label>حرف / رمز الشعار<input name="logoText" maxlength="3"></label>
+    <label>صورة شعار صغيرة من جهازك<input name="logoFile" type="file" accept="image/*"></label>
+    <label>العنوان<input name="address" maxlength="160"></label>
+    <label>الهاتف<input name="phone" inputmode="tel" maxlength="40"></label>
+    <label>العملة<select name="currency">
+      <option value="EGP">جنيه مصري (ج.م)</option><option value="SAR">ريال سعودي (ر.س)</option>
+      <option value="AED">درهم إماراتي (د.إ)</option><option value="KWD">دينار كويتي (د.ك)</option>
+      <option value="QAR">ريال قطري (ر.ق)</option><option value="USD">دولار ($)</option><option value="EUR">يورو (€)</option>
+    </select></label>
+    <label>ضريبة افتراضية %<input name="taxRate" type="number" min="0" max="100" step="0.01"></label>
+    <label>خصم افتراضي<input name="defaultDiscount" type="number" min="0" step="0.01"></label>
+    <label>بادئة رقم الفاتورة<input name="invoicePrefix" maxlength="12" placeholder="INV-"></label>
+    <button class="primary">حفظ الإعدادات</button>
+    <button type="button" id="removeLogo">إزالة صورة الشعار</button>
+  </form>
+  <article class="card">
+    <h2>النسخ الاحتياطي المحلي التلقائي</h2>
+    <p>تُحفظ لقطات تلقائية محدودة (آخر 5) في هذا المتصفح مع التاريخ والحجم وبصمة سلامة. الاستعادة تتحقق من البصمة وتأخذ نسخة من الحالي قبل الاستبدال. النسخ المحلي لا يغني عن تصدير JSON خارجي دوريًا.</p>
+    <p id="backupStatus" role="status"></p>
+    <button type="button" id="backupNow">أخذ لقطة الآن</button>
+    <div id="backupRows"></div>
+  </article>
+  <article class="card">
+    <h2>وضع البيانات</h2>
+    <p id="modeText"></p>
+    <p>البيانات التجريبية للتجربة فقط ولا تختلط ببدء نظيف: زر «بدء نظيف» يأخذ لقطة احتياطية أولًا ثم يمسح الصفوف ويبدأ بوضع حقيقي فارغ مع بقاء إعدادات المحل.</p>
+  </article>
+</section>
 </main>
+<div id="onboarding" class="modal" hidden><div class="modalCard" role="dialog" aria-modal="true" aria-labelledby="onboardTitle">
+  <h2 id="onboardTitle">أهلًا بك في إدارة محلك</h2>
+  <ol>
+    <li>اضبط اسم المحل والعملة والضريبة من «إعدادات المحل».</li>
+    <li>أضف مورديك ومنتجاتك بمخزونها الافتتاحي.</li>
+    <li>أصدر فاتورة بيع — المخزون والخزينة يتحدثان تلقائيًا بحركات مسجلة.</li>
+    <li>صدّر نسخة JSON خارجية أسبوعيًا؛ اللقطات المحلية وحدها لا تكفي عند فقدان الجهاز.</li>
+  </ol>
+  <p>أنت الآن في وضع تجريبي ببيانات مثال. جرّب بحرية، ثم اضغط «بدء نظيف» لبدء بيانات محلك الحقيقية.</p>
+  <button id="onboardDone" class="primary">فهمت، ابدأ</button>
+</div></div>
+<section id="printInvoice" aria-hidden="true"></section>
 <p id="toast" role="status"></p>
 <script src="shop-core.js"></script>
 <script src="shop.js"></script>

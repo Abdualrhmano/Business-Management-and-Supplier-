@@ -49,7 +49,7 @@ let ledger = core.migrateState({
   products: [{ id:'a', name:'سكر', stock:10, minStock:2, cost:30, price:40 },
              { id:'b', name:'شاي', stock:0, minStock:1, cost:50, price:70 }]
 });
-assert.strictEqual(ledger.schemaVersion, 3);
+assert.strictEqual(ledger.schemaVersion, 4);
 assert.strictEqual(ledger.movements.length, 1); // opening only for stocked product
 assert.strictEqual(ledger.movements[0].type, 'opening');
 assert.strictEqual(core.rebuildStock(ledger.movements, 'a'), 10);
@@ -105,7 +105,7 @@ assert.throws(() => core.cancelPurchase(shop2, 'pur9'), /سالبًا/);
 
 // Validation + export: schemaVersion present, no key material, bad data rejected.
 const exported = core.exportState(ledger);
-assert.strictEqual(exported.schemaVersion, 3);
+assert.strictEqual(exported.schemaVersion, 4);
 assert.ok(exported.exportedAt);
 assert.ok(!JSON.stringify(exported).includes('sk-or'));
 assert.ok(core.validateState({ products: [] }).length > 0);
@@ -125,7 +125,7 @@ let w2 = core.migrateState({
   purchases: [{ id:'pur1', supplierId:'s1', productId:'a', productName:'سكر', qty:10,
     unitCost:30, total:300, paid:100, date:'2026-12-18T10:00:00Z' }]
 });
-assert.strictEqual(w2.schemaVersion, 3);
+assert.strictEqual(w2.schemaVersion, 4);
 // Migration seeded cash entries for already-paid amounts; opening balance reconciles.
 assert.strictEqual(core.cashSummary(w2.payments).inflow, 100);
 assert.strictEqual(core.cashSummary(w2.payments).outflow, 100);
@@ -178,17 +178,17 @@ assert.strictEqual(core.balancesReport(w2).allMatch, true);
 
 // Manual expense + cash flow by category/period.
 w2 = core.addCashEntry(w2, { direction:'out', category:'إيجار', amount:500, method:'نقدي',
-  date:'2026-12-19T12:00:00Z', note:'إيجار المحل' });
+  date:new Date().toISOString(), note:'إيجار المحل' });
 const cash = core.cashSummary(w2.payments);
 assert.strictEqual(cash.byCategory['إيجار'].out, 500);
 assert.strictEqual(cash.inflow, 120); // 100 initial + 20 collection
 assert.strictEqual(cash.net, cash.inflow - cash.outflow);
-assert.strictEqual(core.cashSummary(w2.payments, '2026-12-19', '2026-12-19').count >= 3, true);
+assert.strictEqual(core.cashSummary(w2.payments, new Date().toISOString().slice(0,10), new Date().toISOString().slice(0,10)).count >= 3, true);
 assert.throws(() => core.addCashEntry(w2, { direction:'out', category:'إيجار', amount:0 }), /أكبر من صفر/);
 
 // Export carries schema 3, returns/payments, and no key material.
 const w2export = core.exportState(w2);
-assert.strictEqual(w2export.schemaVersion, 3);
+assert.strictEqual(w2export.schemaVersion, 4);
 assert.strictEqual(w2export.returns.length, 2);
 assert.ok(w2export.payments.length >= 6);
 assert.ok(!JSON.stringify(w2export).includes('sk-or'));
@@ -198,3 +198,50 @@ const w2again = core.migrateState(JSON.parse(JSON.stringify(w2export)));
 assert.strictEqual(w2again.returns.length, 2);
 assert.strictEqual(core.balancesReport(w2again).allMatch, true);
 console.log('shop-core week2 returns/cash: passed');
+
+// --- Week 3: settings, currency, sequence label, backups, demo/real ---
+let w3 = core.migrateState({ suppliers:[], customers:[], purchases:[], invoices:[], products:[],
+  settings:{ shopName:'محل النور', currency:'SAR', taxRate:15, defaultDiscount:10, invoicePrefix:'فاتورة-', apiKey:'sk-or-secret' } });
+assert.strictEqual(w3.schemaVersion, 4);
+assert.strictEqual(w3.settings.currency, 'SAR');
+assert.strictEqual(core.currencySymbol(w3.settings), 'ر.س');
+assert.strictEqual(core.invoiceLabel(w3.settings, 1001), 'فاتورة-1001');
+assert.strictEqual(w3.dataMode, 'real');
+assert.ok(!JSON.stringify(core.exportState(w3)).includes('sk-or'), 'settings must not carry keys');
+assert.strictEqual(core.normalizeSettings({ currency:'XXX', taxRate:999 }).currency, 'EGP');
+assert.strictEqual(core.normalizeSettings({ taxRate:999 }).taxRate, 100);
+assert.strictEqual(core.normalizeSettings({ logoImage:'https://evil.example/x.png' }).logoImage, '');
+assert.ok(core.normalizeSettings({ logoImage:'data:image/png;base64,AAAA' }).logoImage.startsWith('data:image/'));
+// Schema 3 data migrates to 4 keeping rows and gaining defaults.
+const w3old = core.migrateState(JSON.parse(JSON.stringify(core.exportState(w2))));
+assert.strictEqual(w3old.schemaVersion, 4);
+assert.strictEqual(w3old.returns.length, 2);
+assert.strictEqual(w3old.settings.shopName, 'إدارة المحل والموردين');
+// Backup snapshot: counts, size, checksum restore, tamper rejection, pruning.
+const snap = core.createBackupSnapshot(w2, '2026-12-19T21:00:00Z');
+assert.strictEqual(snap.counts.returns, 2);
+assert.ok(snap.sizeBytes > 100 && snap.checksum);
+assert.strictEqual(core.restoreBackup(snap).invoices.length, 1);
+const tampered = JSON.parse(JSON.stringify(snap)); tampered.data.invoices = [];
+assert.throws(() => core.restoreBackup(tampered), /بصمة/);
+assert.ok(!JSON.stringify(snap).includes('sk-or'));
+const many = Array.from({length:8},(_,i)=>({ id:'b'+i, createdAt:`2026-12-${10+i}T00:00:00Z`, data:{} }));
+assert.strictEqual(core.pruneBackups(many, 5).length, 5);
+assert.strictEqual(core.pruneBackups(many, 5)[0].id, 'b7');
+assert.strictEqual(core.shouldAutoBackup('', '2026-12-19T21:01:00Z'), true);
+assert.strictEqual(core.shouldAutoBackup('2026-12-19T21:00:30Z', '2026-12-19T21:01:00Z'), false);
+assert.strictEqual(core.exportReminderDue('', '2026-12-19T21:00:00Z'), true);
+assert.strictEqual(core.exportReminderDue('2026-12-19T00:00:00Z', '2026-12-19T21:00:00Z'), false);
+assert.strictEqual(core.exportReminderDue('2026-12-01T00:00:00Z', '2026-12-19T21:00:00Z'), true);
+// Import integrity + clean real start keeps settings, drops demo rows.
+const imp = core.parseImport(JSON.stringify(core.exportState(w2)));
+assert.strictEqual(imp.counts.invoices, 1);
+assert.ok(imp.checksum);
+assert.throws(() => core.parseImport('{not json'), /JSON/);
+assert.throws(() => core.parseImport('{"products":[{"id":"x","name":"","stock":-1}]}'));
+const clean = core.cleanStartState(w3);
+assert.strictEqual(clean.dataMode, 'real');
+assert.strictEqual(clean.products.length, 0);
+assert.strictEqual(clean.settings.shopName, 'محل النور');
+assert.strictEqual(clean.seq, 1001);
+console.log('shop-core week3 settings/backups: passed');

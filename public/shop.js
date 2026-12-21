@@ -1,7 +1,9 @@
 'use strict';
 const KEY = 'shop-manager-v1';
 const $ = (s) => document.querySelector(s);
-const money = (v) => new Intl.NumberFormat('ar-EG', { style: 'currency', currency: 'EGP' }).format(Number(v) || 0);
+const money = (v) => { try { return new Intl.NumberFormat('ar-EG', { style:'currency', currency: state.settings.currency }).format(Number(v)||0); }
+  catch (_) { return (Number(v)||0).toLocaleString('ar-EG') + ' ' + ShopCore.currencySymbol(state.settings); } };
+const invLabel = (n) => ShopCore.invoiceLabel(state.settings, n);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid = (prefix='id') => ShopCore.makeId(prefix);
 let loadWarning = '';
@@ -21,7 +23,7 @@ function demo() {
       p('زيت 1 لتر', 'SKU-003', 'مواد غذائية', s2, 68, 85, 0, 6),
       p('شاي 250 جم', 'SKU-004', 'مشروبات', s2, 55, 72, 30, 8)
     ],
-    invoices: [], customers: [], purchases: [], movements: [], returns: [], payments: [], seq: 1001, returnSeq: 5001
+    invoices: [], customers: [], purchases: [], movements: [], returns: [], payments: [], seq: 1001, returnSeq: 5001, dataMode:'demo', settings:{ shopName:'محل تجريبي', logoText:'م', currency:'EGP', taxRate:0, defaultDiscount:0, invoicePrefix:'INV-', onboarded:false }
   };
 }
 function load() {
@@ -35,10 +37,21 @@ function load() {
   }
   return ShopCore.migrateState(demo());
 }
+const BACKUP_KEY = KEY + '-auto-backups', META_KEY = KEY + '-meta';
+function readBackups() { try { return ShopCore.pruneBackups(JSON.parse(localStorage.getItem(BACKUP_KEY) || '[]'), 5); } catch (_) { return []; } }
+function writeBackups(list) { try { localStorage.setItem(BACKUP_KEY, JSON.stringify(ShopCore.pruneBackups(list, 5))); return true; } catch (_) { return false; } }
+function takeBackup(reason='تلقائية') {
+  const snap = ShopCore.createBackupSnapshot(state); snap.reason = reason;
+  const ok = writeBackups([snap, ...readBackups()]);
+  if (ok) { try { const m = JSON.parse(localStorage.getItem(META_KEY)||'{}'); m.lastBackupAt = snap.createdAt; localStorage.setItem(META_KEY, JSON.stringify(m)); } catch(_){} }
+  return ok ? snap : null;
+}
+function meta() { try { return JSON.parse(localStorage.getItem(META_KEY) || '{}'); } catch (_) { return {}; } }
 function save() {
   const errors = ShopCore.validateState(state);
   if (errors.length) { toast('لم يُحفظ: ' + errors[0]); render(); return false; }
-  try { localStorage.setItem(KEY, JSON.stringify({ ...state, schemaVersion: ShopCore.SCHEMA_VERSION })); }
+  try { localStorage.setItem(KEY, JSON.stringify({ ...state, schemaVersion: ShopCore.SCHEMA_VERSION }));
+    if (ShopCore.shouldAutoBackup(meta().lastBackupAt, new Date().toISOString(), 60000)) takeBackup('تلقائية بعد حفظ'); }
   catch (e) {
     toast('فشل الحفظ المحلي (قد تكون المساحة ممتلئة). صدّر نسخة JSON الآن حتى لا تضيع بياناتك.');
     render(); return false;
@@ -232,17 +245,26 @@ window.removeInvoice = (id) => {
 
 ['supplierSearch','productSearch','stockFilter','invoiceSearch','customerSearch','reportFrom','reportTo','movementProduct','movementType','cashDirection','cashSearch'].forEach(id =>
   document.getElementById(id).addEventListener('input', render));
-$('#demoBtn').addEventListener('click', () => { if (confirm('استبدال البيانات الحالية ببيانات تجريبية؟')) { state = ShopCore.migrateState(demo()); $('#invoiceLines').innerHTML = ''; addLine(); save(); } });
+$('#demoBtn').addEventListener('click', () => { if (confirm('استبدال البيانات الحالية ببيانات تجريبية؟ ستؤخذ لقطة احتياطية من الحالي أولًا.')) { takeBackup('قبل البيانات التجريبية'); state = ShopCore.migrateState(demo()); $('#invoiceLines').innerHTML = ''; addLine(); save(); } });
+$('#cleanBtn').addEventListener('click', () => {
+  if (!confirm('بدء نظيف ببيانات حقيقية فارغة؟ ستؤخذ لقطة احتياطية من الحالي أولًا وتبقى إعدادات المحل.')) return;
+  if (!confirm('تأكيد أخير: مسح الصفوف الحالية من العرض والبدء فارغًا؟ اللقطة الاحتياطية تبقى للاستعادة.')) return;
+  takeBackup('قبل البدء النظيف'); state = ShopCore.cleanStartState(state);
+  $('#invoiceLines').innerHTML = ''; addLine(); save(); toast('بدأت ببيانات حقيقية فارغة');
+});
 $('#exportBtn').addEventListener('click', () => {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify(ShopCore.exportState(state), null, 2)], { type: 'application/json' }));
   a.download = 'shop-backup.json'; a.click(); URL.revokeObjectURL(a.href);
+  try { const m = meta(); m.lastExportAt = new Date().toISOString(); localStorage.setItem(META_KEY, JSON.stringify(m)); } catch(_){}
+  render();
 });
 $('#importFile').addEventListener('change', async (e) => {
   try {
-    const parsed = JSON.parse(await e.target.files[0].text());
-    const d = ShopCore.migrateState(parsed); // validates + upgrades old backups
-    if (!confirm(`استبدال البيانات الحالية بنسخة مستوردة فيها ${d.products.length} منتج و${d.invoices.length} فاتورة و${d.movements.length} حركة مخزون و${d.returns.length} مرتجع و${d.payments.length} حركة مالية؟`)) return;
+    const imp = ShopCore.parseImport(await e.target.files[0].text()); // JSON + schema + integrity validation
+    const d = imp.state;
+    if (!confirm(`تحذير: سيُستبدل الحالي بنسخة مستوردة (${d.dataMode === 'demo' ? 'تجريبية' : 'حقيقية'}) فيها ${imp.counts.products} منتج و${imp.counts.invoices} فاتورة و${imp.counts.movements} حركة مخزون و${imp.counts.returns} مرتجع و${imp.counts.payments} حركة مالية. بصمة الملف ${imp.checksum}. ستؤخذ لقطة من الحالي أولًا. متابعة؟`)) return;
+    takeBackup('قبل الاستيراد');
     state = d; $('#invoiceLines').innerHTML = ''; addLine(); save(); toast('تم استيراد النسخة والتحقق منها');
   } catch (err) { toast('ملف الاستيراد غير صالح: ' + err.message); }
   e.target.value = '';
@@ -250,6 +272,39 @@ $('#importFile').addEventListener('change', async (e) => {
 $('#printReport').addEventListener('click', () => window.print());
 
 function render() {
+  const st = state.settings;
+  $('#shopTitle').textContent = st.shopName;
+  $('#shopSubtitle').textContent = [st.address, st.phone].filter(Boolean).join(' — ') || 'مخزون وفواتير وموردون وتقارير — يعمل محليًا على جهازك';
+  $('#shopLogo').innerHTML = st.logoImage ? `<img alt="شعار المحل" src="${st.logoImage}">` : esc(st.logoText);
+  const badge = $('#modeBadge');
+  badge.textContent = state.dataMode === 'demo' ? 'وضع تجريبي — بيانات مثال' : 'وضع حقيقي';
+  badge.classList.toggle('real', state.dataMode !== 'demo');
+  $('#exportReminder').textContent = ShopCore.exportReminderDue(meta().lastExportAt, new Date().toISOString(), 7)
+    ? '⚠ مر وقت دون تصدير خارجي — صدّر نسخة JSON' : '';
+  $('#modeText').textContent = state.dataMode === 'demo'
+    ? 'أنت في الوضع التجريبي: الصفوف الظاهرة بيانات مثال للتجربة.'
+    : 'أنت في الوضع الحقيقي: الصفوف الظاهرة بيانات محلك.';
+  const setForm = $('#settingsForm');
+  if (document.activeElement && !setForm.contains(document.activeElement)) {
+    setForm.shopName.value = st.shopName; setForm.logoText.value = st.logoText; setForm.address.value = st.address;
+    setForm.phone.value = st.phone; setForm.currency.value = st.currency; setForm.taxRate.value = st.taxRate;
+    setForm.defaultDiscount.value = st.defaultDiscount; setForm.invoicePrefix.value = st.invoicePrefix;
+  }
+  const backups = readBackups();
+  $('#backupStatus').textContent = backups.length
+    ? `آخر لقطة: ${new Date(backups[0].createdAt).toLocaleString('ar-EG')} — ${backups.length} لقطة محفوظة محليًا.`
+    : 'لا لقطات بعد؛ ستؤخذ أول لقطة مع أول حفظ.';
+  $('#backupRows').innerHTML = backups.map(b =>
+    `<div class="backupRow"><span>${new Date(b.createdAt).toLocaleString('ar-EG')}</span>
+     <span>${b.dataMode === 'demo' ? 'تجريبية' : 'حقيقية'}</span><span>${(b.sizeBytes/1024).toFixed(1)} KB</span>
+     <span>${b.counts.products} منتج / ${b.counts.invoices} فاتورة</span><small dir="ltr">${esc(b.checksum)}</small>
+     <span>${esc(b.reason||'')}</span>
+     <button onclick="restoreBackupById('${b.id}')">استعادة</button>
+     <button class="danger" onclick="deleteBackupById('${b.id}')">حذف اللقطة</button></div>`).join('')
+    || '<p class="empty">لا نسخ احتياطية محلية بعد.</p>';
+  const invForm = $('#invoiceForm');
+  if (!invForm.discount.value || Number(invForm.discount.value) === 0) invForm.discount.value = st.defaultDiscount;
+  if (!invForm.taxRate.value || Number(invForm.taxRate.value) === 0) invForm.taxRate.value = st.taxRate;
   const sum = ShopCore.salesSummary(state.invoices, state);
   const low = ShopCore.lowStock(state.products.filter(p => !p.archived));
   $('#kpis').innerHTML = [
@@ -261,7 +316,7 @@ function render() {
   $('#lowStock').innerHTML = low.length ? low.map(p =>
     `<p>${esc(p.name)} — المتبقي <b>${p.stock}</b> (حد التنبيه ${p.minStock})</p>`).join('') : '<p class="empty">لا تنبيهات مخزون.</p>';
   $('#recentInvoices').innerHTML = state.invoices.length ? state.invoices.slice(0, 5).map(i =>
-    `<p>فاتورة ${i.number} — ${esc(i.customer)} — ${money(i.total)}</p>`).join('') : '<p class="empty">لا فواتير بعد.</p>';
+    `<p>فاتورة ${invLabel(i.number)} — ${esc(i.customer)} — ${money(i.total)}</p>`).join('') : '<p class="empty">لا فواتير بعد.</p>';
 
   $('#productSupplier').innerHTML = '<option value="">بدون مورد</option>' + state.suppliers.map(s =>
     `<option value="${s.id}">${esc(s.name)}</option>`).join('');
@@ -286,9 +341,9 @@ function render() {
   const iq = $('#invoiceSearch').value.trim();
   $('#invoiceRows').innerHTML = state.invoices
     .filter(i => !iq || `${i.number} ${i.customer}`.includes(iq))
-    .map(i => `<tr><td>${i.number}</td><td>${new Date(i.date).toLocaleString('ar-EG')}</td><td>${esc(i.customer)}</td>
+    .map(i => `<tr><td>${esc(invLabel(i.number))}</td><td>${new Date(i.date).toLocaleString('ar-EG')}</td><td>${esc(i.customer)}</td>
       <td>${money(ShopCore.invoiceNet(state,i).effectiveTotal)}${ShopCore.invoiceNet(state,i).returned ? `<br><small>مرتجع ${money(ShopCore.invoiceNet(state,i).returned)}</small>` : ''}</td><td>${money(ShopCore.invoiceNet(state,i).paidNet)}</td><td>${money(ShopCore.invoiceNet(state,i).due)}</td><td>${money(ShopCore.invoiceNet(state,i).profit)}</td>
-      <td>${i.status === 'cancelled' ? '<span class="badge out">ملغاة</span>' : `<button class="danger" onclick="removeInvoice('${i.id}')">إلغاء بحركة عكسية</button>`}</td></tr>`).join('')
+      <td><button onclick="printInvoice('${i.id}')">طباعة</button> ${i.status === 'cancelled' ? '<span class="badge out">ملغاة</span>' : `<button class="danger" onclick="removeInvoice('${i.id}')">إلغاء بحركة عكسية</button>`}</td></tr>`).join('')
     || '<tr><td colspan="8" class="empty">لا فواتير مطابقة.</td></tr>';
 
   const cq = $('#customerSearch').value.trim();
@@ -370,7 +425,7 @@ function render() {
   $('#payPurchase').value = keepPayPur; $('#paySupplier').value = keepPaySup;
   renderReturnLines();
   $('#returnRows').innerHTML = state.returns.length ? state.returns.map(r =>
-    `<p>مرتجع ${r.number} — فاتورة ${r.invoiceNumber} — ${esc(r.customer)} — ${r.items.map(i=>`${esc(i.name)} × ${i.qty}`).join('، ')} — قيمة ${money(r.total)}${r.refund ? ` — رُد نقدًا ${money(r.refund)}` : ''}${r.reason ? ` — ${esc(r.reason)}` : ''}</p>`).join('')
+    `<p>مرتجع ${r.number} — فاتورة ${invLabel(r.invoiceNumber)} — ${esc(r.customer)} — ${r.items.map(i=>`${esc(i.name)} × ${i.qty}`).join('، ')} — قيمة ${money(r.total)}${r.refund ? ` — رُد نقدًا ${money(r.refund)}` : ''}${r.reason ? ` — ${esc(r.reason)}` : ''}</p>`).join('')
     : '<p class="empty">لا مرتجعات مسجلة.</p>';
   const cd = $('#cashDirection').value, cq2 = $('#cashSearch').value.trim();
   $('#cashRows').innerHTML = state.payments
@@ -429,6 +484,74 @@ $('#cashForm').addEventListener('submit', (e) => {
     date: d.date ? new Date(d.date + 'T12:00:00').toISOString() : undefined }); }
   catch (err) { return toast(err.message); }
   e.target.reset(); save(); toast('تم تسجيل الحركة المالية');
+});
+
+// --- Week 3: settings, backups, onboarding, printable invoice ---
+let pendingLogo = null;
+$('#settingsForm').logoFile.addEventListener('change', (e) => {
+  const file = e.target.files[0]; if (!file) return;
+  if (file.size > 150000) { toast('صورة الشعار كبيرة؛ اختر صورة أصغر من 150KB'); e.target.value=''; return; }
+  const reader = new FileReader();
+  reader.onload = () => { pendingLogo = String(reader.result || ''); toast('جاهزة — اضغط حفظ الإعدادات'); };
+  reader.readAsDataURL(file);
+});
+$('#removeLogo').addEventListener('click', () => { pendingLogo = ''; toast('ستُزال الصورة عند حفظ الإعدادات'); });
+$('#settingsForm').addEventListener('submit', (e) => {
+  e.preventDefault(); const d = formData(e.target);
+  state.settings = ShopCore.normalizeSettings({ ...state.settings, shopName:d.shopName, logoText:d.logoText,
+    logoImage: pendingLogo !== null ? pendingLogo : state.settings.logoImage,
+    address:d.address, phone:d.phone, currency:d.currency, taxRate:d.taxRate,
+    defaultDiscount:d.defaultDiscount, invoicePrefix:d.invoicePrefix });
+  pendingLogo = null;
+  const invForm = $('#invoiceForm');
+  invForm.discount.value = state.settings.defaultDiscount; invForm.taxRate.value = state.settings.taxRate;
+  save(); toast('حُفظت إعدادات المحل وانعكست على الواجهة والفواتير');
+});
+$('#backupNow').addEventListener('click', () => {
+  const snap = takeBackup('يدوية');
+  render(); toast(snap ? 'أُخذت لقطة احتياطية محلية الآن' : 'تعذّر حفظ اللقطة — المساحة المحلية ممتلئة، صدّر JSON');
+});
+window.restoreBackupById = (id) => {
+  const snap = readBackups().find(b => b.id === id); if (!snap) return;
+  if (!confirm(`استعادة لقطة ${new Date(snap.createdAt).toLocaleString('ar-EG')}؟ ستؤخذ لقطة من الحالي أولًا ثم يُستبدل.`)) return;
+  try { const restored = ShopCore.restoreBackup(snap); takeBackup('قبل الاستعادة'); state = restored; }
+  catch (err) { return toast(err.message); }
+  $('#invoiceLines').innerHTML = ''; addLine(); save(); toast('استُعيدت النسخة الاحتياطية بعد التحقق من بصمتها');
+};
+window.deleteBackupById = (id) => {
+  if (!confirm('حذف هذه اللقطة الاحتياطية المحلية؟')) return;
+  writeBackups(readBackups().filter(b => b.id !== id)); render();
+};
+window.printInvoice = (id) => {
+  const inv = state.invoices.find(i => i.id === id); if (!inv) return;
+  const st = state.settings, net = ShopCore.invoiceNet(state, inv);
+  const customer = state.customers.find(c => c.name === inv.customer);
+  $('#printInvoice').innerHTML = `<div class="invoiceDoc">
+    <header><div><h1>${esc(st.shopName)}</h1><p>${esc(st.address)}</p><p dir="ltr">${esc(st.phone)}</p></div>
+    <div><h2>فاتورة بيع ${esc(invLabel(inv.number))}</h2><p>${new Date(inv.date).toLocaleString('ar-EG')}</p>
+    ${inv.status === 'cancelled' ? '<p><b>ملغاة</b></p>' : ''}</div></header>
+    <p><b>العميل:</b> ${esc(inv.customer)}${customer && customer.phone ? ` — <span dir="ltr">${esc(customer.phone)}</span>` : ''}</p>
+    <table><thead><tr><th>المنتج</th><th>الكمية</th><th>سعر الوحدة</th><th>الإجمالي</th></tr></thead>
+    <tbody>${inv.items.map(it => `<tr><td>${esc(it.name)}</td><td>${it.qty}</td><td>${money(it.price)}</td><td>${money(it.qty*it.price)}</td></tr>`).join('')}</tbody></table>
+    <div class="totals">
+      <div>المجموع قبل الخصم: ${money(inv.subtotal)}</div>
+      <div>الخصم: ${money(inv.discount)}</div>
+      <div>الضريبة: ${money(inv.tax)}</div>
+      ${net.returned ? `<div>مرتجعات: ${money(net.returned)}</div>` : ''}
+      <div><b>الإجمالي المستحق: ${money(net.effectiveTotal)}</b></div>
+      <div>المدفوع: ${money(net.paidNet)}</div>
+      <div><b>المتبقي: ${money(net.due)}</b></div>
+    </div>
+    <footer>فاتورة داخلية لتنظيم المحل؛ ليست ادعاء امتثال ضريبي أو فوترة إلكترونية معتمدة.</footer>
+  </div>`;
+  document.body.classList.add('printing-invoice');
+  window.print();
+  setTimeout(() => document.body.classList.remove('printing-invoice'), 500);
+};
+if (!state.settings.onboarded) $('#onboarding').hidden = false;
+$('#onboardDone').addEventListener('click', () => {
+  state.settings = { ...state.settings, onboarded:true };
+  $('#onboarding').hidden = true; save();
 });
 
 // --- AI assistant (OpenRouter). The key lives only in this browser. ---

@@ -4,10 +4,29 @@
   root.ShopCore = api;
 })(typeof self !== 'undefined' ? self : this, function () {
   const num = (v) => Math.max(0, Number(v) || 0);
-  const SCHEMA_VERSION = 3;
+  const SCHEMA_VERSION = 4;
   const CASH_CATEGORIES = ['تحصيل عميل','دفع مورد','مرتجع مبيعات','إيجار','مرتبات','كهرباء ومياه','نقل وشحن','صيانة','تسويق','مصروف آخر','إيراد آخر'];
   const PAYMENT_METHODS = ['نقدي','تحويل بنكي','محفظة إلكترونية','بطاقة','أخرى'];
   const round2 = (v) => Math.round((Number(v)||0) * 100) / 100;
+  const CURRENCIES = { EGP:'ج.م', SAR:'ر.س', AED:'د.إ', KWD:'د.ك', QAR:'ر.ق', USD:'$', EUR:'€' };
+  const DEFAULT_SETTINGS = { shopName:'إدارة المحل والموردين', logoText:'م', logoImage:'',
+    address:'', phone:'', currency:'EGP', taxRate:0, defaultDiscount:0,
+    invoicePrefix:'INV-', onboarded:false };
+  function normalizeSettings(raw) {
+    const d = { ...DEFAULT_SETTINGS, ...(raw && typeof raw === 'object' ? raw : {}) };
+    delete d.apiKey; delete d.openRouterKey;
+    return { shopName: String(d.shopName||'').trim().slice(0,80) || DEFAULT_SETTINGS.shopName,
+      logoText: String(d.logoText||'م').trim().slice(0,3) || 'م',
+      logoImage: (typeof d.logoImage === 'string' && d.logoImage.startsWith('data:image/') && d.logoImage.length <= 200000) ? d.logoImage : '',
+      address: String(d.address||'').trim().slice(0,160), phone: String(d.phone||'').trim().slice(0,40),
+      currency: CURRENCIES[d.currency] ? d.currency : 'EGP',
+      taxRate: Math.min(100, num(d.taxRate)), defaultDiscount: num(d.defaultDiscount),
+      invoicePrefix: String(d.invoicePrefix||'INV-').trim().slice(0,12) || 'INV-',
+      onboarded: !!d.onboarded };
+  }
+  function currencySymbol(settings) { return CURRENCIES[normalizeSettings(settings).currency]; }
+  function invoiceLabel(settings, number) { return normalizeSettings(settings).invoicePrefix + number; }
+  function checksum(text) { let h=5381; const t=String(text); for(let i=0;i<t.length;i++) h=((h<<5)+h+t.charCodeAt(i))>>>0; return h.toString(16); }
   const MOVEMENT_TYPES = { opening:'رصيد افتتاحي', purchase:'شراء', sale:'بيع',
     sale_cancel:'إلغاء فاتورة بيع', purchase_cancel:'إلغاء فاتورة شراء',
     adjustment:'تسوية جرد', return:'مرتجع' };
@@ -64,6 +83,8 @@
     for (const key of ['suppliers','products','invoices','customers','purchases','movements','returns','payments'])
       if (!Array.isArray(state[key])) errors.push(`قائمة ${key} مفقودة أو غير صالحة`);
     if (errors.length) return errors;
+    if (state.settings != null && (typeof state.settings !== 'object' || Array.isArray(state.settings))) errors.push('إعدادات المحل غير صالحة');
+    if (state.dataMode != null && !['demo','real'].includes(state.dataMode)) errors.push('وضع البيانات غير معروف');
     const seen = new Set();
     for (const p of state.products) {
       if (!p.id || seen.has('p'+p.id)) errors.push('معرف منتج مكرر أو مفقود');
@@ -181,6 +202,8 @@
     state.seq = Math.max(Number(state.seq)||0, maxNumber + 1);
     const maxReturn = state.returns.reduce((m,r)=>Math.max(m, Number(r.number)||0), 5000);
     state.returnSeq = Math.max(Number(state.returnSeq)||0, maxReturn + 1);
+    state.settings = normalizeSettings(state.settings);
+    state.dataMode = ['demo','real'].includes(state.dataMode) ? state.dataMode : 'real';
     state.schemaVersion = SCHEMA_VERSION;
     delete state.apiKey; delete state.openRouterKey;
     const errors = validateState(state);
@@ -415,7 +438,7 @@
     }));
     const supplierOf = (id) => (suppliers.find(s => s.id === id) || {}).name || null;
     return {
-      currency: 'EGP',
+      currency: normalizeSettings(state.settings).currency,
       totals: { invoices: sum.count, revenue: sum.revenue, profit: sum.profit,
         customerDue: sum.due, stockValueAtCost: stockValue(products),
         supplierDue: suppliers.reduce((s, x) => s + num(x.balance), 0),
@@ -453,5 +476,48 @@
     return products.map(p => p.id === purchase.productId
       ? { ...p, stock: num(p.stock) + num(purchase.qty), cost: num(purchase.unitCost) || p.cost } : { ...p });
   }
-  return { invoiceTotals, lowStock, stockValue, canSell, applySale, salesSummary, aiSummary, buildOpenRouterRequest, applyPurchase, AI_TASKS, SCHEMA_VERSION, MOVEMENT_TYPES, CASH_CATEGORIES, PAYMENT_METHODS, makeId, createMovement, recordMovements, rebuildStock, adjustStock, validateState, migrateState, exportState, activeInvoices, cancelInvoice, cancelPurchase, createCashEntry, returnsOf, returnableQty, invoiceNet, purchaseDue, createReturn, collectPayment, paySupplier, addCashEntry, cashSummary, balancesReport };
+  // --- Week 3: settings, backups, import integrity, demo/real separation ---
+  function cleanStartState(previous) {
+    const prev = previous ? migrateState(JSON.parse(JSON.stringify(previous))) : null;
+    return migrateState({ suppliers:[], products:[], invoices:[], customers:[], purchases:[],
+      movements:[], returns:[], payments:[], seq:1001, returnSeq:5001, dataMode:'real',
+      settings:{ ...(prev ? prev.settings : {}), onboarded:true } });
+  }
+  function createBackupSnapshot(state, now) {
+    const data = exportState(state);
+    const text = JSON.stringify(data);
+    return { id: makeId('bak'), createdAt: now || new Date().toISOString(),
+      schemaVersion: SCHEMA_VERSION, dataMode: data.dataMode, sizeBytes: text.length,
+      checksum: checksum(text), counts: { products:data.products.length, invoices:data.invoices.length,
+        movements:data.movements.length, returns:data.returns.length, payments:data.payments.length },
+      data };
+  }
+  function pruneBackups(backups, max=5) {
+    return [...(backups||[])].filter(b=>b && b.id && b.data)
+      .sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, Math.max(1,max));
+  }
+  function restoreBackup(snapshot) {
+    if (!snapshot || !snapshot.data) throw new Error('لقطة النسخ الاحتياطي غير صالحة');
+    if (snapshot.checksum && checksum(JSON.stringify(snapshot.data)) !== snapshot.checksum)
+      throw new Error('بصمة النسخة الاحتياطية لا تطابق محتواها — لن تُستعاد');
+    return migrateState(JSON.parse(JSON.stringify(snapshot.data)));
+  }
+  function shouldAutoBackup(lastAt, now, intervalMs=60000) {
+    if (!lastAt) return true;
+    return (new Date(now||Date.now()).getTime() - new Date(lastAt).getTime()) >= intervalMs;
+  }
+  function exportReminderDue(lastExportAt, now, days=7) {
+    if (!lastExportAt) return true;
+    return (new Date(now||Date.now()).getTime() - new Date(lastExportAt).getTime()) >= days*86400000;
+  }
+  function parseImport(text) {
+    let parsed;
+    try { parsed = JSON.parse(String(text||'')); } catch (_) { throw new Error('الملف ليس JSON صالحًا'); }
+    const state = migrateState(parsed);
+    return { state, counts:{ products:state.products.length, invoices:state.invoices.length,
+      suppliers:state.suppliers.length, customers:state.customers.length,
+      movements:state.movements.length, returns:state.returns.length, payments:state.payments.length },
+      checksum: checksum(JSON.stringify(parsed)) };
+  }
+  return { invoiceTotals, lowStock, stockValue, canSell, applySale, salesSummary, aiSummary, buildOpenRouterRequest, applyPurchase, AI_TASKS, SCHEMA_VERSION, MOVEMENT_TYPES, CASH_CATEGORIES, PAYMENT_METHODS, makeId, createMovement, recordMovements, rebuildStock, adjustStock, validateState, migrateState, exportState, activeInvoices, cancelInvoice, cancelPurchase, createCashEntry, returnsOf, returnableQty, invoiceNet, purchaseDue, createReturn, collectPayment, paySupplier, addCashEntry, cashSummary, balancesReport, CURRENCIES, DEFAULT_SETTINGS, normalizeSettings, currencySymbol, invoiceLabel, checksum, cleanStartState, createBackupSnapshot, pruneBackups, restoreBackup, shouldAutoBackup, exportReminderDue, parseImport };
 });
