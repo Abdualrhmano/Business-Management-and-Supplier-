@@ -68,7 +68,7 @@
       <a class="task task-report" href="#/report">
         <span class="task-top"><span class="task-num">04</span><span class="task-ic" aria-hidden="true">📋</span></span>
         <h2>تقرير المشروع الكامل</h2>
-        <p>23 قسمًا بقرارات وخوارزميات: مونت كارلو ومزيج منتجات ومرونة سعر وتدفق نقدي.</p>
+        <p>23 قسمًا بقرارات وخوارزميات، ومحاكاة ملايين الاحتمالات تبحث عن أفضل خطة.</p>
         <span class="task-link">اعمل تقريري ←</span>
       </a>
       <a class="task task-weekly" href="#/weekly">
@@ -389,6 +389,33 @@
         <div class="report-pager"><button class="btn btn-ghost btn-small" id="reportPrevSec" type="button">القسم السابق</button><span id="reportSecPos" class="note"></span><button class="btn btn-ghost btn-small" id="reportNextSec" type="button">القسم التالي</button></div>
         <div id="reportOut" class="result report-out" aria-live="polite"></div>
       </article>
+      <article class="panel sim-panel" id="simPanel" aria-labelledby="simTitle">
+        <h3 id="simTitle">🔬 محاكاة ملايين الاحتمالات وبحث أفضل خطة</h3>
+        <p class="note">النظام يختبر خطتك الحالية — أو آلاف الخطط المرشحة (سعر وتسويق ومخزون ومزيج منتجات) — على ملايين السيناريوهات بصدمات مترابطة، في الخلفية دون تجميد الصفحة ودون أن تغادر بياناتك جهازك. كثرة الاحتمالات تخفض خطأ المعاينة فقط؛ دقة النتيجة الحقيقية على قد دقة أرقامك وافتراضاتك المعلنة.</p>
+        <div class="sim-controls">
+          <label>مستوى المحاكاة
+            <select id="simLevel">
+              <option value="fast">سريع — 50 ألف احتمال (بحث: ~680 ألف)</option>
+              <option value="deep">عميق — مليون احتمال (بحث: ~3.2 مليون)</option>
+              <option value="max">أقصى — 5 ملايين احتمال (بحث: ~7.1 مليون)</option>
+            </select>
+          </label>
+          <label>البذرة <small>(ثابتة = نتيجة قابلة لإعادة الإنتاج)</small><input id="simSeed" type="number" inputmode="numeric" value="42" step="1"></label>
+          <label>قوة ارتباط الصدمات <small>(0 = مستقلة، 1 = الافتراضي)</small><input id="simCorr" type="number" inputmode="decimal" value="1" min="0" max="1.5" step="0.1"></label>
+        </div>
+        <p class="note" id="simDeviceNote" role="status"></p>
+        <div class="actions">
+          <button class="btn btn-ghost" id="simRunBtn" type="button">حاكِ خطتي الحالية</button>
+          <button class="btn btn-primary" id="simSearchBtn" type="button">ابحث عن أفضل خطة</button>
+          <button class="btn btn-ghost" id="simCancelBtn" type="button" hidden>إيقاف</button>
+        </div>
+        <div class="sim-progress" id="simProgressWrap" hidden>
+          <div class="wizard-progress"><div id="simBar"></div></div>
+          <p class="note" id="simProgressText" role="status" aria-live="polite"></p>
+        </div>
+        <div id="simOut" aria-live="polite"></div>
+      </article>
+
     </section>
 
     <!-- ===== أدوات أخرى ===== -->
@@ -583,6 +610,7 @@
 
 <script src="ai-config.js"></script>
 <script src="platform-core.js"></script>
+<script src="sim-engine.js"></script>
 <script src="platform.js"></script>
 </body>
 </html>

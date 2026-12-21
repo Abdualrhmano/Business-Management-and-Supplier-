@@ -182,3 +182,66 @@ for (const marker of ['مونت كارلو', 'مزيج منتجات مقيد', '
 const secs = P.splitReportSections(algoReport);
 assert.ok(secs.length >= 24 && secs[1].title.includes('صفحة القرارات'), 'report sections split for UI nav: ' + secs.length);
 console.log('advanced-algorithms: all tests passed');
+
+// ===== محاكاة ملايين الاحتمالات وبحث أفضل خطة =====
+const S = require('../public/sim-engine.js');
+// هيستوجرام متدفق على توزيع معروف: منتظم 0..100
+const hs = S.createStreamingStats(0, 100, 1000);
+for (let i = 0; i < 100000; i++) hs.add((i + 0.5) / 1000);
+assert.ok(Math.abs(hs.percentile(0.5) - 50) < 0.2, 'histogram median uniform ' + hs.percentile(0.5));
+assert.ok(Math.abs(hs.percentile(0.1) - 10) < 0.2 && Math.abs(hs.percentile(0.9) - 90) < 0.2, 'histogram p10/p90 uniform');
+assert.ok(Math.abs(hs.cvar(0.05) - 2.5) < 0.2, 'histogram CVaR5 uniform ' + hs.cvar(0.05));
+assert.ok(Math.abs(hs.mean - 50) < 0.01 && Math.abs(hs.sd() - 28.87) < 0.1, 'welford mean/sd uniform');
+// مستويات معلنة
+assert.deepStrictEqual(S.SIM_LEVELS.map(l => l.trials), [50000, 1000000, 5000000], 'sim levels 50k/1M/5M');
+// بذرة قابلة لإعادة الإنتاج + نسب مرتبة + فاصل ثقة
+const simProj = { ...algoProj };
+const curPlan = S.currentPlan(P.normalizeProject(simProj));
+const sr1 = S.runSimulation(simProj, curPlan, { trials: 20000, seed: 42 });
+const sr2 = S.runSimulation(simProj, curPlan, { trials: 20000, seed: 42 });
+assert.deepStrictEqual(sr1, sr2, 'deep sim seeded reproducible');
+assert.ok(sr1.netP5 <= sr1.netP10 && sr1.netP10 <= sr1.netP25 && sr1.netP25 <= sr1.netP50 && sr1.netP50 <= sr1.netP75 && sr1.netP75 <= sr1.netP90 && sr1.netP90 <= sr1.netP95, 'percentiles ordered');
+assert.ok(sr1.netCvar5 <= sr1.netP5 + 1, 'CVaR below P5');
+assert.ok(sr1.lossCi95[0] <= sr1.lossProbability && sr1.lossProbability <= sr1.lossCi95[1], 'loss CI contains estimate');
+assert.ok(sr1.fillRate > 80 && sr1.fillRate <= 100, 'fill rate sane ' + sr1.fillRate);
+// تقارب: الخطأ المعياري يقل مع العدد تقريبًا بجذر النسبة
+const convSmall = S.runSimulation(simProj, curPlan, { trials: 10000, seed: 7 });
+const convBig = S.runSimulation(simProj, curPlan, { trials: 160000, seed: 7 });
+assert.ok(convBig.netSeMean < convSmall.netSeMean / 2.5, `convergence SE ${convSmall.netSeMean} -> ${convBig.netSeMean}`);
+assert.ok(Math.abs(convBig.netP50 - convSmall.netP50) < convSmall.netSd * 0.15, 'median stable with more trials');
+// إلغاء/جزئي موسوم بعدده
+const partialJob = S.createSimJob(simProj, curPlan, { trials: 1000000, seed: 42 });
+partialJob.step(20000); partialJob.cancel();
+const partial = partialJob.summary();
+assert.strictEqual(partial.trials, 20000); assert.strictEqual(partial.partial, true); assert.strictEqual(partial.cancelled, true);
+// خطط مرشحة: قيود صلبة لا تُكسر في المشتقة المجدية
+const lhs = S.lhsPlans(P.normalizeProject(simProj), 300, 99);
+assert.strictEqual(lhs.length, 300);
+let feasibleCount = 0;
+for (const plan of lhs) {
+  const d = S.derivePlan(simProj, plan);
+  if (!d.feasible) continue;
+  feasibleCount++;
+  assert.ok(d.profitUnit > 0 && d.margin >= 3, 'feasible margin');
+  assert.ok(d.expectedDemand <= simProj.capacity * 1.2 + 1, 'feasible capacity');
+  assert.ok(d.stockTargetCost <= simProj.capital * 1.2 + 0.01, 'feasible stock budget');
+}
+assert.ok(feasibleCount > 100, 'many feasible candidates ' + feasibleCount);
+// بحث أفضل خطة بميزانية اختبار صغيرة: عدّ فعلي، الحالية في النهائيين، الأفضل لا يقل درجة عن الحالية
+const search = S.runSearch(simProj, { screenPlans: 300, screenTrials: 200, evolvePlans: 100, finalists: 5, finalTrials: 20000, seed: 42 });
+assert.strictEqual(search.plansTested, 303 + 100 + 5, 'plans tested count ' + search.plansTested);
+assert.strictEqual(search.trialsTested, 403 * 200 + 5 * 20000, 'trials tested exact ' + search.trialsTested);
+assert.ok(search.current && search.best && search.conservative && search.growth, 'best/conservative/growth/current present');
+assert.ok(search.best.score >= search.current.score - 0.01, 'best score >= current deep score');
+assert.ok(search.best.derived.feasible, 'best feasible');
+assert.ok(search.conservative.summary.cashNegativeProbability <= Math.max(...search.finalists.map(e => e.summary.cashNegativeProbability)), 'conservative risk sane');
+// تطبيق خطة على حقول التقرير
+const fields = S.planToFields(simProj, search.best.derived);
+assert.strictEqual(fields.sellPrice, search.best.derived.sellPrice);
+assert.strictEqual(fields.marketingBudget, search.best.derived.marketingBudget);
+assert.strictEqual(fields.currentStock, search.best.derived.stockTarget);
+// تقرير ما زال 23 قسمًا ويشير للوحة الملايين وحدود الدقة
+const simReport = P.buildProjectReport(simProj);
+assert.strictEqual((simReport.match(/^## \d+\)/gm) || []).length, 23, 'still 23 sections after sim panel');
+assert.ok(simReport.includes('محاكاة ملايين الاحتمالات') && simReport.includes('لا تصحح'), 'report mentions deep sim and honesty limit');
+console.log('million-simulation: all tests passed');

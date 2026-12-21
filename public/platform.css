@@ -327,3 +327,22 @@ dialog h2{margin-top:0}
 .report-nav button:focus-visible,.tabbar a:focus-visible,.task:focus-visible{outline:3px solid var(--a);outline-offset:2px}
 .report-pager{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:8px 0 14px;flex-wrap:wrap}
 @media print{body.printing-report .report-nav,body.printing-report .report-pager,body.printing-report .view-bar{display:none!important}}
+
+/* ===== محاكاة الملايين وبحث أفضل خطة ===== */
+.sim-panel{margin-top:18px}
+.sim-controls{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:12px 0}
+.sim-controls label{margin:0}
+.sim-progress{margin:14px 0}
+#simBar{height:100%;width:0;border-radius:999px;background:linear-gradient(90deg,var(--a),var(--b));transition:width .25s}
+.sim-table-wrap{overflow-x:auto;margin:12px 0}
+.sim-table{border-collapse:collapse;width:100%;min-width:640px;font-size:.95rem}
+.sim-table th,.sim-table td{border:1px solid var(--line);padding:9px 11px;text-align:right;vertical-align:top}
+.sim-table th{background:rgba(139,92,246,.16)}
+.sim-table .best-row{background:rgba(52,211,153,.12)}
+.plan-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:12px 0}
+.plan-card{background:rgba(0,0,0,.28);border:1px solid var(--line);border-radius:var(--r-md);padding:16px}
+.plan-card.best{border-color:rgba(52,211,153,.65)}
+.plan-card h4{margin:0 0 8px}
+.plan-card ul{margin:0 0 12px;padding-inline-start:18px;line-height:1.9}
+@media(max-width:760px){.sim-controls,.plan-cards{grid-template-columns:1fr}}
+@media print{body.printing-report .sim-panel{display:none!important}}

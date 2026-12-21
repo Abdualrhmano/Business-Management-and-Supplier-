@@ -463,6 +463,7 @@
     d.confidence.rows.forEach(r=>L.push(`| ${r.label} | ${r.state} |`));
     if(d.confidence.assumptions.length){ L.push(`\nافتراضات منخفضة الثقة:`); d.confidence.assumptions.forEach(a=>L.push(`- ${a}`)); }
     if(d.warnings.length){ L.push(`\nتحذيرات اتساق (لا تمنع التقرير):`); d.warnings.forEach(w=>L.push(`- ⚠️ ${w}`)); }
+    L.push(`- المحاكاة العميقة بملايين الاحتمالات (أسفل وجهة التقرير) تخفض خطأ المعاينة وتقيس التقارب بفاصل ثقة، لكنها لا تصحح مدخلًا مجهولًا أو افتراضًا خاطئًا: دقة التقرير الحقيقية على قد اكتمال البيانات هنا.`);
     // 3 صحة
     L.push(`\n## 3) درجات الصحة (8)`);
     L.push(`| المجال | الدرجة | النطاق | المحرك |`); L.push(`|---|---:|---|---|`);
@@ -600,6 +601,7 @@
       L.push(`| صافي شهري متوسط | ${money(mc.netP10)} | ${money(mc.netP50)} | ${money(mc.netP90)} |`);
       L.push(`| نقد بعد 12 شهرًا | ${money(mc.cashP10)} | ${money(mc.cashP50)} | ${money(mc.cashP90)} |`);
       L.push(`- احتمال شهر خاسر في المتوسط **${mc.lossProbability}%**، واحتمال نقد سالب بعد سنة **${mc.cashNegativeProbability}%**. ${mc.assumptions}`); }
+    L.push(`- هذه محاكاة فورية مختصرة داخل التقرير. للمحاكاة العميقة بملايين الاحتمالات وبحث أفضل خطة بين آلاف الخطط (سعر وتسويق ومخزون ومزيج) استخدم لوحة «محاكاة ملايين الاحتمالات» أسفل وجهة التقرير: مستويات 50 ألفًا ومليون و5 ملايين في الخلفية مع تقدم وإلغاء ونتائج جزئية، ونتيجتها تُلحق بهذا القسم.`);
     // 20 مخاطر
     L.push(`\n## 20) سجل المخاطر`);
     if(d.risks.length){L.push(`| خطر | إشارة إنذار | تخفيف |`);L.push(`|---|---|---|`);d.risks.forEach(r=>L.push(`| ${r.risk} | ${r.signal} | ${r.mitigation} |`));}
@@ -849,7 +851,7 @@
     if (!text || !String(text).trim()) throw new Error((json && json.error && json.error.message) || 'رد فارغ من الوسيط');
     return String(text).trim();
   }
-  const api = { TOOLS, buildPrompt, templateResult, pricingMath, buildOpenRouterRequest, parseOpenRouterResponse, pricingCalc, MESSAGE_TEMPLATES, renderMessage, weeklyPlan, proInterestText, normalizeProject, allocateBudget, channelPlan, scoreSuppliers, decisionEngine, searchLinks, buildProjectReport, buildReportPolishRequest, dataConfidence, consistencyWarnings, productEconomics, healthScores, demandForecast, cashflow12, sensitivity, importShopData, validatePolishedReport, compareReportVersions, monteCarlo, productMixOptimization, priceElasticityTest, exponentialSmoothingForecast, reorderServiceLevel, restockPriority, diminishingReturnsAllocation, analyzeWeeklyLog, splitReportSections, seededRng, proxyEndpoint, buildProxyRequest, parseProxyResponse };
+  const api = { TOOLS, buildPrompt, templateResult, pricingMath, buildOpenRouterRequest, parseOpenRouterResponse, pricingCalc, MESSAGE_TEMPLATES, renderMessage, weeklyPlan, proInterestText, normalizeProject, allocateBudget, channelPlan, scoreSuppliers, decisionEngine, searchLinks, buildProjectReport, buildReportPolishRequest, dataConfidence, consistencyWarnings, productEconomics, healthScores, demandForecast, cashflow12, sensitivity, importShopData, validatePolishedReport, compareReportVersions, monteCarlo, productMixOptimization, priceElasticityTest, exponentialSmoothingForecast, reorderServiceLevel, restockPriority, diminishingReturnsAllocation, analyzeWeeklyLog, splitReportSections, seededRng, invNorm, proxyEndpoint, buildProxyRequest, parseProxyResponse };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.PlatformCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);

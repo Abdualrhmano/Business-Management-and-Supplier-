@@ -448,6 +448,7 @@
     const data = collect();
     const d = PlatformCore.decisionEngine(data);
     lastReport = PlatformCore.buildProjectReport(data);
+    if (window.__simMarkdown) lastReport = injectSimMarkdown(lastReport, window.__simMarkdown);
     $('#reportPanel').hidden = false;
     const cur = d.project.currency;
     $('#reportSummary').innerHTML =
@@ -505,6 +506,179 @@
       $('#reportStatus').textContent = 'تعذر تحسين الصياغة (' + err.message + ') — تقريرك المحلي سليم كما هو.';
     } finally { btn.disabled = false; btn.textContent = 'تحسين صياغة بالذكاء'; }
   };
+
+  // ===== محاكاة ملايين الاحتمالات وبحث أفضل خطة (Web Worker + بديل خيط رئيسي) =====
+  function injectSimMarkdown(report, md) {
+    if (!md || report.includes('محاكاة عميقة بملايين الاحتمالات')) return report;
+    const marker = '\n## 20)';
+    return report.includes(marker) ? report.replace(marker, '\n' + md + marker) : report + '\n' + md;
+  }
+  window.__injectSimMarkdown = injectSimMarkdown;
+  (function simUI() {
+    const levelSel = $('#simLevel'); if (!levelSel || typeof SimEngine === 'undefined') return;
+    const fmt = n => n == null ? '—' : Number(n).toLocaleString('ar-EG');
+    const cores = navigator.hardwareConcurrency || 0, mem = navigator.deviceMemory || 0;
+    const weak = (cores && cores <= 4) || (mem && mem <= 4);
+    levelSel.value = weak ? 'fast' : 'deep';
+    $('#simDeviceNote').textContent = weak
+      ? 'جهازك يبدو محدود القدرة، فالافتراضي «سريع». المستوى الأقصى (5 ملايين) قد يأخذ وقتًا طويلًا ويستهلك بطارية — تقدر توقف في أي لحظة وتأخذ نتيجة جزئية موسومة بعددها.'
+      : 'الافتراضي «عميق» (مليون احتمال). على هاتف ضعيف اختر «سريع»؛ «أقصى» 5 ملايين وقد يأخذ دقائق على الهواتف.';
+    let worker = null, mainJob = null, mainKind = null, mainCancelled = false, running = false, startedAt = 0;
+    let lastSearch = null;
+    function setRunning(on) {
+      running = on;
+      $('#simRunBtn').disabled = on; $('#simSearchBtn').disabled = on;
+      $('#simCancelBtn').hidden = !on;
+      $('#simProgressWrap').hidden = !on && !$('#simProgressText').textContent;
+    }
+    function progressText(done, total, extra) {
+      const pct = total ? Math.min(100, done / total * 100) : 0;
+      $('#simBar').style.width = pct.toFixed(1) + '%';
+      const secs = ((Date.now() - startedAt) / 1000).toFixed(1);
+      $('#simProgressText').textContent = `اتختبر ${fmt(done)} من ${fmt(total)} احتمال (${pct.toFixed(1)}%) في ${secs} ثانية${extra || ''}`;
+    }
+    function simMarkdownSim(r, cur, elapsedMs) {
+      return `### محاكاة عميقة بملايين الاحتمالات — خطتك الحالية\n- اتختبر **${fmt(r.trials)} احتمال**${r.partial ? ' (جزئية — أُوقفت قبل الاكتمال)' : ''} ببذرة ${r.seed} في ${(elapsedMs / 1000).toFixed(1)} ثانية على جهازك.\n- صافي شهري: P10 ${fmt(r.netP10)}، وسيط P50 ${fmt(r.netP50)}، P90 ${fmt(r.netP90)} ${cur}؛ متوسط ${fmt(r.netMean)} ± خطأ معياري ${fmt(r.netSeMean)}.\n- احتمال شهر خاسر **${r.lossProbability}%** (فاصل ثقة 95%: ${r.lossCi95[0]}–${r.lossCi95[1]}%)، واحتمال نقد سالب خلال سنة **${r.cashNegativeProbability}%** (فاصل ${r.cashNegCi95[0]}–${r.cashNegCi95[1]}%).\n- نقد بعد 12 شهرًا: وسيط ${fmt(r.cashP50)} ${cur}. نسبة تلبية الطلب ${r.fillRate}%.\n> ${r.assumptions} كثرة الاحتمالات تخفض خطأ المعاينة فقط ولا تصحح مدخلات أو افتراضات خاطئة — راجع قسم ثقة البيانات.`;
+    }
+    function simMarkdownSearch(r, cur, elapsedMs) {
+      const line = (name, e) => e ? `- **${name}**: سعر ${fmt(e.derived.sellPrice)} ${cur}، تسويق ${fmt(e.derived.marketingBudget)} ${cur}/شهر، تغطية مخزون ${e.derived.coverDays} يوم (مستهدف ${fmt(e.derived.stockTarget)} وحدة)، وسيط صافي ${fmt(e.summary.netP50)} ${cur}/شهر، احتمال خسارة ${e.summary.lossProbability}%، نقد سالب ${e.summary.cashNegativeProbability}%.` : '';
+      return `### محاكاة عميقة بملايين الاحتمالات — بحث أفضل خطة\n- اتختبر **${fmt(r.trialsTested)} احتمال** على **${fmt(r.plansTested)} خطة**${r.partial ? ' (جزئي — أُوقف قبل الاكتمال)' : ''} ببذرة ${r.seed} في ${(elapsedMs / 1000).toFixed(1)} ثانية: غربلة آلاف الخطط بمحاكاة مختصرة، تطوير الأفضل، ثم تقييم عميق للنهائيين.\n${line('أفضل خطة', r.best)}\n${line('بديل محافظ', r.conservative)}\n${line('بديل نمو', r.growth)}\n${line('خطتك الحالية للمقارنة', r.current)}\n- دالة الهدف: ${r.objective}\n> ${r.assumptions} أفضل خطة هنا أفضل داخل افتراضاتك وقيودك المعلنة، لا وعد سوق؛ جرّب تغيير السعر تدريجيًا وقِس المرونة الفعلية قبل قفزة كبيرة، خصوصًا إن لم تدخل مرونة سعر من اختبار حقيقي.`;
+    }
+    function attachToReport(md) {
+      window.__simMarkdown = md;
+      if (lastReport) { lastReport = injectSimMarkdown(lastReport, md); renderReportSections(lastReport); }
+    }
+    function renderSimResult(r, cur, elapsedMs) {
+      $('#simOut').innerHTML =
+        `<div class="kpi-grid">
+           <div class="kpi kpi-hero"><small>احتمالات مختبرة${r.partial ? ' (جزئية)' : ''} — بذرة ${r.seed}</small><b>${fmt(r.trials)}</b></div>
+           <div class="kpi"><small>وسيط صافي شهري P50</small><b>${fmt(r.netP50)} ${cur}</b></div>
+           <div class="kpi"><small>متوسط ± خطأ معياري</small><b class="kpi-small">${fmt(r.netMean)} ± ${fmt(r.netSeMean)} ${cur}</b></div>
+           <div class="kpi"><small>احتمال شهر خاسر</small><b>${r.lossProbability}%</b></div>
+           <div class="kpi"><small>احتمال نقد سالب خلال سنة</small><b>${r.cashNegativeProbability}%</b></div>
+         </div>
+         <div class="sim-table-wrap"><table class="sim-table"><thead><tr><th>المقياس</th><th>P5</th><th>P10</th><th>P25</th><th>P50 وسيط</th><th>P75</th><th>P90</th><th>P95</th></tr></thead>
+         <tbody>
+           <tr><td>صافي شهري (${cur})</td><td>${fmt(r.netP5)}</td><td>${fmt(r.netP10)}</td><td>${fmt(r.netP25)}</td><td>${fmt(r.netP50)}</td><td>${fmt(r.netP75)}</td><td>${fmt(r.netP90)}</td><td>${fmt(r.netP95)}</td></tr>
+           <tr><td>نقد بعد 12 شهرًا (${cur})</td><td>${fmt(r.cashP5)}</td><td>${fmt(r.cashP10)}</td><td>—</td><td>${fmt(r.cashP50)}</td><td>—</td><td>${fmt(r.cashP90)}</td><td>${fmt(r.cashP95)}</td></tr>
+         </tbody></table></div>
+         <p class="note">فاصل ثقة 95% لاحتمال الخسارة: ${r.lossCi95[0]}–${r.lossCi95[1]}%، وللنقد السالب: ${r.cashNegCi95[0]}–${r.cashNegCi95[1]}%. متوسط أسوأ 5% (CVaR) ${fmt(r.netCvar5)} ${cur}/شهر. تلبية طلب ${r.fillRate}%، مبيعات متوقعة ${fmt(r.expectedSalesMonthly)}/شهر. الزمن ${(elapsedMs / 1000).toFixed(1)} ثانية على جهازك.</p>
+         <p class="note">${r.assumptions} كثرة الاحتمالات تخفض خطأ المعاينة فقط ولا تصحح مدخلات خاطئة.</p>`;
+      attachToReport(simMarkdownSim(r, cur, elapsedMs));
+    }
+    function planCard(title, e, cur, key, why) {
+      if (!e) return '';
+      const d = e.derived, sm = e.summary;
+      return `<div class="plan-card${key === 'best' ? ' best' : ''}"><h4>${title}</h4><ul>
+        <li>سعر: <b>${fmt(d.sellPrice)} ${cur}</b> (هامش ${d.margin}%)</li>
+        <li>تسويق: <b>${fmt(d.marketingBudget)} ${cur}/شهر</b></li>
+        <li>مخزون: تغطية ${d.coverDays} يوم، مستهدف ${fmt(d.stockTarget)} وحدة، خدمة ${d.serviceLevel}%</li>
+        <li>طلب متوقع: ${fmt(d.expectedDemand)}/شهر</li>
+        <li>وسيط صافي: <b>${fmt(sm.netP50)} ${cur}/شهر</b> (P10 ${fmt(sm.netP10)} — P90 ${fmt(sm.netP90)})</li>
+        <li>خسارة ${sm.lossProbability}% · نقد سالب ${sm.cashNegativeProbability}% · درجة ${fmt(e.score)}</li>
+        </ul><p class="note">${why}</p>
+        <button class="btn btn-small${key === 'best' ? ' btn-primary' : ' btn-ghost'}" type="button" data-apply-plan="${key}">طبّق هذه الخطة على التقرير</button></div>`;
+    }
+    function renderSearchResult(r, cur, elapsedMs) {
+      lastSearch = r;
+      const rows = r.finalists.map(e => `<tr${r.best && e === r.best ? ' class="best-row"' : ''}><td>${e.plan.label}</td><td>${fmt(e.derived.sellPrice)}</td><td>${fmt(e.derived.marketingBudget)}</td><td>${e.derived.coverDays} يوم / ${fmt(e.derived.stockTarget)}</td><td>${fmt(e.summary.netP50)}</td><td>${fmt(e.summary.netP10)} – ${fmt(e.summary.netP90)}</td><td>${e.summary.lossProbability}%</td><td>${e.summary.cashNegativeProbability}%</td><td>${fmt(e.score)}</td></tr>`).join('');
+      $('#simOut').innerHTML =
+        `<div class="kpi-grid">
+           <div class="kpi kpi-hero"><small>احتمالات مختبرة فعلًا${r.partial ? ' (بحث جزئي)' : ''} — بذرة ${r.seed}</small><b>${fmt(r.trialsTested)}</b></div>
+           <div class="kpi"><small>خطط مختبرة</small><b>${fmt(r.plansTested)}</b></div>
+           <div class="kpi"><small>الزمن على جهازك</small><b>${(elapsedMs / 1000).toFixed(1)} ث</b></div>
+         </div>
+         <div class="plan-cards">
+           ${planCard('🏆 أفضل خطة', r.best, cur, 'best', 'أعلى درجة توازن ربحًا ومخاطرة داخل قيودك.')}
+           ${planCard('🛡️ بديل محافظ', r.conservative, cur, 'conservative', 'أقل احتمال نقد سالب بين النهائيين مع ربح مقبول.')}
+           ${planCard('🚀 بديل نمو', r.growth, cur, 'growth', 'أعلى سقف متفائل P90 — مخاطرة أعلى عادة.')}
+         </div>
+         <div class="sim-table-wrap"><table class="sim-table"><thead><tr><th>الخطة النهائية</th><th>سعر (${cur})</th><th>تسويق/شهر</th><th>مخزون</th><th>وسيط صافي/شهر</th><th>P10–P90</th><th>خسارة</th><th>نقد سالب</th><th>درجة</th></tr></thead><tbody>${rows}</tbody></table></div>
+         <p class="note">دالة الهدف: ${r.objective}</p>
+         <p class="note">${r.assumptions}</p>
+         <p class="note">⚠️ أفضل خطة أفضل داخل افتراضاتك فقط. إن لم تدخل مرونة سعر من اختبار فعلي فهي افتراضية (−1.2): غيّر السعر تدريجيًا وقِس قبل أي قفزة كبيرة، وحدّث بياناتك ثم أعد البحث.</p>`;
+      document.querySelectorAll('[data-apply-plan]').forEach(btn => {
+        btn.onclick = () => {
+          const e = lastSearch && lastSearch[btn.dataset.applyPlan];
+          if (!e) return;
+          const fields = SimEngine.planToFields(collect(), e.derived);
+          for (const [k, v] of Object.entries(fields)) { const el = form.elements[k]; if (el) el.value = v; }
+          collect();
+          $('#simProgressText').textContent = 'اتطبقت الخطة على مدخلات التقرير (سعر وتسويق ومخزون ومستوى خدمة) — أعد توليد التقرير لتراه محدثًا.';
+          renderReport();
+        };
+      });
+      attachToReport(simMarkdownSearch(r, cur, elapsedMs));
+    }
+    function finish(kind, result, elapsedMs, cur) {
+      setRunning(false);
+      $('#simProgressWrap').hidden = false;
+      if (kind === 'simulate') { progressText(result.trials, result.trials); renderSimResult(result, cur, elapsedMs); }
+      else { progressText(result.trialsTested, result.totalTrialsPlanned); renderSearchResult(result, cur, elapsedMs); }
+    }
+    function run(kind) {
+      const data = collect();
+      const p = PlatformCore.normalizeProject(data);
+      if (!(p.monthlyDemand > 0) || !(p.sellPrice > 0) || !PlatformCore.pricingCalc(p)) {
+        $('#simOut').innerHTML = '<p class="loss-line">أدخل سعر بيع وتكلفة وطلبًا شهريًا متوقعًا أولًا في معالج التقرير، ثم شغّل المحاكاة.</p>';
+        return;
+      }
+      const level = SimEngine.levelById(levelSel.value);
+      if (level.id === 'max' && weak && !confirm('المستوى الأقصى 5 ملايين احتمال وقد يأخذ وقتًا طويلًا على جهازك. تكمل؟ تقدر توقف وتأخذ نتيجة جزئية.')) return;
+      const opts = { level: level.id, trials: level.trials, seed: Number($('#simSeed').value) || 42, correlationStrength: Number($('#simCorr').value) };
+      const cur = p.currency;
+      startedAt = Date.now(); setRunning(true);
+      $('#simProgressWrap').hidden = false; $('#simOut').innerHTML = '';
+      progressText(0, kind === 'simulate' ? level.trials : 1, ' — جارٍ البدء…');
+      const onProgress = msg => {
+        if (msg.kind === 'simulate') progressText(msg.done, msg.total);
+        else {
+          const phaseName = { screen: 'غربلة خطط', evolve: 'تطوير الأفضل', final: 'تقييم عميق للنهائيين' }[msg.phase] || msg.phase;
+          progressText(msg.done, msg.total, ` — ${phaseName}، خطط مختبرة ${fmt(msg.plansTested)}${msg.bestSoFar ? '، أفضل حتى الآن درجة ' + fmt(msg.bestSoFar.score) : ''}`);
+        }
+      };
+      try {
+        if (!worker) worker = new Worker('sim-worker.js');
+        worker.onmessage = e => {
+          const msg = e.data || {};
+          if (msg.type === 'progress') onProgress(msg);
+          else if (msg.type === 'result') finish(msg.kind, msg.result, msg.elapsedMs, cur);
+          else if (msg.type === 'error') { setRunning(false); $('#simOut').innerHTML = '<p class="loss-line">تعذرت المحاكاة: ' + msg.message + '</p>'; }
+        };
+        worker.onerror = () => { worker = null; runMainThread(kind, data, p, opts, cur, onProgress); };
+        worker.postMessage({ type: kind, project: data, plan: SimEngine.currentPlan(p), opts });
+      } catch (_) { runMainThread(kind, data, p, opts, cur, onProgress); }
+    }
+    function runMainThread(kind, data, p, opts, cur, onProgress) {
+      mainKind = kind; mainCancelled = false;
+      mainJob = kind === 'simulate' ? SimEngine.createSimJob(data, SimEngine.currentPlan(p), opts) : SimEngine.createSearchJob(data, opts);
+      const slice = () => {
+        if (!mainJob) return;
+        if (mainCancelled) {
+          mainJob.cancel();
+          const result = kind === 'simulate' ? mainJob.summary() : mainJob.result();
+          mainJob = null; finish(kind, result, Date.now() - startedAt, cur); return;
+        }
+        const t0 = Date.now();
+        while (!mainJob.finished && Date.now() - t0 < 60) mainJob.step(40000);
+        if (kind === 'simulate') onProgress({ kind, done: mainJob.done, total: mainJob.total });
+        else { const b = mainJob.bestSoFar(); onProgress({ kind, done: mainJob.doneTrials, total: mainJob.totalTrials, phase: mainJob.phase, plansTested: mainJob.plansTested, bestSoFar: b ? { score: b.score } : null }); }
+        if (mainJob.finished) {
+          const result = kind === 'simulate' ? mainJob.summary() : mainJob.result();
+          mainJob = null; finish(kind, result, Date.now() - startedAt, cur); return;
+        }
+        setTimeout(slice, 0);
+      };
+      slice();
+    }
+    $('#simRunBtn').onclick = () => { if (!running) run('simulate'); };
+    $('#simSearchBtn').onclick = () => { if (!running) run('search'); };
+    $('#simCancelBtn').onclick = () => {
+      if (worker && running) worker.postMessage({ type: 'cancel' });
+      mainCancelled = true;
+      $('#simProgressText').textContent += ' — جارٍ الإيقاف وحفظ النتيجة الجزئية…';
+    };
+  })();
 })();
 
 // ===== التسجيل الأسبوعي: خطة مقابل فعلي محليًا =====
