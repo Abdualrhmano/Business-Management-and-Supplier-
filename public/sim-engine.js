@@ -674,8 +674,9 @@
   // مهمة محاكاة قابلة للتقطيع: Worker أو خيط رئيسي أو اختبار
   function createSimJob(project, plan, opts) {
     const o = opts || {};
-    const total = Math.max(2, Math.round((o.trials || 50000) / 2) * 2);
-    const seed = o.seed == null ? 42 : o.seed;
+    const trialsIn = Number.isFinite(Number(o.trials)) ? Number(o.trials) : 50000;
+    const total = clamp(Math.max(2, Math.round(trialsIn / 2) * 2), 2, 10000000);
+    const seed = Number.isFinite(Number(o.seed)) ? Math.round(Number(o.seed)) : 42;
     const ctx = withComplements(simContext(project, plan, o));
     const agg = createAggregator(ctx);
     agg.halfThreshold = Math.floor(total / 2);
