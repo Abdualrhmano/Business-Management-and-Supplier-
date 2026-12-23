@@ -6,8 +6,12 @@
   const Core = root.PlatformCore || (typeof require !== 'undefined' ? require('./platform-core.js') : null);
   const num = v => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
   const r2 = n => Math.round(num(n) * 100) / 100;
-  const fmtNum = n => typeof n === 'number' && Number.isFinite(n)
-    ? n.toLocaleString('ar-EG-u-nu-latn', { maximumFractionDigits: 2 }) : n;
+  // مصدر تنسيق واحد للبطاقات وعقد SVG: يحوّل النصوص الرقمية أيضًا حتى لا تظهر 17307.5 بلا فواصل
+  const fmtNum = n => {
+    const v = typeof n === 'string' && n.trim() !== '' ? Number(n) : n;
+    return typeof v === 'number' && Number.isFinite(v)
+      ? v.toLocaleString('ar-EG-u-nu-latn', { maximumFractionDigits: 2 }) : n;
+  };
   const esc = x => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   // ===== حزم قطاعية: تهيئات فوق محرك واحد، مصاغة كأسئلة قرار وقدرات =====
@@ -52,7 +56,7 @@
     const capUse = p.capacity > 0 ? r2(demand / p.capacity * 100) : null;
     const status = (bad, warn) => bad ? 'blocked' : warn ? 'warn' : 'ok';
     const nodes = [
-      { id: 'pricing', label: 'تسعير', route: '#/pricing', value: price, unit: p.currency,
+      { id: 'pricing', label: 'تسعير', route: '#/pricing', value: num(price), unit: p.currency,
         constraint: 'فوق التعادل ' + (d.pricing ? fmtNum(d.pricing.breakEven) : '—') + ' وهامش ≥ ' + (cons.minMarginPercent != null ? cons.minMarginPercent : '—') + '%',
         status: status(d.pricing && price <= d.pricing.breakEven, margin != null && cons.minMarginPercent != null && margin < cons.minMarginPercent + 2),
         effect: 'السعر يحرّك الطلب بالمرونة المعلنة، وربح الوحدة يموّل كل ما بعده.' },
@@ -68,19 +72,19 @@
         status: status(capUse != null && capUse > (cons.capacityUtilMaxPercent || 120), capUse == null || capUse > (cons.softCapacityUtilPercent || 90)),
         effect: capUse == null ? 'أدخل الطاقة الشهرية في معالج التقرير ليظهر الاستخدام الحقيقي وقيد الطاقة.'
           : 'تجاوز الطاقة يعني طلبات لا تُسلَّم أو جودة تنهار.' },
-      { id: 'stock', label: 'مخزون', route: '#/report', value: stockTarget, unit: 'وحدة مستهدفة',
+      { id: 'stock', label: 'مخزون', route: '#/report', value: num(stockTarget), unit: 'وحدة مستهدفة',
         constraint: 'سقف مخزون ' + (cons.stockCapPercentCapital != null ? cons.stockCapPercentCapital + '% من رأس المال' : 'غير مضبوط'),
         status: status(derived && derived.violations && derived.violations.some(v => /مخزون/.test(v)), p.currentStock < (derived ? derived.reorderPoint : 0)),
         effect: 'المخزون المستهدف يولّد أمر الشراء ويحجز نقدًا.' },
-      { id: 'purchasing', label: 'مشتريات', route: '#/decisions', value: purchaseQty, unit: 'وحدة أول شهر',
+      { id: 'purchasing', label: 'مشتريات', route: '#/decisions', value: num(purchaseQty), unit: 'وحدة أول شهر',
         constraint: 'مهلة توريد ' + p.leadTimeDays + ' يوم',
         status: status(false, purchaseQty > 0 && p.currentStock <= 0),
         effect: 'توقيت الشراء وحجمه يضغطان النقد قبل أول بيعة.' },
-      { id: 'cash', label: 'نقد', route: '#/weekly', value: minCash, unit: p.currency + ' أدنى متوقع',
+      { id: 'cash', label: 'نقد', route: '#/weekly', value: minCash == null ? null : num(minCash), unit: p.currency + ' أدنى متوقع',
         constraint: 'لا يقل عن ' + fmtNum(cons.cashFloor != null ? cons.cashFloor : 0),
         status: status(minCash != null && minCash < (cons.cashFloor || 0), minCash != null && p.capital > 0 && minCash < p.capital * 0.1),
         effect: 'النقد المتاح يحدد سقف التسويق والمخزون التالي.' },
-      { id: 'marketing', label: 'تسويق', route: '#/week', value: marketing, unit: p.currency + '/شهر',
+      { id: 'marketing', label: 'تسويق', route: '#/week', value: num(marketing), unit: p.currency + '/شهر',
         constraint: 'سقف ' + (cons.marketingCapPercentCapital != null ? cons.marketingCapPercentCapital + '% من رأس المال' : 'غير مضبوط'),
         status: status(derived && derived.violations && derived.violations.some(v => /تسويق/.test(v)), false),
         effect: 'التسويق يرفع الطلب فيعود لبداية السلسلة — حلقة لا خط.' },
@@ -323,7 +327,7 @@
   const $ = s => document.querySelector(s);
   const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || 'null') ?? d; } catch (_) { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };
-  const fmt = n => n == null ? '—' : Number(n).toLocaleString('ar-EG-u-nu-latn');
+  const fmt = n => n == null ? '—' : fmtNum(n); // نفس مصدر تنسيق عقد SVG تمامًا
   let simReady = typeof root.SimEngine !== 'undefined';
   function ensureSim() {
     if (simReady) return Promise.resolve(true);

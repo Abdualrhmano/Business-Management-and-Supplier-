@@ -10,7 +10,7 @@ const check = (n, fn) => { const d = fn(); passed++; console.log(n + ': ناجح
 
 check('1 تنقل يبدأ من الأعلى ورجوع يستعيد', () => {
   for (const s of ["history.scrollRestoration = 'manual'", 'scrollPositions[lastHash] = window.scrollY',
-    "addEventListener('popstate'", 'const targetY = restoringScroll', "window.scrollTo({ top: targetY"])
+    "addEventListener('popstate'", 'const targetY = isBack', "window.scrollTo({ top: targetY"])
     assert.ok(js.includes(s), s);
   assert.ok(!js.includes("a.scrollIntoView({ inline: 'nearest'"), 'لا تمرير صفحة من التبويب');
   return 'manual + popstate restore';
@@ -59,9 +59,9 @@ check('6 طاقة حقيقية أو غير مضبوطة وأرقام مفصول�
   assert.ok(ops.chainSvg(ops.decisionChain({ ...base, capacity: 0 }, null, {})).includes('غير مضبوطة'));
   return '120% من 1,000 / غير مضبوطة';
 });
-check('كاش polish3 وv15', () => {
-  assert.ok(html.includes('platform.css?v=polish3') && html.includes('platform.js?v=polish3'));
-  assert.ok(fs.readFileSync('public/sw.js', 'utf8').includes('tawwar-shell-v15'));
-  return 'v15';
+check('كاش v16', () => {
+  assert.ok(html.includes('platform.css?v=v16') && html.includes('platform.js?v=v16'));
+  assert.ok(fs.readFileSync('public/sw.js', 'utf8').includes('tawwar-shell-v16'));
+  return "v16";
 });
 console.log('device-fixes: ' + passed + '/' + passed + ' ناجح');

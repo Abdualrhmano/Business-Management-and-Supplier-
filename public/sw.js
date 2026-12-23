@@ -1,8 +1,8 @@
 // عامل خدمة «طوّر شغلك»: هيكل فقط — شبكة أولًا حتى تظهر الدفعات الجديدة، وكاش بديل دون اتصال
-const CACHE = 'tawwar-shell-v15';
+const CACHE = 'tawwar-shell-v16';
 const SHELL = [
-  'index.html', 'platform.css', 'platform-core.js', 'sim-engine.js', 'sim-worker.js',
-  'platform.js', 'decision-ops.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png',
+  'index.html', 'platform.css?v=v16', 'platform-core.js?v=v16', 'ai-config.js?v=v16', 'sim-engine.js', 'sim-worker.js',
+  'platform.js?v=v16', 'decision-ops.js?v=v16', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png',
   'guide.html', 'privacy.html', 'terms.html', 'landing.html',
   'pricing-guide.html', 'project-report-guide.html', 'whatsapp-messages-guide.html'
 ];
@@ -27,7 +27,7 @@ self.addEventListener('fetch', event => {
   if (!SHELL_PATHS.has(url.pathname)) return; // ai-config/API/بيانات: شبكة فقط دون تخزين
   event.respondWith((async () => {
     try {
-      const resp = await fetch(req);
+      const resp = await fetch(req, { cache: 'no-cache' }); // شبكة أولًا متجاوزًا كاش HTTP: لا كود قديم أبدًا
       if (resp && resp.ok) {
         const copy = resp.clone();
         caches.open(CACHE).then(cache => cache.put(req, copy));

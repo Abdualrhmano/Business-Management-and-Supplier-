@@ -996,8 +996,10 @@
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
   const scrollPositions = {};
   let lastHash = location.hash || '#/';
-  let restoringScroll = false;
-  window.addEventListener('popstate', () => { restoringScroll = true; });
+  let restoringScroll = false, popstateAt = 0;
+  // علم الاستعادة صالح فقط لحدث الرجوع نفسه؛ علم قديم بلا hashchange كان يسرق أول نقرة تالية
+  // فيعيد موضعًا عميقًا محفوظًا بدل البدء من الأعلى (سبب مرئي على الجهاز).
+  window.addEventListener('popstate', () => { restoringScroll = true; popstateAt = Date.now(); });
   function scrollTabFully(a) {
     const barEl = document.getElementById('tabbar'); if (!barEl || !a) return;
     const br = barEl.getBoundingClientRect(), tr = a.getBoundingClientRect(), pad = 52;
@@ -1011,6 +1013,37 @@
     document.documentElement.style.setProperty('--sticky-offset', h + 'px');
   }
   window.addEventListener('resize', syncStickyOffset);
+  // قفزة وجهة حاسمة: تلغي smooth وscroll-anchoring مؤقتًا وتعيد التأكيد بعد رسم/رندر متأخر
+  // (نموذج المشروع يرندر غير متزامن) حتى لا يبقى التنقل عميقًا. أي تمرير يدوي من المستخدم يلغيها.
+  let jumpToken = 0;
+  function jumpToY(targetY) {
+    const token = ++jumpToken;
+    document.documentElement.classList.add('route-jump');
+    const go = () => { if (token === jumpToken) window.scrollTo({ top: targetY, behavior: 'instant' }); };
+    go();
+    requestAnimationFrame(() => { go(); requestAnimationFrame(go); });
+    [60, 180, 400].forEach(ms => setTimeout(go, ms));
+    setTimeout(() => { if (token === jumpToken) document.documentElement.classList.remove('route-jump'); }, 450);
+  }
+  ['wheel', 'touchstart', 'keydown'].forEach(ev =>
+    window.addEventListener(ev, () => { jumpToken++; document.documentElement.classList.remove('route-jump'); }, { passive: true }));
+  // شريط التبويبات اللاصق: ينكمش عند النزول فلا يغطي أزرارًا، ويظهر عند الصعود أو قرب الأعلى أو تركيز داخله
+  (function autoHideTabbar() {
+    const wrap = document.querySelector('.tabbar-wrap'); if (!wrap) return;
+    let lastY = window.scrollY, ticking = false;
+    const show = () => wrap.classList.remove('tabbar-hidden');
+    wrap.addEventListener('focusin', show);
+    window.addEventListener('hashchange', show);
+    window.addEventListener('scroll', () => {
+      if (ticking) return; ticking = true;
+      requestAnimationFrame(() => {
+        ticking = false;
+        const y = window.scrollY, dy = y - lastY; lastY = y;
+        if (y < 160 || dy < -6) show();
+        else if (y > 240 && dy > 6 && !wrap.contains(document.activeElement)) wrap.classList.add('tabbar-hidden');
+      });
+    }, { passive: true });
+  })();
   function applyRoute(focus) {
     const r = parseRoute();
     document.querySelectorAll('[data-view]').forEach(el => { el.hidden = el.dataset.view !== r.view; });
@@ -1049,12 +1082,12 @@
     }
     syncStickyOffset();
     if (focus) {
-      const targetY = restoringScroll ? (scrollPositions[location.hash || '#/'] || 0) : 0;
+      const isBack = restoringScroll && (Date.now() - popstateAt) < 600;
+      const targetY = isBack ? (scrollPositions[location.hash || '#/'] || 0) : 0;
       restoringScroll = false;
       const sec = document.querySelector('[data-view="' + r.view + '"]:not([hidden]) h1, [data-view="' + r.view + '"]:not([hidden]) h2');
       if (sec) { sec.setAttribute('tabindex', '-1'); sec.focus({ preventScroll: true }); }
-      window.scrollTo({ top: targetY, behavior: 'instant' });
-      requestAnimationFrame(() => requestAnimationFrame(() => window.scrollTo({ top: targetY, behavior: 'instant' })));
+      if (r.reportSection == null) jumpToY(targetY);
     }
   }
   window.addEventListener('hashchange', () => {
@@ -1347,10 +1380,18 @@
     const n=$('#pwaNote'); if(n) n.textContent=choice&&choice.outcome==='accepted'?'اتثبتت المنصة على جهازك.':'لم يتم التثبيت؛ تقدر تثبتها لاحقًا من قائمة المتصفح.'; };
   if('serviceWorker' in navigator && location.protocol!=='file:') {
     window.addEventListener('load',()=>{
-      navigator.serviceWorker.register('sw.js').then(reg=>{
+      const hadController = !!navigator.serviceWorker.controller;
+      navigator.serviceWorker.addEventListener('controllerchange',()=>{
+        // عامل جديد سيطر: إعادة تحميل واحدة فقط حتى لا يبقى كود قديم (بياناتك المحلية كما هي)
+        if(!hadController || sessionStorage.getItem('tawwar-sw-reloaded')) return;
+        sessionStorage.setItem('tawwar-sw-reloaded','1'); location.reload();
+      });
+      navigator.serviceWorker.register('sw.js?v=v16',{updateViaCache:'none'}).then(reg=>{
+        reg.update().catch(()=>{});
         reg.addEventListener('updatefound',()=>{ const sw=reg.installing; if(!sw) return;
           sw.addEventListener('statechange',()=>{ if(sw.state==='installed' && navigator.serviceWorker.controller){
-            const n=$('#pwaNote'); if(n) n.textContent='فيه تحديث جديد للمنصة — أعد التحميل لاستخدامه، بياناتك المحلية كما هي.'; } }); });
+            const n=$('#pwaNote'); if(n) n.textContent='فيه تحديث جديد للمنصة — هيتفعّل تلقائيًا، بياناتك المحلية كما هي.';
+            if(reg.waiting) reg.waiting.postMessage({type:'SKIP_WAITING'}); } }); });
       }).catch(()=>{});
     });
   }
