@@ -1061,3 +1061,49 @@ html[data-theme="light"] .file-btn{color:#0b2a4a}
 /* (4) سهم اختيار أكبر وأوضح (كان 6px صغيرًا) */
 label select{background-size:9px 9px;background-position:left 20px center,left 11px center;padding-left:44px}
 @media(prefers-reduced-motion:reduce){.file-picker,.file-btn{transition:none}}
+
+/* ===== جولة شكل خامسة v23: فراغ أسفل بطاقة 13 + أضعف 5 مناطق جديدة من لقطات قبل =====
+   (1) فراغ 148px أسفل بطاقة 13 قبل روابط الأدلة (تبويبات+حشوة app-shell فارغة+حشوة أدلة)،
+   (2) سهم select مرسوم بتدرجين مقصوص كعلم مكسور، (3) بطاقات مراحل التقرير المدمجة فارغة الأسفل،
+   (4) صفوف بحث فوري طويلة فارغة وقائمة مقصوصة بلا إشارة تمرير،
+   (5) جداول بلا تمييز صفوف/رأس ثابت وبطاقات حكم مسطحة ونماذج (تاريخ/نص/معطّل) باهتة. */
+/* (1) إيقاع رأسي: الرئيسية لا تدفع حشوة وجهة فارغة قبل الأدلة */
+main:has(>#home:not([hidden])) .app-shell{padding-bottom:6px}
+main:has(>#home:not([hidden])) .tabbar-wrap{margin-bottom:2px}
+main:has(>#home:not([hidden])) .seo-links{padding-top:10px}
+.seo-links::before{content:"أدلة المنصة";flex-basis:100%;text-align:center;font-size:.82rem;font-weight:900;letter-spacing:.04em;color:var(--gold)}
+.hero .sector-decisions,.hero .compare-wrap{margin-bottom:26px}
+.hero .home-dashboard{margin-top:16px}
+.task-grid{margin-top:26px}
+.dash-head{margin-bottom:12px}
+/* (2) سهم اختيار: شيفرون SVG واحد نظيف بدل تدرجين مقصوصين */
+label select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2338bdf8' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-position:left 16px center;background-size:14px 14px;background-repeat:no-repeat;padding-left:44px}
+html[data-theme="light"] label select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%230369a1' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")}
+/* (3) مراحل تقرير مدمجة: رقم وعنوان على سطر واحد بلا فراغ سفلي */
+.stage-rail-compact a{display:flex;align-items:baseline;gap:9px;padding:11px 14px}
+.stage-rail-compact b{display:inline;font-size:1.02rem;color:var(--gold)}
+.stage-rail-compact span{display:inline}
+.stage-rail-compact{margin-bottom:16px}
+.wizard-steps li{min-height:44px;padding:8px 12px}
+.wizard-steps li.active{box-shadow:inset 0 -3px 0 var(--gold)}
+/* (4) بحث فوري أرشق: صفوف أقصر وقائمة بإشارة تمرير سفلية */
+.search-result{min-height:48px;padding:9px 14px}
+.search-results{gap:6px;max-height:min(48dvh,460px);mask-image:linear-gradient(180deg,#000 calc(100% - 26px),transparent)}
+.search-dialog{padding:20px}
+.search-result-type{color:var(--sky);background:var(--sky-soft);border-color:var(--line-strong)}
+/* (5) جداول وبطاقات حكم ونماذج أوضح */
+.compare-table tbody tr:nth-child(even),.calc-table tbody tr:nth-child(even),.sim-table tbody tr:nth-child(even),.scenario-table tbody tr:nth-child(even){background:var(--sky-soft)}
+.compare-table tbody tr:hover,.calc-table tbody tr:hover,.sim-table tbody tr:hover{background:var(--gold-soft)}
+.compare-table thead th,.sim-table thead th,.scenario-table thead th{position:sticky;top:0;background:var(--surface-2);color:var(--sky);font-weight:900;z-index:1}
+html[data-theme="light"] .compare-table thead th,html[data-theme="light"] .sim-table thead th,html[data-theme="light"] .scenario-table thead th{background:#e0f2fe}
+.kpi{position:relative;overflow:hidden}
+.kpi::before{content:"";position:absolute;inset-inline:0;top:0;height:3px;background:linear-gradient(90deg,var(--sky),var(--gold))}
+input[type="date"],input[type="time"]{color-scheme:dark}
+html[data-theme="light"] input[type="date"],html[data-theme="light"] input[type="time"]{color-scheme:light}
+label textarea{line-height:1.8}
+label input::placeholder,label textarea::placeholder{color:var(--muted);opacity:.85}
+.btn:disabled{opacity:.68;border-style:dashed;cursor:not-allowed}
+.msg-chip.active{border-color:var(--sky);background:linear-gradient(150deg,var(--sky-soft),var(--gold-soft));box-shadow:inset 0 -3px 0 var(--gold)}
+@media(max-width:640px){.stage-rail-compact a{padding:10px 12px}.search-dialog{padding:16px}.seo-links{padding-bottom:20px}}
+@media(prefers-reduced-motion:reduce){.search-result{transition:none}}
+@media print{.seo-links::before{display:none}.kpi::before{display:none}}

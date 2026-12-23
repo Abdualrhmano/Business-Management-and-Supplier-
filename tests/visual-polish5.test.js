@@ -1,4 +1,4 @@
-// جولة شكل رابعة v22: أضعف 5 مناطق من لقطات كل الوجهات 360/768/1280 فاتح/داكن
+// جولة شكل رابعة v23: أضعف 5 مناطق من لقطات كل الوجهات 360/768/1280 فاتح/داكن
 const assert = require('assert');
 const fs = require('fs');
 const css = fs.readFileSync('public/platform.css', 'utf8');
@@ -49,10 +49,10 @@ check('تباين فوق 4.5 فاتح وداكن', () => {
   assert.ok(rs.every(r => r > 4.5), rs.map(r => r.toFixed(2)).join(','));
   return rs.map(r => r.toFixed(1)).join('/');
 });
-check('ختم v22 وكسر كاش', () => {
-  assert.ok(html.includes('>v22<') && html.includes('إصدار v22') && html.includes('platform.css?v=v22') && html.includes('platform.js?v=v22'));
-  assert.ok(sw.includes('tawwar-shell-v22'));
-  assert.ok(js.includes("register('sw.js?v=v22'"));
-  return 'v22';
+check('ختم v23 وكسر كاش', () => {
+  assert.ok(html.includes('>v23<') && html.includes('إصدار v23') && html.includes('platform.css?v=v23') && html.includes('platform.js?v=v23'));
+  assert.ok(sw.includes('tawwar-shell-v23'));
+  assert.ok(js.includes("register('sw.js?v=v23'"));
+  return 'v23';
 });
 console.log('visual-polish5: ' + passed + '/' + passed + ' ناجح');
