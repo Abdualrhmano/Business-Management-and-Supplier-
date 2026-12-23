@@ -56,15 +56,15 @@ for (const rule of ['.tabbar-wrap::before', '.tabbar-wrap::after', 'linear-gradi
   '.tabbar a{flex:0 0 auto;scroll-snap-align:start}', 'scroll-behavior:smooth', '.tabbar a.active']) {
   assert.ok(css.includes(rule), 'tabbar css ' + rule);
 }
-for (const marker of ['TawwarTabbarScroll', 'tabbarPrev', "scrollIntoView({ inline: 'nearest'", "'.main-nav a[data-nav]'"]) {
+for (const marker of ['TawwarTabbarScroll', 'tabbarPrev', "scrollTabFully", "'.main-nav a[data-nav]'"]) {
   assert.ok(js.includes(marker), 'js ' + marker);
 }
 
 // شريط الرجوع والعنوان كبسولة متناسقة، وعامل خدمة محدث وكسر كاش
 assert.ok(html.includes('class="view-home"') && html.includes('view-bar-sep'), 'view bar pill');
 assert.ok(css.includes('.view-bar{') && css.includes('border-radius:999px'), 'view bar css');
-assert.ok(read('public/sw.js').includes('tawwar-shell-v14'), 'sw v5');
-assert.ok(html.includes('platform.css?v=polish2') && html.includes('platform.js?v=polish2'), 'cache-busting query');
+assert.ok(read('public/sw.js').includes('tawwar-shell-v15'), 'sw v5');
+assert.ok(html.includes('platform.css?v=polish3') && html.includes('platform.js?v=polish3'), 'cache-busting query');
 assert.ok(!/sk-or-[A-Za-z0-9]/.test(html + css + js), 'no key material');
 
 console.log('header-nav: ok');

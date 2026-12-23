@@ -993,6 +993,24 @@
     const name = h.replace(/^#\/?/, '') || 'home';
     return TITLES[name] && name !== 'tool' ? { view: name, tab: name, title: TITLES[name] } : { view: 'home', tab: 'home', title: TITLES.home };
   }
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+  const scrollPositions = {};
+  let lastHash = location.hash || '#/';
+  let restoringScroll = false;
+  window.addEventListener('popstate', () => { restoringScroll = true; });
+  function scrollTabFully(a) {
+    const barEl = document.getElementById('tabbar'); if (!barEl || !a) return;
+    const br = barEl.getBoundingClientRect(), tr = a.getBoundingClientRect(), pad = 52;
+    if (tr.right > br.right - pad) barEl.scrollBy({ left: tr.right - (br.right - pad), behavior: 'smooth' });
+    else if (tr.left < br.left + pad) barEl.scrollBy({ left: tr.left - (br.left + pad), behavior: 'smooth' });
+  }
+  window.TawwarScrollTabFully = scrollTabFully;
+  function syncStickyOffset() {
+    const top = document.querySelector('.topbar'), wrap = document.querySelector('.tabbar-wrap');
+    const h = (top ? top.offsetHeight : 0) + (wrap ? wrap.offsetHeight : 0) + 18;
+    document.documentElement.style.setProperty('--sticky-offset', h + 'px');
+  }
+  window.addEventListener('resize', syncStickyOffset);
   function applyRoute(focus) {
     const r = parseRoute();
     document.querySelectorAll('[data-view]').forEach(el => { el.hidden = el.dataset.view !== r.view; });
@@ -1010,7 +1028,7 @@
     document.querySelectorAll('.tabbar a[data-tab]').forEach(a => {
       const on = a.dataset.tab === r.tab;
       a.classList.toggle('active', on);
-      if (on) { a.setAttribute('aria-current', 'page'); requestAnimationFrame(() => a.scrollIntoView({ inline: 'nearest', block: 'nearest' })); }
+      if (on) { a.setAttribute('aria-current', 'page'); requestAnimationFrame(() => scrollTabFully(a)); }
       else a.removeAttribute('aria-current');
     });
     document.querySelectorAll('.main-nav a[data-nav]').forEach(a => {
@@ -1029,13 +1047,21 @@
         else { const st = $('#reportStatus'); if (st) st.textContent = 'اعمل تقريرك أولًا، ثم سيفتح البحث القسم المطلوب مباشرة.'; }
       }, 60);
     }
+    syncStickyOffset();
     if (focus) {
-      window.scrollTo({ top: 0, behavior: 'instant' in window ? 'instant' : 'auto' });
+      const targetY = restoringScroll ? (scrollPositions[location.hash || '#/'] || 0) : 0;
+      restoringScroll = false;
       const sec = document.querySelector('[data-view="' + r.view + '"]:not([hidden]) h1, [data-view="' + r.view + '"]:not([hidden]) h2');
       if (sec) { sec.setAttribute('tabindex', '-1'); sec.focus({ preventScroll: true }); }
+      window.scrollTo({ top: targetY, behavior: 'instant' });
+      requestAnimationFrame(() => requestAnimationFrame(() => window.scrollTo({ top: targetY, behavior: 'instant' })));
     }
   }
-  window.addEventListener('hashchange', () => applyRoute(true));
+  window.addEventListener('hashchange', () => {
+    scrollPositions[lastHash] = window.scrollY;
+    lastHash = location.hash || '#/';
+    applyRoute(true);
+  });
   applyRoute(false);
 })();
 
@@ -1105,7 +1131,7 @@
   window.TawwarTabbarScroll = update;
   update();
   const activeTab = bar.querySelector('a.active');
-  if (activeTab) requestAnimationFrame(() => activeTab.scrollIntoView({ inline: 'nearest', block: 'nearest' }));
+  if (activeTab) requestAnimationFrame(() => window.TawwarScrollTabFully && window.TawwarScrollTabFully(activeTab));
 
   // ===== زخم بعد إفلات السحب =====
   let momentumRaf = 0;
@@ -1171,6 +1197,7 @@
     if (!drag.moved && Math.abs(dx) > DRAG_THRESHOLD) {
       drag.moved = true;
       clearTimeout(drag.timer);
+      if (drag.tab && document.activeElement === drag.tab) drag.tab.blur();
       bar.classList.add('dragging');
       try { bar.setPointerCapture(drag.id); } catch (_) {}
     }
@@ -1254,7 +1281,7 @@
     if (j == null) return;
     e.preventDefault();
     list[j].focus();
-    list[j].scrollIntoView({ inline: 'nearest', block: 'nearest' });
+    if (window.TawwarScrollTabFully) window.TawwarScrollTabFully(list[j]);
   });
 })();
 

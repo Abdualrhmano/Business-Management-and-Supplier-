@@ -6,6 +6,8 @@
   const Core = root.PlatformCore || (typeof require !== 'undefined' ? require('./platform-core.js') : null);
   const num = v => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
   const r2 = n => Math.round(num(n) * 100) / 100;
+  const fmtNum = n => typeof n === 'number' && Number.isFinite(n)
+    ? n.toLocaleString('ar-EG-u-nu-latn', { maximumFractionDigits: 2 }) : n;
   const esc = x => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   // ===== حزم قطاعية: تهيئات فوق محرك واحد، مصاغة كأسئلة قرار وقدرات =====
@@ -51,17 +53,21 @@
     const status = (bad, warn) => bad ? 'blocked' : warn ? 'warn' : 'ok';
     const nodes = [
       { id: 'pricing', label: 'تسعير', route: '#/pricing', value: price, unit: p.currency,
-        constraint: 'فوق التعادل ' + (d.pricing ? d.pricing.breakEven : '—') + ' وهامش ≥ ' + (cons.minMarginPercent != null ? cons.minMarginPercent : '—') + '%',
+        constraint: 'فوق التعادل ' + (d.pricing ? fmtNum(d.pricing.breakEven) : '—') + ' وهامش ≥ ' + (cons.minMarginPercent != null ? cons.minMarginPercent : '—') + '%',
         status: status(d.pricing && price <= d.pricing.breakEven, margin != null && cons.minMarginPercent != null && margin < cons.minMarginPercent + 2),
         effect: 'السعر يحرّك الطلب بالمرونة المعلنة، وربح الوحدة يموّل كل ما بعده.' },
       { id: 'demand', label: 'طلب', route: '#/report', value: Math.round(demand), unit: 'وحدة/شهر',
-        constraint: 'داخل الطاقة ' + (p.capacity || 'غير مدخلة'),
+        constraint: p.capacity > 0 ? 'داخل طاقة ' + fmtNum(p.capacity) + ' وحدة/شهر' : 'الطاقة غير مضبوطة — أدخل الطاقة الشهرية في التقرير',
         status: status(capUse != null && capUse > (cons.capacityUtilMaxPercent || 120), capUse != null && capUse > 90),
         effect: 'الطلب يحدد حجم الطاقة والمخزون والمشتريات.' },
-      { id: 'capacity', label: 'طاقة', route: '#/project-model', value: capUse, unit: '% استخدام',
-        constraint: '≤ ' + (cons.capacityUtilMaxPercent != null ? cons.capacityUtilMaxPercent : 120) + '% من الطاقة',
-        status: status(capUse != null && capUse > (cons.capacityUtilMaxPercent || 120), capUse != null && capUse > (cons.softCapacityUtilPercent || 90)),
-        effect: 'تجاوز الطاقة يعني طلبات لا تُسلَّم أو جودة تنهار.' },
+      { id: 'capacity', label: 'طاقة', route: '#/project-model',
+        value: capUse == null ? 'غير مضبوطة' : capUse,
+        unit: capUse == null ? 'أدخل الطاقة الشهرية' : '% من ' + fmtNum(p.capacity) + ' وحدة',
+        constraint: capUse == null ? 'بلا طاقة معلنة لا يُحسب الاستخدام ولا قيد الطاقة'
+          : '≤ ' + (cons.capacityUtilMaxPercent != null ? cons.capacityUtilMaxPercent : 120) + '% من الطاقة',
+        status: status(capUse != null && capUse > (cons.capacityUtilMaxPercent || 120), capUse == null || capUse > (cons.softCapacityUtilPercent || 90)),
+        effect: capUse == null ? 'أدخل الطاقة الشهرية في معالج التقرير ليظهر الاستخدام الحقيقي وقيد الطاقة.'
+          : 'تجاوز الطاقة يعني طلبات لا تُسلَّم أو جودة تنهار.' },
       { id: 'stock', label: 'مخزون', route: '#/report', value: stockTarget, unit: 'وحدة مستهدفة',
         constraint: 'سقف مخزون ' + (cons.stockCapPercentCapital != null ? cons.stockCapPercentCapital + '% من رأس المال' : 'غير مضبوط'),
         status: status(derived && derived.violations && derived.violations.some(v => /مخزون/.test(v)), p.currentStock < (derived ? derived.reorderPoint : 0)),
@@ -71,7 +77,7 @@
         status: status(false, purchaseQty > 0 && p.currentStock <= 0),
         effect: 'توقيت الشراء وحجمه يضغطان النقد قبل أول بيعة.' },
       { id: 'cash', label: 'نقد', route: '#/weekly', value: minCash, unit: p.currency + ' أدنى متوقع',
-        constraint: 'لا يقل عن ' + (cons.cashFloor != null ? cons.cashFloor : 0),
+        constraint: 'لا يقل عن ' + fmtNum(cons.cashFloor != null ? cons.cashFloor : 0),
         status: status(minCash != null && minCash < (cons.cashFloor || 0), minCash != null && p.capital > 0 && minCash < p.capital * 0.1),
         effect: 'النقد المتاح يحدد سقف التسويق والمخزون التالي.' },
       { id: 'marketing', label: 'تسويق', route: '#/week', value: marketing, unit: p.currency + '/شهر',
@@ -100,7 +106,7 @@
       out += '<a href="' + n.route + '" class="chain-node" data-chain-node="' + n.id + '">'
         + '<rect x="' + x + '" y="22" width="' + bw + '" height="80" rx="14" fill="rgba(56,189,248,.08)" stroke="' + colors[n.status] + '"/>'
         + '<text x="' + (x + bw / 2) + '" y="48" text-anchor="middle" class="chain-label">' + esc(n.label) + '</text>'
-        + '<text x="' + (x + bw / 2) + '" y="70" text-anchor="middle" class="chain-value">' + esc(n.value == null ? '—' : n.value) + '</text>'
+        + '<text x="' + (x + bw / 2) + '" y="70" text-anchor="middle" class="chain-value">' + esc(n.value == null ? '—' : fmtNum(n.value)) + '</text>'
         + '<text x="' + (x + bw / 2) + '" y="90" text-anchor="middle" class="chain-unit">' + esc(n.unit) + '</text></a>';
     });
     return out + '</svg>';
@@ -306,7 +312,7 @@
       + '<small>أرقام على مدخلات صاحب المشروع وافتراضاته المعلنة، لا وعد نتائج.</small></div>';
   }
 
-  const api = { sectorSuites, decisionChain, chainSvg, integrationPreview, applyIntegration,
+  const api = { sectorSuites, decisionChain, chainSvg, fmtNum, integrationPreview, applyIntegration,
     guardrails, executionPlan, applyExecution, monitor, illustrativeCase, faq, deliveryOptions,
     exportBundle, embedCardHtml, SUITE_QUESTIONS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
@@ -352,7 +358,7 @@
       + '<div class="chain-wrap">' + chainSvg(chain) + '</div>'
       + '<div class="chain-cards">' + chain.nodes.map(n =>
         '<a class="chain-card chain-' + n.status + '" href="' + n.route + '" data-chain-card="' + n.id + '"><b>' + esc(n.label) + '</b>'
-        + '<span>' + fmt(typeof n.value === 'number' ? n.value : null) + (typeof n.value === 'number' ? '' : esc(n.value == null ? '—' : n.value)) + ' ' + esc(n.unit) + '</span>'
+        + '<span>' + fmt(typeof n.value === 'number' ? n.value : null) + (typeof n.value === 'number' ? '' : esc(n.value == null ? '—' : fmtNum(n.value))) + ' ' + esc(n.unit) + '</span>'
         + '<small>قيد: ' + esc(n.constraint) + '</small><small>' + esc(n.effect) + '</small></a>').join('') + '</div>'
       + '<p class="note">' + esc(chain.note) + ' انقر أي عقدة لفتح وجهتها.</p>'
       + '<h3>طبقة تكامل — فوق بياناتك القائمة، بمعاينة واعتماد</h3>'

@@ -824,3 +824,34 @@ label input:hover,label textarea:hover,label select:hover{border-color:var(--sky
 @media(max-width:640px){.hero{padding-top:34px}.hero-cta .btn-lg{flex:1 1 150px;padding:14px 18px}.trust{gap:8px}.trust li{font-size:.88rem}.chain-wrap{padding:6px 2px}.chart-card{padding:12px}}
 @media(prefers-reduced-motion:reduce){.hero .engine-metrics,.hero .problem-solution,.hero .stage-rail{animation:none}.btn:active,.sector-card:active,.task:active,.stage-rail a:active,.chain-card:active{transform:none}}
 @media print{.bg,.mobile-bottom-nav,.tabbar,.topbar{display:none!important}.panel,.chart-card,.suite-card,.kpi{box-shadow:none;background:#fff}.grad{color:#111;-webkit-text-fill-color:#111}}
+
+/* polish3: إصلاحات اختبار جهاز المستخدم 2026-12-23 + أناقة إضافية */
+:root{--sticky-offset:168px;--muted:#c6d2ee;--faint:#aebadd}
+html[data-theme="light"]{--muted:#3a4c70;--faint:#4c618c}
+html{scroll-padding-top:var(--sticky-offset)}
+.section,.panel,h1,h2,h3,button,a.btn,summary{scroll-margin-top:var(--sticky-offset)}
+::placeholder{color:var(--faint);opacity:1}
+.note,.sub,.chart-alt,.seo-links,small{color:var(--muted)}
+/* مربعات اختيار وراديو بحجم طبيعي لا عرض كامل */
+input[type="checkbox"],input[type="radio"]{width:20px;height:20px;min-height:0;padding:0;margin:0;flex:0 0 auto;accent-color:#0ea5c9;cursor:pointer;vertical-align:middle}
+label:has(>input[type="checkbox"]),label:has(>input[type="radio"]),.model-choice,.unknown-toggle{display:flex;align-items:center;gap:9px}
+#projectModelForm label:has(>span.row>input[type="checkbox"]){justify-content:space-between}
+#projectModelForm .row{align-items:end}
+#projectModelForm td input[type="checkbox"]{display:block;margin:auto}
+.model-choice{margin:10px 0;line-height:1.7}
+/* تركيز عنوان برمجي: بلا صندوق ضخم */
+h1[tabindex="-1"]:focus,h2[tabindex="-1"]:focus,h1[tabindex="-1"]:focus-visible,h2[tabindex="-1"]:focus-visible{outline:none;box-shadow:none;border-color:transparent}
+/* بطاقات مهام متوازنة: الأخيرة تمتد بعرض الصف بدل فراغ مجاور */
+@media(min-width:1001px){.task-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.task-grid .task:last-child{grid-column:1/-1}}
+.task{min-height:100%}
+.model-grid{align-items:start}
+.model-card{min-height:100%}
+/* سحب تبويبات: لا مظهر نشط خاطئ أثناء السحب/الإفلات */
+.tabbar.dragging a:active,.tabbar.dragging a:focus{outline:none;box-shadow:none}
+.tabbar.dragging a:not(.active){background:transparent;color:var(--muted)}
+.tabbar a{scroll-margin-inline:56px}
+/* أناقة: فواصل أقسام وبطاقات أهدأ */
+.section-head{padding-bottom:14px;border-bottom:1px solid var(--line);margin-bottom:20px}
+.panel{border-radius:20px}
+.chain-card span{font-variant-numeric:tabular-nums}
+@media(max-width:640px){:root{--sticky-offset:150px}.section-head{padding-bottom:10px}}
