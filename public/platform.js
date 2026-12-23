@@ -1482,7 +1482,7 @@
         if(!hadController || sessionStorage.getItem('tawwar-sw-reloaded')) return;
         sessionStorage.setItem('tawwar-sw-reloaded','1'); location.reload();
       });
-      navigator.serviceWorker.register('sw.js?v=v21',{updateViaCache:'none'}).then(reg=>{
+      navigator.serviceWorker.register('sw.js?v=v22',{updateViaCache:'none'}).then(reg=>{
         reg.update().catch(()=>{});
         reg.addEventListener('updatefound',()=>{ const sw=reg.installing; if(!sw) return;
           sw.addEventListener('statechange',()=>{ if(sw.state==='installed' && navigator.serviceWorker.controller){
@@ -1666,6 +1666,17 @@
       renderImportPreview(manual);
     });
   }
+  // زر اختيار ملف عربي مخصص: الاسم يظهر بعد الاختيار، والاستيراد نفسه بلا تغيير
+  document.querySelectorAll('.file-picker input[type="file"]').forEach(inp=>{
+    inp.addEventListener('change',()=>{
+      const nameEl=inp.closest('.file-picker')?.querySelector('[data-file-name]');
+      if(!nameEl)return;
+      const f=inp.files&&inp.files[0];
+      nameEl.textContent=f?f.name:'لم يُختر ملف';
+      nameEl.title=f?f.name:'';
+      nameEl.classList.toggle('has-file',!!f);
+    });
+  });
   if($('#importPreviewBtn')){
     $('#importPreviewBtn').onclick=renderImportPreview;
     $('#importExampleBtn').onclick=()=>{ $('#importText').value=EXAMPLES[$('#importKind').value]; renderImportPreview(); };

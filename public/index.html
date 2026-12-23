@@ -13,7 +13,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <script>try{var __t=localStorage.getItem('platform-theme');if(__t==='light'||__t==='dark')document.documentElement.dataset.theme=__t;}catch(e){}</script>
-<link rel="stylesheet" href="platform.css?v=v21">
+<link rel="stylesheet" href="platform.css?v=v22">
 </head>
 <body>
 <a class="skip-link" href="#/pricing">تخطَّ إلى حاسبة التسعير</a>
@@ -39,7 +39,7 @@
     <div class="header-actions">
       <button class="icon-btn" id="globalSearchBtn" type="button" aria-label="بحث فوري في المنصة (Ctrl K)" title="بحث فوري (Ctrl/⌘ + K)"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ic-search"></use></svg></button>
       <button class="icon-btn" id="themeToggleBtn" type="button" aria-label="تبديل الوضع الفاتح والداكن" title="الوضع الفاتح/الداكن (Alt+T)"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ic-sun"></use></svg><span class="sr-only" id="themeToggleLabel">فاتح</span></button>
-      <span class="version-stamp" title="إصدار المنصة الحالي — لو شفت رقمًا أقدم حدّث الصفحة">v21</span>
+      <span class="version-stamp" title="إصدار المنصة الحالي — لو شفت رقمًا أقدم حدّث الصفحة">v22</span>
       <span class="save-state" id="saveState" role="status" aria-live="polite" hidden>تم الحفظ</span>
     </div>
     <a class="btn btn-primary btn-header" href="#/pricing">ابدأ الحساب</a>
@@ -758,7 +758,7 @@
             <option value="products">منتجات (اسم، سعر، تكلفة، وحدات، مخزون)</option>
             <option value="sales">مبيعات أسبوعية (أسبوع، مبيعات، طلبات، نقد، إنفاق)</option>
             <option value="expenses">مصروفات (بند، مبلغ، تاريخ، تصنيف)</option></select></label>
-          <label>ملف CSV/TSV<input id="importFile" type="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values"></label>
+          <label>ملف CSV/TSV<span class="file-picker"><input id="importFile" type="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values" aria-label="اختر ملف CSV أو TSV للاستيراد"><span class="file-btn" aria-hidden="true">اختر ملفًا</span><span class="file-name" data-file-name>لم يُختر ملف</span></span></label>
           <label>أو الصق الجدول هنا<textarea id="importText" rows="8" placeholder="المنتج,سعر البيع,التكلفة,وحدات شهرية,مخزون&#10;عباية,399,180,120,80"></textarea></label>
           <div class="actions">
             <button class="btn btn-primary" id="importPreviewBtn" type="button">معاينة وربط الأعمدة</button>
@@ -952,7 +952,7 @@
             <p>النسخة المشفرة بكلمة سرك (AES-GCM + PBKDF2 محليًا): كلمة السر لا تُخزن ولا تُرسل، ولو نسيتها لا يمكن فتح النسخة. الاستيراد يستبدل بيانات المنصة المحلية بعد تأكيد، وكلمة خاطئة تفشل دون تغيير أي شيء. مفاتيح النماذج الخاصة لا تدخل النسخة أبدًا (إعدادات النموذج غير السرية تدخل).</p>
             <div class="row">
               <label>كلمة سر النسخة <small>(8 أحرف فأكثر)</small><input id="backupPassword" type="password" autocomplete="new-password"></label>
-              <label>استيراد نسخة<input id="backupFile" type="file" accept=".json,application/json"></label>
+              <label>استيراد نسخة<span class="file-picker"><input id="backupFile" type="file" accept=".json,application/json" aria-label="اختر ملف النسخة الاحتياطية للاستيراد"><span class="file-btn" aria-hidden="true">اختر ملفًا</span><span class="file-name" data-file-name>لم يُختر ملف</span></span></label>
             </div>
             <div class="actions">
               <button id="backupExportBtn" class="btn btn-primary" type="button">صدّر نسخة مشفرة</button>
@@ -990,7 +990,7 @@
   <div class="footer-inner">
     <div class="footer-brand">
       <a class="brand" href="#/"><span class="logo" aria-hidden="true"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ic-spark"></use></svg></span><span class="brand-text"><strong>طوّر شغلك</strong><small>احسب سعرك، ابعت رسالتك، خطط أسبوعك</small></span></a>
-      <p class="note"><span class="version-stamp">إصدار v21</span> الأرقام تقديرية على مدخلاتك، والمخرجات مساعدة عملية ليست نصيحة قانونية أو ضريبية أو استثمارية.</p>
+      <p class="note"><span class="version-stamp">إصدار v22</span> <span class="footer-sep" aria-hidden="true">·</span> <span>الأرقام تقديرية على مدخلاتك، والمخرجات مساعدة عملية ليست نصيحة قانونية أو ضريبية أو استثمارية.</span></p>
     </div>
     <nav class="footer-nav" aria-label="روابط المنصة">
       <h3>المنصة</h3>
@@ -1051,9 +1051,9 @@
   </form>
 </dialog>
 
-<script defer src="ai-config.js?v=v21"></script>
-<script defer src="platform-core.js?v=v21"></script>
-<script defer src="platform.js?v=v21"></script>
-<script defer src="decision-ops.js?v=v21"></script>
+<script defer src="ai-config.js?v=v22"></script>
+<script defer src="platform-core.js?v=v22"></script>
+<script defer src="platform.js?v=v22"></script>
+<script defer src="decision-ops.js?v=v22"></script>
 </body>
 </html>

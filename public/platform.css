@@ -980,7 +980,7 @@ tbody tr:hover{background:rgba(245,196,81,.07)}
 .tabbar{scroll-snap-type:none}
 .tabbar a{scroll-snap-align:none}
 
-/* ===== جولة شكل رابعة v21 (polish5): أضعف 5 مناطق من لقطات كل الوجهات =====
+/* ===== جولة شكل رابعة v22 (polish5): أضعف 5 مناطق من لقطات كل الوجهات =====
    (1) بطاقات أدوات فارغة بأيقونة صغيرة وفراغ جانبي، (2) حالة أسبوع فارغة ضخمة،
    (3) إدخال ملف خام إنجليزي في البيانات، (4) حد أحمر ابتدائي في القرارات،
    (5) نتائج بحث فوري مسطحة بلا اتجاه. + تسلسل بصري وروابط أدلة كحبوب. */
@@ -1039,3 +1039,25 @@ input:user-valid{border-color:rgba(52,211,153,.55)}
 .msg-templates button,.template-grid button{border-radius:13px}
 @media(prefers-reduced-motion:reduce){.tool:hover,.seo-links a:hover{transform:none}.search-result-arrow{transition:none}}
 @media print{.seo-links,.search-dialog{display:none!important}.tool{box-shadow:none}}
+
+/* جولة شكل خامسة v22: عيوب فحص جهاز v21 — ملف عربي مخصص، فاصل تذييل، بطاقة أخيرة ممتدة، سهم اختيار أوضح */
+/* (1) زر اختيار ملف عربي كامل: لا Choose File/No file chosen إنجليزي LTR */
+.file-picker{position:relative;display:flex;align-items:center;gap:12px;margin-top:7px;padding:8px 10px;min-height:52px;border-radius:14px;border:1px solid var(--line-strong);background:var(--input-bg);cursor:pointer;transition:border-color .18s,box-shadow .18s}
+.file-picker:hover{border-color:var(--sky)}
+.file-picker:focus-within{border-color:var(--a);box-shadow:0 0 0 3px rgba(34,211,238,.28)}
+.file-picker input[type="file"]{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;opacity:0;cursor:pointer}
+.file-btn{flex:0 0 auto;font-weight:900;color:#082f49;background:linear-gradient(135deg,#7dd3fc,#f5c451);border-radius:10px;padding:9px 18px;transition:filter .15s}
+.file-picker:hover .file-btn{filter:brightness(1.08)}
+html[data-theme="light"] .file-btn{color:#0b2a4a}
+.file-name{color:var(--muted);font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:rtl;text-align:start}
+.file-name.has-file{color:var(--text)}
+/* (2) فاصل تذييل: ختم الإصدار لا يلتصق بالنص التالي */
+.footer-brand .note .version-stamp{margin-inline-end:10px;vertical-align:middle}
+.footer-sep{margin-inline-end:10px;color:var(--gold);font-weight:900;vertical-align:middle}
+/* (3) البطاقة الأخيرة 13 تمتد بعرض الصف بدل وحدها بفراغ */
+.task-grid .task:last-child{grid-column:1/-1}
+.task-grid .task:last-child p{max-width:680px}
+@media(min-width:641px){.task-grid .task:last-child .task-top{max-width:680px}}
+/* (4) سهم اختيار أكبر وأوضح (كان 6px صغيرًا) */
+label select{background-size:9px 9px;background-position:left 20px center,left 11px center;padding-left:44px}
+@media(prefers-reduced-motion:reduce){.file-picker,.file-btn{transition:none}}

@@ -1,4 +1,4 @@
-// جولة شكل رابعة v21: أضعف 5 مناطق من لقطات كل الوجهات 360/768/1280 فاتح/داكن
+// جولة شكل رابعة v22: أضعف 5 مناطق من لقطات كل الوجهات 360/768/1280 فاتح/داكن
 const assert = require('assert');
 const fs = require('fs');
 const css = fs.readFileSync('public/platform.css', 'utf8');
@@ -7,7 +7,7 @@ const js = fs.readFileSync('public/platform.js', 'utf8');
 const sw = fs.readFileSync('public/sw.js', 'utf8');
 let passed = 0;
 function check(name, fn) { const d = fn(); passed++; console.log(name + ': ناجح' + (d ? ' (' + d + ')' : '')); }
-const tail = css.slice(css.indexOf('جولة شكل رابعة v21'));
+const tail = css.slice(css.indexOf('جولة شكل رابعة v22'));
 function lum(hex) {
   const c = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
     .map(v => v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
@@ -49,10 +49,10 @@ check('تباين فوق 4.5 فاتح وداكن', () => {
   assert.ok(rs.every(r => r > 4.5), rs.map(r => r.toFixed(2)).join(','));
   return rs.map(r => r.toFixed(1)).join('/');
 });
-check('ختم v21 وكسر كاش', () => {
-  assert.ok(html.includes('>v21<') && html.includes('إصدار v21') && html.includes('platform.css?v=v21') && html.includes('platform.js?v=v21'));
-  assert.ok(sw.includes('tawwar-shell-v21'));
-  assert.ok(js.includes("register('sw.js?v=v21'"));
-  return 'v21';
+check('ختم v22 وكسر كاش', () => {
+  assert.ok(html.includes('>v22<') && html.includes('إصدار v22') && html.includes('platform.css?v=v22') && html.includes('platform.js?v=v22'));
+  assert.ok(sw.includes('tawwar-shell-v22'));
+  assert.ok(js.includes("register('sw.js?v=v22'"));
+  return 'v22';
 });
 console.log('visual-polish5: ' + passed + '/' + passed + ' ناجح');
