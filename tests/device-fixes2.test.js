@@ -1,4 +1,4 @@
-// إعادة اختبار جهاز 2026-12-23 18:28: تنقل عميق، شريط لاصق، خريطة، ختم إصدار v16
+// إعادة اختبار جهاز 2026-12-23 18:28: تنقل عميق، شريط لاصق، خريطة، ختم إصدار v17
 const assert = require('assert');
 const fs = require('fs');
 const css = fs.readFileSync('public/platform.css', 'utf8');
@@ -10,13 +10,14 @@ let passed = 0;
 const check = (n, fn) => { const d = fn(); passed++; console.log(n + ': ناجح' + (d ? ' (' + d + ')' : '')); };
 
 check('1 تنقل جديد يبدأ أعلى جذريًا ورجوع فقط يستعيد', () => {
-  for (const s of ['popstateAt = Date.now()', "(Date.now() - popstateAt) < 600",
-    'function jumpToY(targetY)', "classList.add('route-jump')", '[60, 180, 400]',
-    "['wheel', 'touchstart', 'keydown']", 'jumpToken++'])
+  for (const s of ['pendingRestoreHash = location.hash', "(Date.now() - popstateAt) < 600",
+    'function jumpToY(targetY)', "classList.add('route-jump')", '[60, 180, 400, 800, 1200, 1550]',
+    'jumpGraceUntil = now + 700', 'jumpGuardUntil = now + 1600', 'ResizeObserver',
+    "['wheel', 'touchmove']", 'cancelJumpByUser', 'Math.abs(window.scrollY - jumpTargetY) > 2'])
     assert.ok(js.includes(s), s);
-  assert.ok(css.includes('html.route-jump{scroll-behavior:auto!important}'));
+  assert.ok(css.includes('html.route-jump{scroll-behavior:auto!important;overflow-anchor:none}'));
   assert.ok(css.includes('html.route-jump body{overflow-anchor:none}'));
-  return 'علم رجوع منتهي الصلاحية + قفزة مؤكدة بعد رندر متأخر';
+  return 'سماح زخم 700ms + حارس 1600ms + رجوع مطابق فقط';
 });
 check('2 شريط لاصق ينكمش نزولًا ويظهر صعودًا', () => {
   for (const s of ['autoHideTabbar', "classList.add('tabbar-hidden')", 'y > 240 && dy > 6',
@@ -44,14 +45,14 @@ check('3 خريطة: طاقة ونقد وتسويق بفواصل موحدة SVG 
   assert.strictEqual(cap.value, 120); assert.ok(cap.unit.includes('1,000'));
   return '17,307.5 و5,000 وغير مضبوطة';
 });
-check('4 ختم v16 ظاهر وكسر كاش قوي وعامل يحدّث نفسه', () => {
-  assert.ok((html.match(/version-stamp/g) || []).length >= 2 && html.includes('>v16<') && html.includes('إصدار v16'));
-  for (const a of ['platform.css?v=v16', 'platform.js?v=v16', 'decision-ops.js?v=v16', 'platform-core.js?v=v16', 'ai-config.js?v=v16'])
+check('4 ختم v17 ظاهر وكسر كاش قوي وعامل يحدّث نفسه', () => {
+  assert.ok((html.match(/version-stamp/g) || []).length >= 2 && html.includes('>v17<') && html.includes('إصدار v17'));
+  for (const a of ['platform.css?v=v17', 'platform.js?v=v17', 'decision-ops.js?v=v17', 'platform-core.js?v=v17', 'ai-config.js?v=v17'])
     assert.ok(html.includes(a), a);
   assert.ok(!html.includes('polish3'));
-  assert.ok(sw.includes('tawwar-shell-v16') && sw.includes("cache: 'no-cache'") && sw.includes('skipWaiting') && sw.includes('clients.claim'));
-  for (const s of ["register('sw.js?v=v16',{updateViaCache:'none'})", 'reg.update()', 'controllerchange', "postMessage({type:'SKIP_WAITING'})"])
+  assert.ok(sw.includes('tawwar-shell-v17') && sw.includes("cache: 'no-cache'") && sw.includes('skipWaiting') && sw.includes('clients.claim'));
+  for (const s of ["register('sw.js?v=v17',{updateViaCache:'none'})", 'reg.update()', 'controllerchange', "postMessage({type:'SKIP_WAITING'})"])
     assert.ok(js.includes(s), s);
-  return 'v16 هيدر وتذييل + no-cache + تحديث ذاتي';
+  return 'v17 هيدر وتذييل + no-cache + تحديث ذاتي';
 });
 console.log('device-fixes2: ' + passed + '/' + passed + ' ناجح');

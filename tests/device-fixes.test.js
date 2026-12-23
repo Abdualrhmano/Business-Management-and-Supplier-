@@ -59,9 +59,9 @@ check('6 طاقة حقيقية أو غير مضبوطة وأرقام مفصول�
   assert.ok(ops.chainSvg(ops.decisionChain({ ...base, capacity: 0 }, null, {})).includes('غير مضبوطة'));
   return '120% من 1,000 / غير مضبوطة';
 });
-check('كاش v16', () => {
-  assert.ok(html.includes('platform.css?v=v16') && html.includes('platform.js?v=v16'));
-  assert.ok(fs.readFileSync('public/sw.js', 'utf8').includes('tawwar-shell-v16'));
-  return "v16";
+check('كاش v17', () => {
+  assert.ok(html.includes('platform.css?v=v17') && html.includes('platform.js?v=v17'));
+  assert.ok(fs.readFileSync('public/sw.js', 'utf8').includes('tawwar-shell-v17'));
+  return "v17";
 });
 console.log('device-fixes: ' + passed + '/' + passed + ' ناجح');

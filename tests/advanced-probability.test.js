@@ -98,9 +98,9 @@ assert.ok(adv.convergence && adv.tail.delta && adv.realOptions.expand && adv.sob
 
 // واجهة
 const html = fs.readFileSync('public/index.html', 'utf8'), js = fs.readFileSync('public/platform.js', 'utf8');
-for (const marker of ['pmAdvancedBtn', 'simSampler', 'platform.css?v=v16', 'name="productCost"', 'name="returns"'])
+for (const marker of ['pmAdvancedBtn', 'simSampler', 'platform.css?v=v17', 'name="productCost"', 'name="returns"'])
   assert.ok(html.includes(marker), 'html ' + marker);
 for (const marker of ['advancedProbability', 'data-apply-pareto', 'adv.sampler', 'weeklyEntries', 'losingPatterns', 'sensitivitySobol', 'robust'])
   assert.ok(js.includes(marker), 'js ' + marker);
-assert.ok(fs.readFileSync('public/sw.js', 'utf8').includes('tawwar-shell-v16'), 'sw v10');
+assert.ok(fs.readFileSync('public/sw.js', 'utf8').includes('tawwar-shell-v17'), 'sw v10');
 console.log('advanced-probability: all passed');

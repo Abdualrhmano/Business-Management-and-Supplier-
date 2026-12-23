@@ -996,10 +996,13 @@
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
   const scrollPositions = {};
   let lastHash = location.hash || '#/';
-  let restoringScroll = false, popstateAt = 0;
-  // علم الاستعادة صالح فقط لحدث الرجوع نفسه؛ علم قديم بلا hashchange كان يسرق أول نقرة تالية
-  // فيعيد موضعًا عميقًا محفوظًا بدل البدء من الأعلى (سبب مرئي على الجهاز).
-  window.addEventListener('popstate', () => { restoringScroll = true; popstateAt = Date.now(); });
+  let restoringScroll = false, popstateAt = 0, pendingRestoreHash = null;
+  // الاستعادة للرجوع الحقيقي فقط: popstate وحده لا يكفي، بل يلزم أن يطابق hash الوجهة
+  // hash لحظة الرجوع وأن يصل hashchange فورًا؛ علم قديم بلا تطابق كان يسرق أول نقرة تالية
+  // فيعيد موضعًا عميقًا محفوظًا بدل البدء من الأعلى.
+  window.addEventListener('popstate', () => {
+    restoringScroll = true; popstateAt = Date.now(); pendingRestoreHash = location.hash || '#/';
+  });
   function scrollTabFully(a) {
     const barEl = document.getElementById('tabbar'); if (!barEl || !a) return;
     const br = barEl.getBoundingClientRect(), tr = a.getBoundingClientRect(), pad = 52;
@@ -1013,20 +1016,54 @@
     document.documentElement.style.setProperty('--sticky-offset', h + 'px');
   }
   window.addEventListener('resize', syncStickyOffset);
-  // قفزة وجهة حاسمة: تلغي smooth وscroll-anchoring مؤقتًا وتعيد التأكيد بعد رسم/رندر متأخر
-  // (نموذج المشروع يرندر غير متزامن) حتى لا يبقى التنقل عميقًا. أي تمرير يدوي من المستخدم يلغيها.
-  let jumpToken = 0;
+  // [route-jump-start]
+  // قفزة وجهة مضمونة حتى من 5000px. سبب بقاء العمق في v17 مزدوج ويفسّر العمق فقط:
+  // (1) زخم عجلة/لمس متبقٍّ بعد النقر كان يلغي إعادة التأكيد فورًا ويحرّك الصفحة الجديدة نزولًا؛
+  // (2) الحارس كان ينتهي بعد 450ms فيعود scroll-anchoring ويزيح الموضع مع رندر متأخر/تغيّر ارتفاع.
+  // الحل: فترة سماح 700ms تُتجاهل فيها إشارات التمرير الزائفة، وحارس 1600ms يعيد التأكيد
+  // بمؤقّتات وResizeObserver وتصحيح أي انحراف تمرير، وanchoring معطّل طوال الحارس.
+  // تمرير المستخدم الحقيقي بعد فترة السماح يلغي الحارس فورًا فلا نقاتله.
+  let jumpToken = 0, jumpTargetY = 0, jumpGraceUntil = 0, jumpGuardUntil = 0;
+  function applyJumpY(targetY) {
+    window.scrollTo({ top: targetY, left: 0, behavior: 'instant' });
+    if (document.documentElement) document.documentElement.scrollTop = targetY;
+    if (document.body) document.body.scrollTop = targetY;
+  }
+  function cancelRouteJump() {
+    jumpToken++; jumpGuardUntil = 0; jumpGraceUntil = 0;
+    document.documentElement.classList.remove('route-jump');
+  }
+  window.TawwarCancelRouteJump = cancelRouteJump;
   function jumpToY(targetY) {
-    const token = ++jumpToken;
+    const token = ++jumpToken, now = Date.now();
+    jumpTargetY = targetY; jumpGraceUntil = now + 700; jumpGuardUntil = now + 1600;
     document.documentElement.classList.add('route-jump');
-    const go = () => { if (token === jumpToken) window.scrollTo({ top: targetY, behavior: 'instant' }); };
+    const go = () => { if (token === jumpToken) applyJumpY(targetY); };
     go();
     requestAnimationFrame(() => { go(); requestAnimationFrame(go); });
-    [60, 180, 400].forEach(ms => setTimeout(go, ms));
-    setTimeout(() => { if (token === jumpToken) document.documentElement.classList.remove('route-jump'); }, 450);
+    [60, 180, 400, 800, 1200, 1550].forEach(ms => setTimeout(go, ms));
+    if (window.ResizeObserver && document.body) {
+      const ro = new ResizeObserver(() => { if (token === jumpToken) go(); });
+      ro.observe(document.body);
+      setTimeout(() => ro.disconnect(), 1650);
+    }
+    setTimeout(() => { if (token === jumpToken) document.documentElement.classList.remove('route-jump'); }, 1650);
+    window.TawwarRouteJump = { targetY: targetY, guardUntil: jumpGuardUntil };
   }
-  ['wheel', 'touchstart', 'keydown'].forEach(ev =>
-    window.addEventListener(ev, () => { jumpToken++; document.documentElement.classList.remove('route-jump'); }, { passive: true }));
+  function cancelJumpByUser() {
+    if (Date.now() < jumpGraceUntil) return; // زخم ما بعد النقر لا يسرق القفزة
+    if (Date.now() <= jumpGuardUntil) cancelRouteJump();
+  }
+  ['wheel', 'touchmove'].forEach(ev =>
+    window.addEventListener(ev, cancelJumpByUser, { passive: true }));
+  window.addEventListener('keydown', e => {
+    if (['PageDown', 'PageUp', 'End', 'Home', 'ArrowDown', 'ArrowUp', ' '].includes(e.key)) cancelJumpByUser();
+  }, { passive: true });
+  // انحراف تمرير أثناء الحارس = anchoring أو رندر متأخر أو زخم: صحّحه فورًا نحو الهدف
+  window.addEventListener('scroll', () => {
+    if (Date.now() <= jumpGuardUntil && Math.abs(window.scrollY - jumpTargetY) > 2) applyJumpY(jumpTargetY);
+  }, { passive: true });
+  // [route-jump-end]
   // شريط التبويبات اللاصق: ينكمش عند النزول فلا يغطي أزرارًا، ويظهر عند الصعود أو قرب الأعلى أو تركيز داخله
   (function autoHideTabbar() {
     const wrap = document.querySelector('.tabbar-wrap'); if (!wrap) return;
@@ -1046,6 +1083,14 @@
   })();
   function applyRoute(focus) {
     const r = parseRoute();
+    // هدف التمرير يُحسم مرة واحدة: رجوع حقيقي مطابق يستعيد، وأي تنقل جديد يبدأ من 0
+    const isBack = focus && restoringScroll && pendingRestoreHash === (location.hash || '#/')
+      && (Date.now() - popstateAt) < 600;
+    const targetY = isBack ? (scrollPositions[location.hash || '#/'] || 0) : 0;
+    if (focus) { restoringScroll = false; pendingRestoreHash = null; }
+    // اقفز قبل تبديل الوجهات أيضًا: إخفاء وجهة عميقة ينهار ارتفاعها فيثبّت anchoring موضعًا عميقًا
+    if (focus && r.reportSection == null) jumpToY(targetY);
+    if (focus && r.reportSection != null) cancelRouteJump();
     document.querySelectorAll('[data-view]').forEach(el => { el.hidden = el.dataset.view !== r.view; });
     // داخل وجهة الأدوات: الشبكة لوحدها، والأداة المختارة لوحدها
     const grid = $('#toolGrid'), ws = $('#workspace');
@@ -1082,10 +1127,8 @@
     }
     syncStickyOffset();
     if (focus) {
-      const isBack = restoringScroll && (Date.now() - popstateAt) < 600;
-      const targetY = isBack ? (scrollPositions[location.hash || '#/'] || 0) : 0;
-      restoringScroll = false;
-      const sec = document.querySelector('[data-view="' + r.view + '"]:not([hidden]) h1, [data-view="' + r.view + '"]:not([hidden]) h2');
+      const sec = document.querySelector('[data-view="' + r.view + '"]:not([hidden]) h1, [data-view="' + r.view + '"]:not([hidden]) h2')
+        || document.querySelector('main');
       if (sec) { sec.setAttribute('tabindex', '-1'); sec.focus({ preventScroll: true }); }
       if (r.reportSection == null) jumpToY(targetY);
     }
@@ -1386,7 +1429,7 @@
         if(!hadController || sessionStorage.getItem('tawwar-sw-reloaded')) return;
         sessionStorage.setItem('tawwar-sw-reloaded','1'); location.reload();
       });
-      navigator.serviceWorker.register('sw.js?v=v16',{updateViaCache:'none'}).then(reg=>{
+      navigator.serviceWorker.register('sw.js?v=v17',{updateViaCache:'none'}).then(reg=>{
         reg.update().catch(()=>{});
         reg.addEventListener('updatefound',()=>{ const sw=reg.installing; if(!sw) return;
           sw.addEventListener('statechange',()=>{ if(sw.state==='installed' && navigator.serviceWorker.controller){
@@ -1834,6 +1877,7 @@
     if (r.route === 'shop.html') { location.href = r.route; return; }
     location.hash = r.route;
     if (r.taskId) {
+      if (window.TawwarCancelRouteJump) window.TawwarCancelRouteJump();
       setTimeout(() => {
         document.querySelectorAll('.task-item.highlight').forEach(el => el.classList.remove('highlight'));
         const el = document.querySelector('[data-task-item="' + CSS.escape(r.taskId) + '"]');

@@ -856,8 +856,8 @@ h1[tabindex="-1"]:focus,h2[tabindex="-1"]:focus,h1[tabindex="-1"]:focus-visible,
 .chain-card span{font-variant-numeric:tabular-nums}
 @media(max-width:640px){:root{--sticky-offset:150px}.section-head{padding-bottom:10px}}
 
-/* v16: قفزة وجهة حاسمة + شريط ينكمش عند النزول + ختم إصدار */
-html.route-jump{scroll-behavior:auto!important}
+/* v17: قفزة وجهة حاسمة + شريط ينكمش عند النزول + ختم إصدار */
+html.route-jump{scroll-behavior:auto!important;overflow-anchor:none}
 html.route-jump body{overflow-anchor:none}
 .tabbar-wrap{transition:transform .28s ease,opacity .28s ease}
 .tabbar-wrap.tabbar-hidden{transform:translateY(calc(-100% - 90px));opacity:0;pointer-events:none;visibility:hidden}
