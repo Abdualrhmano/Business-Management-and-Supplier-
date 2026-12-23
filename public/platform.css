@@ -866,3 +866,6 @@ html.route-jump body{overflow-anchor:none}
 .chain-value{font-variant-numeric:tabular-nums}
 @media(prefers-reduced-motion:reduce){.tabbar-wrap{transition:none}}
 @media print{.version-stamp{display:none!important}}
+
+/* v18: الشريط على مستوى main فيلتصق حتى نهاية المحتوى لا نهاية app-shell */
+.tabbar-wrap{max-width:var(--max);margin-inline:auto;padding-inline:clamp(16px,4vw,32px)}

@@ -89,7 +89,7 @@ check('3 رجوع حقيقي يستعيد موضعه المحفوظ محروسً
   assert.strictEqual(e.scrollY, 3400);
   e.advance(100); e.shiftTo(0); // انحراف anchoring
   assert.strictEqual(e.scrollY, 3400);
-  assert.ok(js.includes('pendingRestoreHash === (location.hash'), 'رجوع مطابق فقط');
+  assert.ok(js.includes("pendingNavKind === 'back'") && js.includes('tawwarIdx'), 'رجوع حقيقي بمؤشر إدخال فقط');
   assert.ok(js.includes('const targetY = isBack ? (scrollPositions[location.hash'), 'هدف رجوع محفوظ');
   return 'استعادة 3400 محروسة';
 });
@@ -109,12 +109,12 @@ check('4 تمرير مستخدم حقيقي بعد السماح يلغي الح�
   return 'wheel/PageDown بعد 700ms يحرّران';
 });
 
-check('5 كل مداخل التنقل تمر بالحارس وختم v17', () => {
+check('5 كل مداخل التنقل تمر بالحارس وختم v18', () => {
   // تبويبات وهيدر وبطاقات كلها روابط hash تصل hashchange→applyRoute→jumpToY قبل/بعد التبديل
   assert.ok((html.match(/href="#\//g) || []).length >= 20, 'روابط hash');
   assert.strictEqual((js.match(/jumpToY\(targetY\)/g) || []).length, 3, 'تعريف + قفزة قبل وبعد التبديل');
   assert.ok(js.includes('cancelRouteJump()') && js.includes('TawwarCancelRouteJump'), 'استثناء تمرير مقصود');
-  assert.ok(html.includes('>v17<') && html.includes('إصدار v17') && html.includes('platform.js?v=v17'));
-  return 'مدخل واحد محروس + v17';
+  assert.ok(html.includes('>v18<') && html.includes('إصدار v18') && html.includes('platform.js?v=v18'));
+  return 'مدخل واحد محروس + v18';
 });
 console.log('route-jump-v17: ' + passed + '/' + passed + ' ناجح');

@@ -996,12 +996,28 @@
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
   const scrollPositions = {};
   let lastHash = location.hash || '#/';
-  let restoringScroll = false, popstateAt = 0, pendingRestoreHash = null;
-  // الاستعادة للرجوع الحقيقي فقط: popstate وحده لا يكفي، بل يلزم أن يطابق hash الوجهة
-  // hash لحظة الرجوع وأن يصل hashchange فورًا؛ علم قديم بلا تطابق كان يسرق أول نقرة تالية
-  // فيعيد موضعًا عميقًا محفوظًا بدل البدء من الأعلى.
-  window.addEventListener('popstate', () => {
-    restoringScroll = true; popstateAt = Date.now(); pendingRestoreHash = location.hash || '#/';
+  let popstateAt = 0, pendingRestoreHash = null, pendingNavKind = null;
+  // السبب المثبت بمتصفح حقيقي (v17): نقرة رابط hash تُطلق popstate أيضًا، فكان التنقل
+  // الجديد يُعامل كرجوع ويستعيد عمق الوجهة المحفوظ (1865) ويحرسه الحارس هناك.
+  // الحل الجذري: مؤشر إدخال في history.state؛ إدخال جديد بلا مؤشر = تنقل جديد يبدأ من 0،
+  // ومؤشر أصغر/أكبر من الحالي = رجوع/تقدم حقيقي فقط يستعيد موضعه.
+  let currentEntryIdx = (history.state && typeof history.state.tawwarIdx === 'number')
+    ? history.state.tawwarIdx : 0;
+  try {
+    if (!history.state || typeof history.state.tawwarIdx !== 'number')
+      history.replaceState(Object.assign({}, history.state, { tawwarIdx: currentEntryIdx }), '');
+  } catch (_) {}
+  window.addEventListener('popstate', e => {
+    const idx = (e.state && typeof e.state.tawwarIdx === 'number') ? e.state.tawwarIdx : null;
+    if (idx === null) {
+      currentEntryIdx += 1;
+      try { history.replaceState({ tawwarIdx: currentEntryIdx }, ''); } catch (_) {}
+      pendingNavKind = 'new';
+    } else {
+      pendingNavKind = idx < currentEntryIdx ? 'back' : idx > currentEntryIdx ? 'forward' : 'same';
+      currentEntryIdx = idx;
+    }
+    popstateAt = Date.now(); pendingRestoreHash = location.hash || '#/';
   });
   function scrollTabFully(a) {
     const barEl = document.getElementById('tabbar'); if (!barEl || !a) return;
@@ -1071,6 +1087,8 @@
     const show = () => wrap.classList.remove('tabbar-hidden');
     wrap.addEventListener('focusin', show);
     window.addEventListener('hashchange', show);
+    // من العمق: اقتراب المؤشر من أعلى الشاشة يُظهر الشريط فلا تبقى التبويبات غير قابلة للنقر
+    window.addEventListener('mousemove', e => { if (e.clientY < 150) show(); }, { passive: true });
     window.addEventListener('scroll', () => {
       if (ticking) return; ticking = true;
       requestAnimationFrame(() => {
@@ -1084,10 +1102,11 @@
   function applyRoute(focus) {
     const r = parseRoute();
     // هدف التمرير يُحسم مرة واحدة: رجوع حقيقي مطابق يستعيد، وأي تنقل جديد يبدأ من 0
-    const isBack = focus && restoringScroll && pendingRestoreHash === (location.hash || '#/')
+    const isBack = focus && (pendingNavKind === 'back' || pendingNavKind === 'forward')
+      && pendingRestoreHash === (location.hash || '#/')
       && (Date.now() - popstateAt) < 600;
     const targetY = isBack ? (scrollPositions[location.hash || '#/'] || 0) : 0;
-    if (focus) { restoringScroll = false; pendingRestoreHash = null; }
+    if (focus) { pendingNavKind = null; pendingRestoreHash = null; }
     // اقفز قبل تبديل الوجهات أيضًا: إخفاء وجهة عميقة ينهار ارتفاعها فيثبّت anchoring موضعًا عميقًا
     if (focus && r.reportSection == null) jumpToY(targetY);
     if (focus && r.reportSection != null) cancelRouteJump();
@@ -1429,7 +1448,7 @@
         if(!hadController || sessionStorage.getItem('tawwar-sw-reloaded')) return;
         sessionStorage.setItem('tawwar-sw-reloaded','1'); location.reload();
       });
-      navigator.serviceWorker.register('sw.js?v=v17',{updateViaCache:'none'}).then(reg=>{
+      navigator.serviceWorker.register('sw.js?v=v18',{updateViaCache:'none'}).then(reg=>{
         reg.update().catch(()=>{});
         reg.addEventListener('updatefound',()=>{ const sw=reg.installing; if(!sw) return;
           sw.addEventListener('statechange',()=>{ if(sw.state==='installed' && navigator.serviceWorker.controller){
