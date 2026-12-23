@@ -36,11 +36,11 @@ check('4 رابط تذييل وأدلة نظيف بلا فواصل شاردة', 
   assert.ok(tail.includes('html[data-theme="light"] .footer-nav a:hover{color:#0369a1'));
   return 'hover سماوي بخلفية ناعمة فاتح/داكن';
 });
-check('ختم v24 وكسر كاش', () => {
-  assert.ok(html.includes('>v24<') && html.includes('إصدار v24') && html.includes('platform.css?v=v24') && html.includes('platform.js?v=v24'));
-  assert.ok(sw.includes('tawwar-shell-v24'));
-  assert.ok(js.includes("register('sw.js?v=v24'"));
+check('ختم v25 وكسر كاش', () => {
+  assert.ok(html.includes('>v25<') && html.includes('إصدار v25') && html.includes('platform.css?v=v25') && html.includes('platform.js?v=v25'));
+  assert.ok(sw.includes('tawwar-shell-v25'));
+  assert.ok(js.includes("register('sw.js?v=v25'"));
   assert.ok(!html.includes('?v=v23') && !sw.includes('v23'));
-  return 'v24';
+  return 'v25';
 });
 console.log('visual-polish8: ' + passed + '/' + passed + ' ناجح');

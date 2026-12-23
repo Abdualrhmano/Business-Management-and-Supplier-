@@ -5,7 +5,7 @@ const Core = require('../public/platform-core.js');
 const Sim = require('../public/sim-engine.js');
 const Shop = require('../public/shop-core.js');
 const read = p => fs.readFileSync(p, 'utf8');
-const html = read('public/index.html'), js = read('public/platform.js'), ops = read('public/decision-ops.js');
+const html = read('public/index.html'), js = read('public/platform.js'), ops = read('public/decision-ops.js'), a11y = read('public/accessibility.js');
 const proj = { capital:100000, marketingBudget:5000, sellPrice:399, productCost:180, packaging:15, shipping:40,
   adPerSale:25, feePercent:2.5, feeFixed:5, returnRatePercent:10, monthlyDemand:300, currentStock:300,
   capacity:500, leadTimeDays:7, orderCost:200, fixedMonthly:3000, channels:'واتساب ومتجر', currency:'ج.م' };
@@ -23,7 +23,7 @@ check('روابط داخلية لها وجهة', () => {
 });
 check('أزرار بلا فعل', () => {
   const ids = [...html.matchAll(/<button[^>]*id="([^"]+)"/g)].map(m => m[1]);
-  const dead = ids.filter(id => !js.includes(id) && !ops.includes(id) && id !== 'modelSaveBtn');
+  const dead = ids.filter(id => !js.includes(id) && !ops.includes(id) && !a11y.includes(id) && id !== 'modelSaveBtn');
   assert.deepStrictEqual(dead, []); return ids.length + ' زرًا';
 });
 check('صفحات ثابتة وSEO وقانونية', () => {
@@ -35,7 +35,7 @@ check('PWA وعامل خدمة', () => {
   const man = JSON.parse(read('public/manifest.webmanifest'));
   assert.ok(man.icons.length >= 3 && man.display === 'standalone');
   for (const i of man.icons) assert.ok(fs.existsSync('public/' + i.src), i.src);
-  assert.ok(read('public/sw.js').includes('tawwar-shell-v24'));
+  assert.ok(read('public/sw.js').includes('tawwar-shell-v25'));
   return man.icons.length + ' أيقونات';
 });
 
@@ -109,7 +109,7 @@ check('محل جانبي', () => {
 check('تصميم polish1', () => {
   const css = read('public/platform.css');
   for (const m of ['polish1','focus-ring','empty-state','prefers-reduced-motion','@media print','tabular-nums']) assert.ok(css.includes(m), m);
-  assert.ok(html.includes('platform.css?v=v24'));
+  assert.ok(html.includes('platform.css?v=v25'));
 });
 check('worker حماية أخطاء وتقدم', () => {
   const w = read('public/sim-worker.js');
