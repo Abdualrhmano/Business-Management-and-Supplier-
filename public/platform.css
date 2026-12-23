@@ -979,3 +979,63 @@ tbody tr:hover{background:rgba(245,196,81,.07)}
 /* v20: محاذاة JS للحد بدل scroll-snap الذي كان يعيد الشريط للبداية */
 .tabbar{scroll-snap-type:none}
 .tabbar a{scroll-snap-align:none}
+
+/* ===== جولة شكل رابعة v21 (polish5): أضعف 5 مناطق من لقطات كل الوجهات =====
+   (1) بطاقات أدوات فارغة بأيقونة صغيرة وفراغ جانبي، (2) حالة أسبوع فارغة ضخمة،
+   (3) إدخال ملف خام إنجليزي في البيانات، (4) حد أحمر ابتدائي في القرارات،
+   (5) نتائج بحث فوري مسطحة بلا اتجاه. + تسلسل بصري وروابط أدلة كحبوب. */
+/* (1) بطاقات الأدوات: أيقونة مبلطة، تسلسل، سهم فتح، صف أخير متوازن */
+.tool-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.tool{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:148px;padding:16px;border-radius:16px;background:var(--card-grad);overflow:hidden;transition:transform .18s,border-color .18s,box-shadow .18s}
+.tool::before{content:"";position:absolute;inset-inline:0;top:0;height:3px;background:linear-gradient(90deg,var(--sky),transparent)}
+.tool:nth-child(even)::before{background:linear-gradient(90deg,var(--gold),transparent)}
+.tool::after{content:"افتح ←";margin-top:auto;padding-top:8px;font-size:.82rem;font-weight:900;color:var(--sky)}
+.tool:nth-child(even)::after{color:var(--gold)}
+.tool .ic{display:grid;place-items:center;width:44px;height:44px;border-radius:13px;background:var(--sky-soft);border:1px solid var(--line);color:var(--sky);font-size:1.3rem;margin-bottom:8px}
+.tool:nth-child(even) .ic{background:var(--gold-soft);color:var(--gold)}
+.tool .ic .ui-icon{width:23px;height:23px}
+.tool h3{margin:0;font-size:1.08rem;line-height:1.45}
+.tool p{font-size:.92rem;line-height:1.65}
+.tool:hover{transform:translateY(-3px);border-color:var(--sky);box-shadow:0 16px 34px rgba(2,6,23,.22)}
+.tool.active{border-color:var(--gold);background:linear-gradient(160deg,var(--sky-soft),var(--gold-soft));box-shadow:0 14px 32px rgba(2,6,23,.2)}
+@media(min-width:901px){.tool-grid .tool:nth-last-child(-n+3):nth-child(5){grid-column:span 2}}
+@media(max-width:900px){.tool-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.tool{min-height:138px}}
+@media(max-width:420px){.tool-grid{grid-template-columns:1fr 1fr;gap:10px}.tool{padding:13px;min-height:132px}.tool h3{font-size:1rem}}
+/* (2) حالة فارغة مدمجة بأيقونة دائرية وشريط أيام الأسبوع */
+.week-result.empty{min-height:148px;padding:20px;gap:8px}
+.empty-ic{display:grid;place-items:center;width:58px;height:58px;border-radius:50%;background:var(--sky-soft);border:1px solid var(--line-strong);margin-inline:auto}
+.empty-ic .ui-icon{width:28px;height:28px}
+.week-dots{display:flex;gap:7px;justify-content:center;margin-top:2px}
+.week-dots i{width:26px;height:6px;border-radius:99px;background:var(--surface-2);border:1px solid var(--line)}
+.week-dots i:nth-child(-n+2){background:linear-gradient(90deg,var(--sky),var(--gold));border-color:transparent}
+.empty-state,.dash-empty{padding:20px}
+.result.empty{min-height:130px}
+/* (3) إدخال ملف مهيأ بهوية المنصة + select بسهم واضح */
+input[type="file"]{padding:8px 10px;color:var(--muted);cursor:pointer}
+input[type="file"]::file-selector-button{font:inherit;font-weight:900;color:#082f49;background:linear-gradient(135deg,#7dd3fc,#f5c451);border:0;border-radius:10px;padding:8px 16px;margin-inline-end:12px;cursor:pointer;transition:filter .15s}
+input[type="file"]::file-selector-button:hover{filter:brightness(1.08)}
+html[data-theme="light"] input[type="file"]::file-selector-button{color:#0b2a4a}
+label select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--sky) 50%),linear-gradient(135deg,var(--sky) 50%,transparent 50%);background-position:left 18px center,left 12px center;background-size:6px 6px;background-repeat:no-repeat;padding-inline-end:16px;padding-inline-start:38px}
+.btn:disabled{opacity:.55}
+/* (4) لا أحمر ابتدائي: الخطأ بعد تفاعل المستخدم فقط */
+input:invalid{border-color:var(--line-strong)}
+input:user-invalid{border-color:rgba(248,113,113,.75);box-shadow:0 0 0 3px rgba(248,113,113,.16)}
+input:user-valid{border-color:rgba(52,211,153,.55)}
+/* (5) بحث فوري: صفوف باتجاه، نشط متدرج، تلميح kbd، حوار أرقى */
+.search-dialog{border-radius:22px;border:1px solid var(--line-strong);box-shadow:0 30px 80px rgba(2,6,23,.5)}
+.search-dialog::backdrop{background:rgba(2,6,23,.62);backdrop-filter:blur(6px)}
+.search-result{gap:10px;border-radius:14px;transition:border-color .15s,background .15s,transform .15s}
+.search-result:hover,.search-result.active{background:linear-gradient(135deg,var(--sky-soft),var(--gold-soft));border-color:var(--sky)}
+.search-result-arrow{margin-inline-start:auto;color:var(--gold);font-weight:900;opacity:0;transform:translateX(4px);transition:opacity .15s,transform .15s}
+.search-result.active .search-result-arrow,.search-result:hover .search-result-arrow{opacity:1;transform:none}
+.search-hint{border:0;background:transparent;padding:10px 6px 2px;font-size:.88rem}
+.search-hint kbd{display:inline-block;padding:1px 8px;border:1px solid var(--line-strong);border-bottom-width:2px;border-radius:7px;background:var(--surface-2);color:var(--text);font:inherit;font-size:.82rem;font-weight:800}
+/* تسلسل بصري: روابط أدلة كحبوب، مؤشرات هيرو بلا خط مقصوص، قوالب رسائل */
+.seo-links{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center}
+.seo-links a{padding:6px 14px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--sky);text-decoration:none;font-weight:800;transition:border-color .15s,transform .15s}
+.seo-links a:hover{border-color:var(--gold);transform:translateY(-1px)}
+.engine-metrics{overflow:hidden}
+.engine-metric::after{bottom:10px}
+.msg-templates button,.template-grid button{border-radius:13px}
+@media(prefers-reduced-motion:reduce){.tool:hover,.seo-links a:hover{transform:none}.search-result-arrow{transition:none}}
+@media print{.seo-links,.search-dialog{display:none!important}.tool{box-shadow:none}}

@@ -1482,7 +1482,7 @@
         if(!hadController || sessionStorage.getItem('tawwar-sw-reloaded')) return;
         sessionStorage.setItem('tawwar-sw-reloaded','1'); location.reload();
       });
-      navigator.serviceWorker.register('sw.js?v=v20',{updateViaCache:'none'}).then(reg=>{
+      navigator.serviceWorker.register('sw.js?v=v21',{updateViaCache:'none'}).then(reg=>{
         reg.update().catch(()=>{});
         reg.addEventListener('updatefound',()=>{ const sw=reg.installing; if(!sw) return;
           sw.addEventListener('statechange',()=>{ if(sw.state==='installed' && navigator.serviceWorker.controller){
@@ -1917,7 +1917,7 @@
     searchResults = PlatformCore.searchPlatform(input.value, { tasks: load('platform-tasks', []) });
     activeIdx = Math.max(0, Math.min(activeIdx, searchResults.length - 1));
     resultsBox.innerHTML = searchResults.length
-      ? searchResults.map((r, i) => '<button type="button" role="option" aria-selected="' + (i === activeIdx) + '" class="search-result' + (i === activeIdx ? ' active' : '') + '" data-search-idx="' + i + '"><span class="search-result-type">' + esc(r.type) + '</span><span class="search-result-title">' + esc(r.title) + '</span></button>').join('')
+      ? searchResults.map((r, i) => '<button type="button" role="option" aria-selected="' + (i === activeIdx) + '" class="search-result' + (i === activeIdx ? ' active' : '') + '" data-search-idx="' + i + '"><span class="search-result-type">' + esc(r.type) + '</span><span class="search-result-title">' + esc(r.title) + '</span><span class="search-result-arrow" aria-hidden="true">←</span></button>').join('')
       : '<div class="empty-state">لا نتيجة مطابقة — جرّب كلمة أقصر مثل «سعر» أو «مهمة» أو «مورد».</div>';
     resultsBox.querySelectorAll('[data-search-idx]').forEach(b => {
       b.onclick = () => openSearchResult(Number(b.dataset.searchIdx));

@@ -1,8 +1,8 @@
 // عامل خدمة «طوّر شغلك»: هيكل فقط — شبكة أولًا حتى تظهر الدفعات الجديدة، وكاش بديل دون اتصال
-const CACHE = 'tawwar-shell-v20';
+const CACHE = 'tawwar-shell-v21';
 const SHELL = [
-  'index.html', 'platform.css?v=v20', 'platform-core.js?v=v20', 'ai-config.js?v=v20', 'sim-engine.js', 'sim-worker.js',
-  'platform.js?v=v20', 'decision-ops.js?v=v20', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png',
+  'index.html', 'platform.css?v=v21', 'platform-core.js?v=v21', 'ai-config.js?v=v21', 'sim-engine.js', 'sim-worker.js',
+  'platform.js?v=v21', 'decision-ops.js?v=v21', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png',
   'guide.html', 'privacy.html', 'terms.html', 'landing.html',
   'pricing-guide.html', 'project-report-guide.html', 'whatsapp-messages-guide.html'
 ];

@@ -36,8 +36,8 @@ for (const m of ['compare-table', 'دراسة جدوى ثابتة', 'نموذج�
 assert.ok(css.includes('--gold:#e8c476') && css.includes('--sky:#38bdf8'), 'own sky/gold identity');
 assert.ok(css.includes('@media(prefers-reduced-motion:reduce)') && css.includes('.sector-card{transition:none}'), 'reduced motion');
 assert.ok(css.includes('@media(max-width:640px)') && css.includes('.sector-grid{grid-template-columns:1fr}'), 'phone layout');
-assert.ok(html.includes('platform.css?v=v20') && html.includes('platform.js?v=v20'), 'cache bust ops1');
-assert.ok(fs.readFileSync('public/sw.js', 'utf8').includes('tawwar-shell-v20'), 'sw v12');
+assert.ok(html.includes('platform.css?v=v21') && html.includes('platform.js?v=v21'), 'cache bust ops1');
+assert.ok(fs.readFileSync('public/sw.js', 'utf8').includes('tawwar-shell-v21'), 'sw v12');
 // لا كسر وجهات/سحب تبويبات
 for (const m of ['data-tab="project-model"', 'tabbarReset', 'pmAdvancedBtn', 'simSearchBtn'])
   assert.ok(html.includes(m), 'destination intact ' + m);
