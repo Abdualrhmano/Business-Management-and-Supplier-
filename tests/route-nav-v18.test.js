@@ -1,4 +1,4 @@
-// v18: السبب المثبت بمتصفح Chromium حقيقي — نقرة رابط hash تُطلق popstate أيضًا،
+// v19: السبب المثبت بمتصفح Chromium حقيقي — نقرة رابط hash تُطلق popstate أيضًا،
 // فكان v17 يعامل التنقل الجديد كرجوع ويستعيد عمق الوجهة المحفوظ (1865) ويحرسه.
 // الإصلاح: مؤشر إدخال tawwarIdx في history.state يميّز الجديد من الرجوع/التقدم الحقيقي.
 const assert = require('assert');
@@ -22,9 +22,9 @@ check('2 شريط مخفي يظهر باقتراب المؤشر من الأعل�
   assert.ok(js.includes("addEventListener('mousemove'") && js.includes('e.clientY < 150'));
   return 'تبويبات قابلة للنقر من العمق';
 });
-check('3 ختم v18 وكسر كاش', () => {
-  assert.ok(html.includes('>v18<') && html.includes('إصدار v18') && html.includes('platform.js?v=v18'));
-  assert.ok(sw.includes('tawwar-shell-v18'));
-  return 'v18';
+check('3 ختم v19 وكسر كاش', () => {
+  assert.ok(html.includes('>v19<') && html.includes('إصدار v19') && html.includes('platform.js?v=v19'));
+  assert.ok(sw.includes('tawwar-shell-v19'));
+  return 'v19';
 });
-console.log('route-nav-v18: ' + passed + '/' + passed + ' ناجح');
+console.log('route-nav-v19: ' + passed + '/' + passed + ' ناجح');

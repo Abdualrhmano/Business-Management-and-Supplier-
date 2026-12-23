@@ -109,12 +109,12 @@ check('4 تمرير مستخدم حقيقي بعد السماح يلغي الح�
   return 'wheel/PageDown بعد 700ms يحرّران';
 });
 
-check('5 كل مداخل التنقل تمر بالحارس وختم v18', () => {
+check('5 كل مداخل التنقل تمر بالحارس وختم v19', () => {
   // تبويبات وهيدر وبطاقات كلها روابط hash تصل hashchange→applyRoute→jumpToY قبل/بعد التبديل
   assert.ok((html.match(/href="#\//g) || []).length >= 20, 'روابط hash');
   assert.strictEqual((js.match(/jumpToY\(targetY\)/g) || []).length, 3, 'تعريف + قفزة قبل وبعد التبديل');
   assert.ok(js.includes('cancelRouteJump()') && js.includes('TawwarCancelRouteJump'), 'استثناء تمرير مقصود');
-  assert.ok(html.includes('>v18<') && html.includes('إصدار v18') && html.includes('platform.js?v=v18'));
-  return 'مدخل واحد محروس + v18';
+  assert.ok(html.includes('>v19<') && html.includes('إصدار v19') && html.includes('platform.js?v=v19'));
+  return 'مدخل واحد محروس + v19';
 });
 console.log('route-jump-v17: ' + passed + '/' + passed + ' ناجح');

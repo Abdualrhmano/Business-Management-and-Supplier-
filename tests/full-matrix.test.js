@@ -35,7 +35,7 @@ check('PWA وعامل خدمة', () => {
   const man = JSON.parse(read('public/manifest.webmanifest'));
   assert.ok(man.icons.length >= 3 && man.display === 'standalone');
   for (const i of man.icons) assert.ok(fs.existsSync('public/' + i.src), i.src);
-  assert.ok(read('public/sw.js').includes('tawwar-shell-v18'));
+  assert.ok(read('public/sw.js').includes('tawwar-shell-v19'));
   return man.icons.length + ' أيقونات';
 });
 
@@ -109,7 +109,7 @@ check('محل جانبي', () => {
 check('تصميم polish1', () => {
   const css = read('public/platform.css');
   for (const m of ['polish1','focus-ring','empty-state','prefers-reduced-motion','@media print','tabular-nums']) assert.ok(css.includes(m), m);
-  assert.ok(html.includes('platform.css?v=v18'));
+  assert.ok(html.includes('platform.css?v=v19'));
 });
 check('worker حماية أخطاء وتقدم', () => {
   const w = read('public/sim-worker.js');
