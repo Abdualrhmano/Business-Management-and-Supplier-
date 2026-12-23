@@ -82,9 +82,9 @@ assert.strictEqual(invalid.level, 'warn'); assert.ok(invalid.message.includes('Ù
 const html = read('public/index.html'), js = read('public/platform.js'), sw = read('public/sw.js');
 for (const id of ['homeDashboard', 'homeDashboardBody', 'scenarioPanel', 'scenarioCompare', 'calcPriceAlert', 'reportPriceAlert'])
   assert.ok(html.includes('id="' + id + '"'), id + ' in html');
-assert.ok((html.match(/<script defer /g) || []).length === 3, 'three deferred scripts');
-assert.ok(html.includes('platform.css?v=decision1') && html.includes('platform.js?v=decision1'), 'cache bust dash2');
-assert.ok(sw.includes('tawwar-shell-v11'), 'sw v6');
+assert.ok((html.match(/<script defer /g) || []).length === 4, 'four deferred scripts incl decision-ops');
+assert.ok(html.includes('platform.css?v=ops1') && html.includes('platform.js?v=ops1'), 'cache bust dash2');
+assert.ok(sw.includes('tawwar-shell-v12'), 'sw v6');
 assert.ok(js.includes('dashboardSummary') && js.includes('compareScenarios') && js.includes('breakEvenAlert'), 'ui wired');
 assert.ok(js.includes("sc.src = 'sim-engine.js'"), 'sim engine still lazy');
 assert.ok(!html.includes('<script src="sim-engine.js"'), 'sim engine not in initial html');

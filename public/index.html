@@ -13,7 +13,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <script>try{var __t=localStorage.getItem('platform-theme');if(__t==='light'||__t==='dark')document.documentElement.dataset.theme=__t;}catch(e){}</script>
-<link rel="stylesheet" href="platform.css?v=decision1">
+<link rel="stylesheet" href="platform.css?v=ops1">
 </head>
 <body>
 <a class="skip-link" href="#/pricing">تخطَّ إلى حاسبة التسعير</a>
@@ -99,6 +99,18 @@
           <tr><td>بعد التنفيذ</td><td>تنتهي عند التسليم</td><td>تسجيل أسبوعي يعاير النموذج من فعليّك</td></tr>
           <tr><td>الافتراضات</td><td>مدفونة في الجداول</td><td>ظاهرة وموسومة بمصدرها وثقتها</td></tr>
         </tbody></table></div>
+    </section>
+    <section class="sector-decisions" aria-labelledby="suitesTitle">
+      <div class="dash-head"><h2 id="suitesTitle">حزم قطاعية — تهيئات فوق محرك قرارات واحد</h2><span class="note">كل حزمة أسئلة قرار وقدرات وافتراضات موسومة، لا منتج منفصل</span></div>
+      <div id="sectorSuites" class="suite-grid"></div>
+    </section>
+    <section class="compare-wrap" aria-labelledby="caseTitle">
+      <div class="dash-head"><h2 id="caseTitle">حالة قبل/بعد — مثال توضيحي من محركنا</h2><span class="note">ليس عميلًا حقيقيًا ولا وعد نتيجة</span></div>
+      <article class="panel" id="illustrativeCase" aria-live="polite"></article>
+    </section>
+    <section class="sector-decisions" aria-labelledby="faqTitle">
+      <div class="dash-head"><h2 id="faqTitle">أسئلة واعتراضات مشروعة</h2><span class="note">إجابات صريحة بحدود المنصة</span></div>
+      <div id="decisionFaq" class="suite-grid"></div>
     </section>
     <div id="taskAlerts" class="task-alerts" role="status" hidden></div>
     <section class="home-dashboard" id="homeDashboard" aria-labelledby="homeDashboardTitle">
@@ -248,6 +260,11 @@
         </div>
         <p class="note" id="pmStatus" role="status"></p>
         <div id="pmOut" aria-live="polite"></div>
+        <article class="panel decision-ops" id="decisionOpsPanel" aria-labelledby="decisionOpsTitle">
+          <h3 id="decisionOpsTitle">طبقة القرارات التشغيلية — تركيب وتكامل وتنفيذ ومراقبة</h3>
+          <p class="note">طبقة فوق بياناتك القائمة لا تستبدلها: خريطة قرارات مترابطة، تكامل بمعاينة واعتماد، حواجز أمان، تنفيذ محلي باعتمادك، وحلقة مراقبة تعاير من فعليّك.</p>
+          <div id="decisionOps" aria-live="polite"></div>
+        </article>
       </article>
     </section>
 
@@ -1035,6 +1052,7 @@
 
 <script defer src="ai-config.js"></script>
 <script defer src="platform-core.js"></script>
-<script defer src="platform.js?v=decision1"></script>
+<script defer src="platform.js?v=ops1"></script>
+<script defer src="decision-ops.js?v=ops1"></script>
 </body>
 </html>

@@ -1263,7 +1263,7 @@
 (function () {
   'use strict';
   const $ = s => document.querySelector(s);
-  const BACKUP_KEYS = ['platform-profile','platform-products','platform-events','platform-results','platform-form','platform-project','platform-report-versions','platform-weekly-log','shop-manager-v1','shop-openrouter-model','platform-model-settings','platform-tasks','platform-expenses','platform-trial','platform-last-decisions','platform-project-model','platform-tab-order'];
+  const BACKUP_KEYS = ['platform-profile','platform-products','platform-events','platform-results','platform-form','platform-project','platform-report-versions','platform-weekly-log','shop-manager-v1','shop-openrouter-model','platform-model-settings','platform-tasks','platform-expenses','platform-trial','platform-last-decisions','platform-project-model','platform-tab-order','platform-decision-log','platform-provenance','platform-week-execution','platform-exec-messages'];
   function collectBackup() {
     const entries = {};
     BACKUP_KEYS.forEach(k => { const v = localStorage.getItem(k); if (v != null) entries[k] = v; });
@@ -1704,7 +1704,7 @@
   } catch (_) { /* بعض المتصفحات تمنع إعادة تعريف التخزين؛ مؤشر الإدخال يبقى */ }
 
   // --- تراجع عام لآخر إجراء مدمر (دون مفاتيح سرية أبدًا) ---
-  const UNDO_KEYS = ['platform-profile','platform-products','platform-results','platform-form','platform-project','platform-report-versions','platform-weekly-log','platform-model-settings','platform-tasks','platform-expenses','platform-trial','platform-last-decisions','shop-manager-v1','shop-openrouter-model'];
+  const UNDO_KEYS = ['platform-profile','platform-products','platform-results','platform-form','platform-project','platform-report-versions','platform-weekly-log','platform-model-settings','platform-tasks','platform-expenses','platform-trial','platform-last-decisions','shop-manager-v1','shop-openrouter-model','platform-decision-log','platform-provenance','platform-week-execution','platform-exec-messages'];
   let undoSnapshot = null, undoTimer = null;
   function snapshotStorage() {
     const snap = {};
