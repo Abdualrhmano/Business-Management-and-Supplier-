@@ -1,4 +1,4 @@
-// ===== إتاحة وسهولة استخدام «طوّر شغلك» v25 =====
+// ===== إتاحة وسهولة استخدام «طوّر شغلك» v26 =====
 // إعدادات وصول محفوظة محليًا + وضع سهل للمبتدئين + جولة تعريفية + مساعدة سياقية
 // + رسائل خطأ سهلة + إعلان قارئ شاشة + حالة اتصال. لا حسابات هنا ولا تغيير بيانات.
 (function () {
@@ -10,7 +10,7 @@
   try {
     var saved = JSON.parse(localStorage.getItem(KEY) || 'null');
     if (saved && typeof saved === 'object') {
-      if ([100, 112, 125, 150].indexOf(saved.font) >= 0) settings.font = saved.font;
+      if ([90, 100, 112, 125, 150].indexOf(saved.font) >= 0) settings.font = saved.font;
       ['contrast', 'motion', 'easy', 'touch'].forEach(function (k) { settings[k] = !!saved[k]; });
     }
   } catch (_) {}

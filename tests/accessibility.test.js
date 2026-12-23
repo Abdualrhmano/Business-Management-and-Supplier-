@@ -1,4 +1,4 @@
-// v25: إتاحة وسهولة استخدام للجميع — لوحة وصول، وضع سهل، جولة، مساعدة، تباين محسوب
+// v26: إتاحة وسهولة استخدام للجميع — لوحة وصول، وضع سهل، جولة، مساعدة، تباين محسوب
 const assert = require('assert');
 const fs = require('fs');
 const html = fs.readFileSync('public/index.html', 'utf8');
@@ -47,7 +47,7 @@ check('لوحة إعدادات وصول ظاهرة في الهيدر والتذ�
   for (const id of ['a11yBtn', 'footerA11yBtn', 'a11yDialog', 'a11yResetBtn', 'helpBtn', 'footerTourBtn'])
     assert.ok(html.includes('id="' + id + '"'), id);
   assert.ok(html.includes('سهولة الاستخدام'), 'نص ظاهر لا أيقونة فقط');
-  for (const v of ['100', '112', '125', '150'])
+  for (const v of ['90', '100', '112', '125', '150'])
     assert.ok(html.includes('name="a11yFont" value="' + v + '"'), 'font ' + v);
   for (const id of ['a11yContrast', 'a11yMotion', 'a11yEasy', 'a11yTouch'])
     assert.ok(html.includes('id="' + id + '"'), id);
@@ -92,11 +92,11 @@ check('رسائل خطأ سهلة وحقول صحيحة واتصال', () => {
   return 'خطأ + إصلاح + مكان الحقل';
 });
 
-check('أهداف لمس ≥44 وختم v25 وكاش', () => {
+check('أهداف لمس ≥44 وختم v26 وكاش', () => {
   assert.ok(css.includes('.icon-btn{min-width:44px;min-height:44px}'), '44px');
-  assert.ok(html.includes('>v25<') && html.includes('إصدار v25') && html.includes('accessibility.js?v=v25'));
-  assert.ok(sw.includes('tawwar-shell-v25') && sw.includes('accessibility.js?v=v25'), 'sw shell');
-  return 'v25';
+  assert.ok(html.includes('>v26<') && html.includes('إصدار v26') && html.includes('accessibility.js?v=v26'));
+  assert.ok(sw.includes('tawwar-shell-v26') && sw.includes('accessibility.js?v=v26'), 'sw shell');
+  return 'v26';
 });
 
 console.log('accessibility: ' + passed + '/' + passed + ' ناجح');

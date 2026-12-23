@@ -29,8 +29,8 @@ check('حركة مخفضة وطباعة', () => {
   return 'reduced-motion + print';
 });
 check('ختم v20 وكسر كاش', () => {
-  assert.ok(html.includes('>v25<') && html.includes('إصدار v25') && html.includes('platform.css?v=v25'));
-  assert.ok(sw.includes('tawwar-shell-v25'));
+  assert.ok(html.includes('>v26<') && html.includes('إصدار v26') && html.includes('platform.css?v=v26'));
+  assert.ok(sw.includes('tawwar-shell-v26'));
   return 'v20';
 });
 console.log('visual-polish3: ' + passed + '/' + passed + ' ناجح');

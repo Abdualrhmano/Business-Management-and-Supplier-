@@ -63,8 +63,8 @@ for (const marker of ['TawwarTabbarScroll', 'tabbarPrev', "scrollTabFully", "'.m
 // شريط الرجوع والعنوان كبسولة متناسقة، وعامل خدمة محدث وكسر كاش
 assert.ok(html.includes('class="view-home"') && html.includes('view-bar-sep'), 'view bar pill');
 assert.ok(css.includes('.view-bar{') && css.includes('border-radius:999px'), 'view bar css');
-assert.ok(read('public/sw.js').includes('tawwar-shell-v25'), 'sw v5');
-assert.ok(html.includes('platform.css?v=v25') && html.includes('platform.js?v=v25'), 'cache-busting query');
+assert.ok(read('public/sw.js').includes('tawwar-shell-v26'), 'sw v5');
+assert.ok(html.includes('platform.css?v=v26') && html.includes('platform.js?v=v26'), 'cache-busting query');
 assert.ok(!/sk-or-[A-Za-z0-9]/.test(html + css + js), 'no key material');
 
 console.log('header-nav: ok');

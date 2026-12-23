@@ -77,9 +77,9 @@ const bundle = ops.exportBundle({ project, tasks: res1.tasks }, '2026-12-23T00:0
 assert.strictEqual(bundle.format, 'tawwar-decision-bundle-v1');
 assert.ok(!JSON.stringify(bundle).includes('sk-or'), 'no keys in bundle');
 assert.ok(ops.embedCardHtml({ price: '<script>', demand: 10, margin: 20 }).includes('&lt;script&gt;'), 'embed escaped');
-for (const m of ['id="sectorSuites"', 'id="illustrativeCase"', 'id="decisionFaq"', 'decision-ops.js?v=v25'])
+for (const m of ['id="sectorSuites"', 'id="illustrativeCase"', 'id="decisionFaq"', 'decision-ops.js?v=v26'])
   assert.ok(html.includes(m), 'html ' + m);
-assert.ok(fs.readFileSync('public/sw.js', 'utf8').includes('tawwar-shell-v25'), 'sw v12');
+assert.ok(fs.readFileSync('public/sw.js', 'utf8').includes('tawwar-shell-v26'), 'sw v12');
 assert.ok(fs.readFileSync('public/platform.css', 'utf8').includes('.chain-card.chain-blocked'), 'chain css');
 // هوية خاصة لا برتقالي مكوك ولا نصوصه
 assert.ok(!js.includes('makkook') && !js.includes('DIOS'), 'no copied brand');

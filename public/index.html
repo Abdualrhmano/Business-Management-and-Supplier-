@@ -12,8 +12,8 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<script>try{var __t=localStorage.getItem('platform-theme');if(__t==='light'||__t==='dark')document.documentElement.dataset.theme=__t;var __a=JSON.parse(localStorage.getItem('tawwar-access-v1')||'null');if(__a){var __h=document.documentElement;if([100,112,125,150].indexOf(__a.font)>=0)__h.dataset.a11yFont=String(__a.font);__h.dataset.a11yContrast=__a.contrast?'high':'normal';__h.dataset.a11yMotion=__a.motion?'reduced':'full';__h.dataset.a11yEasy=__a.easy?'on':'off';__h.dataset.a11yTouch=__a.touch?'large':'normal';}}catch(e){}</script>
-<link rel="stylesheet" href="platform.css?v=v25">
+<script>try{var __t=localStorage.getItem('platform-theme');if(__t==='light'||__t==='dark')document.documentElement.dataset.theme=__t;var __a=JSON.parse(localStorage.getItem('tawwar-access-v1')||'null');if(__a){var __h=document.documentElement;if([90,100,112,125,150].indexOf(__a.font)>=0)__h.dataset.a11yFont=String(__a.font);__h.dataset.a11yContrast=__a.contrast?'high':'normal';__h.dataset.a11yMotion=__a.motion?'reduced':'full';__h.dataset.a11yEasy=__a.easy?'on':'off';__h.dataset.a11yTouch=__a.touch?'large':'normal';}}catch(e){}</script>
+<link rel="stylesheet" href="platform.css?v=v26">
 </head>
 <body>
 <a class="skip-link" href="#mainContent" data-skip-main>تخطَّ إلى المحتوى الرئيسي</a>
@@ -40,15 +40,20 @@
     </nav>
     <div class="header-actions">
       <button class="icon-btn" id="globalSearchBtn" type="button" aria-label="بحث فوري في المنصة (Ctrl K)" title="بحث فوري (Ctrl/⌘ + K)"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ic-search"></use></svg></button>
-      <button class="a11y-header-btn" id="a11yBtn" type="button" aria-haspopup="dialog" title="إعدادات سهولة الاستخدام: حجم الخط والتباين والوضع السهل"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ic-access"></use></svg><span class="a11y-btn-text">سهولة الاستخدام</span></button>
+      <button class="a11y-header-btn" id="a11yBtn" type="button" aria-haspopup="dialog" aria-label="سهولة الاستخدام" title="إعدادات سهولة الاستخدام: حجم الخط والتباين والوضع السهل"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ic-access"></use></svg><span class="a11y-btn-text">سهولة الاستخدام</span></button>
       <button class="icon-btn" id="helpBtn" type="button" aria-label="مساعدة وجولة تعريفية قصيرة" title="مساعدة وجولة تعريفية"><span aria-hidden="true" style="font-weight:900;font-size:1.05rem">؟</span></button>
       <button class="icon-btn" id="themeToggleBtn" type="button" aria-label="تبديل الوضع الفاتح والداكن" title="الوضع الفاتح/الداكن (Alt+T)"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ic-sun"></use></svg><span class="sr-only" id="themeToggleLabel">فاتح</span></button>
-      <span class="version-stamp" title="إصدار المنصة الحالي — لو شفت رقمًا أقدم حدّث الصفحة">v25</span>
+      <span class="version-stamp" title="إصدار المنصة الحالي — لو شفت رقمًا أقدم حدّث الصفحة">v26</span>
       <span class="save-state" id="saveState" role="status" aria-live="polite" hidden>تم الحفظ</span>
     </div>
     <a class="btn btn-primary btn-header" href="#/pricing">ابدأ الحساب</a>
   </div>
 </header>
+<div class="tour-banner" id="tourBanner" role="region" aria-label="دعوة لجولة تعريفية" hidden>
+  <p>أول مرة هنا؟ جولة قصيرة من 5 خطوات تعرّفك على المنصة في دقيقة.</p>
+  <button class="btn btn-primary btn-small" id="tourStartBtn" type="button">ابدأ الجولة</button>
+  <button class="btn btn-ghost btn-small" id="tourDismissBtn" type="button">تخطي</button>
+</div>
 
 <main id="mainContent" tabindex="-1" aria-label="المحتوى الرئيسي">
   <!-- ===== الهيرو ===== -->
@@ -994,7 +999,7 @@
   <div class="footer-inner">
     <div class="footer-brand">
       <a class="brand" href="#/"><span class="logo" aria-hidden="true"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ic-spark"></use></svg></span><span class="brand-text"><strong>طوّر شغلك</strong><small>احسب سعرك، ابعت رسالتك، خطط أسبوعك</small></span></a>
-      <p class="note"><span class="version-stamp">إصدار v25</span> <span class="footer-sep" aria-hidden="true">·</span> <span>الأرقام تقديرية على مدخلاتك، والمخرجات مساعدة عملية ليست نصيحة قانونية أو ضريبية أو استثمارية.</span></p>
+      <p class="note"><span class="version-stamp">إصدار v26</span> <span class="footer-sep" aria-hidden="true">·</span> <span>الأرقام تقديرية على مدخلاتك، والمخرجات مساعدة عملية ليست نصيحة قانونية أو ضريبية أو استثمارية.</span></p>
     </div>
     <nav class="footer-nav" aria-label="روابط المنصة">
       <h3>المنصة</h3>
@@ -1058,11 +1063,6 @@
 </dialog>
 
 
-<div class="tour-banner" id="tourBanner" role="region" aria-label="دعوة لجولة تعريفية" hidden>
-  <p>أول مرة هنا؟ جولة قصيرة من 5 خطوات تعرّفك على المنصة في دقيقة.</p>
-  <button class="btn btn-primary btn-small" id="tourStartBtn" type="button">ابدأ الجولة</button>
-  <button class="btn btn-ghost btn-small" id="tourDismissBtn" type="button">تخطي</button>
-</div>
 <dialog id="a11yDialog" class="a11y-dialog" aria-labelledby="a11yTitle">
   <h2 id="a11yTitle">سهولة الاستخدام</h2>
   <p class="note">إعدادات تُحفظ على جهازك وتُطبق فورًا وتبقى بعد تحديث الصفحة.</p>
@@ -1070,6 +1070,7 @@
     <legend>حجم الخط</legend>
     <p class="note">كبّر الخط لو القراءة صعبة.</p>
     <div class="a11y-font-row" role="radiogroup" aria-label="حجم الخط">
+      <label><input type="radio" name="a11yFont" value="90"> 90%</label>
       <label><input type="radio" name="a11yFont" value="100"> 100%</label>
       <label><input type="radio" name="a11yFont" value="112"> 112%</label>
       <label><input type="radio" name="a11yFont" value="125"> 125%</label>
@@ -1111,10 +1112,10 @@
 <div class="sr-only" id="a11yLive" role="status" aria-live="polite"></div>
 <div class="sr-only" id="a11yAlert" role="alert"></div>
 
-<script defer src="ai-config.js?v=v25"></script>
-<script defer src="platform-core.js?v=v25"></script>
-<script defer src="platform.js?v=v25"></script>
-<script defer src="decision-ops.js?v=v25"></script>
-<script defer src="accessibility.js?v=v25"></script>
+<script defer src="ai-config.js?v=v26"></script>
+<script defer src="platform-core.js?v=v26"></script>
+<script defer src="platform.js?v=v26"></script>
+<script defer src="decision-ops.js?v=v26"></script>
+<script defer src="accessibility.js?v=v26"></script>
 </body>
 </html>
