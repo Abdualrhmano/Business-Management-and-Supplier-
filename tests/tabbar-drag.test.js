@@ -8,14 +8,14 @@ const read = f => fs.readFileSync(path.join(root, f), 'utf8');
 const html = read('public/index.html'), css = read('public/platform.css'), js = read('public/platform.js');
 
 // علامات ثابتة
-for (const marker of ['tabbarReset', 'tabbarLive', 'platform.css?v=v19', 'platform.js?v=v19', 'draggable="false"']) {
+for (const marker of ['tabbarReset', 'tabbarLive', 'platform.css?v=v20', 'platform.js?v=v20', 'draggable="false"']) {
   assert.ok(html.includes(marker), 'html ' + marker);
 }
 for (const rule of ['.tabbar{cursor:grab;touch-action:pan-y', '.tabbar.dragging{cursor:grabbing',
   '.tabbar a.reorder-lift', '.tabbar-reset{', '-webkit-user-drag:none']) {
   assert.ok(css.includes(rule), 'css ' + rule);
 }
-assert.ok(read('public/sw.js').includes('tawwar-shell-v19'), 'sw v8');
+assert.ok(read('public/sw.js').includes('tawwar-shell-v20'), 'sw v8');
 for (const marker of ['DRAG_THRESHOLD = 6', 'LONG_PRESS_MS = 500', 'startMomentum', 'platform-tab-order',
   'suppressClick', "addEventListener('wheel'", "e.key === 'ArrowLeft'", 'setPointerCapture']) {
   assert.ok(js.includes(marker), 'js ' + marker);

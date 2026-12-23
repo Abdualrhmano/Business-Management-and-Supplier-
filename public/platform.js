@@ -1207,26 +1207,59 @@
   // نموذج تمرير RTL: Chrome/Firefox سالب، Safari موجب متناقص؛ نكشفه مرة واحدة
   let negativeModel = true;
   if (bar.scrollWidth > bar.clientWidth) {
+    // إيقاف النعومة أثناء الكشف: مع smooth لا يستقر scrollLeft فورًا فيُقرأ 0
+    // فيُظن النموذج موجبًا ويختفي زر «التالي» خطأً (مثبت بمتصفح حقيقي v20)
+    if (bar.style) bar.style.scrollBehavior = 'auto';
     bar.scrollLeft = -1;
     negativeModel = bar.scrollLeft === -1;
     bar.scrollLeft = negativeModel ? 0 : bar.scrollWidth;
+    if (bar.style) bar.style.scrollBehavior = '';
   }
+  const wrap = bar.closest('.tabbar-wrap');
   function update() {
     const max = bar.scrollWidth - bar.clientWidth;
-    if (max <= 4) { prev.hidden = true; next.hidden = true; return; }
+    if (max <= 4) { prev.hidden = true; next.hidden = true; if (wrap) wrap.classList.remove('can-scroll-start', 'can-scroll-end'); return; }
     const pos = negativeModel ? Math.abs(bar.scrollLeft) : max - bar.scrollLeft;
     prev.hidden = pos <= 4;
     next.hidden = pos >= max - 4;
+    // تدرّج طرفي اتجاهي فقط: يظهر في الجهة التي يوجد تمرير نحوها فعلًا
+    if (wrap) { wrap.classList.toggle('can-scroll-start', !prev.hidden); wrap.classList.toggle('can-scroll-end', !next.hidden); }
   }
+  // محاذاة حدّ أقصى اليسار عند استقرار التمرير: لا شظية تبويب مقصوصة تحت الزر/التدرّج.
+  // التبويب العابر لحدّ منطقة الزر يُدفع لأقرب حدّ كامل (يظهر كاملًا أو يختفي كاملًا)،
+  // والنشط يظهر كاملًا دائمًا. عند موضع البداية لا محاذاة (الجزئي إشارة تمرير مقصودة
+  // يحجبها التدرّج الاتجاهي) حتى لا نقاتل موضع البداية.
+  let alignTimer = 0, aligning = false;
+  function alignTabbarEdge() {
+    if (drag || momentumRaf || aligning) return;
+    const max = bar.scrollWidth - bar.clientWidth;
+    const pos = negativeModel ? Math.abs(bar.scrollLeft) : max - bar.scrollLeft;
+    if (max <= 4 || pos <= 4) return;
+    const br = bar.getBoundingClientRect(), boundary = br.left + 46;
+    const cross = tabs().map(a => ({ a, r: a.getBoundingClientRect() }))
+      .find(x => x.r.left < boundary - 2 && x.r.right > boundary + 2);
+    if (!cross) return;
+    const showBy = boundary - cross.r.left;   // إزاحة المحتوى يمينًا فيظهر كاملًا
+    const hideBy = cross.r.right - boundary;  // إزاحة المحتوى يسارًا فيختفي كاملًا
+    const delta = (cross.a.classList.contains('active') || showBy <= hideBy) ? -showBy : hideBy;
+    aligning = true;
+    bar.scrollBy({ left: delta, behavior: reducedMotion ? 'auto' : 'smooth' });
+    setTimeout(() => { aligning = false; update(); }, 380);
+  }
+  function scheduleAlign() {
+    clearTimeout(alignTimer);
+    alignTimer = setTimeout(alignTabbarEdge, 220);
+  }
+  window.TawwarAlignTabbarEdge = alignTabbarEdge;
   // نحو النهاية في RTL دائمًا دلتا سالبة في النموذجين
   prev.addEventListener('click', () => { stopMomentum(); bar.scrollBy({ left: 260, behavior: 'smooth' }); });
   next.addEventListener('click', () => { stopMomentum(); bar.scrollBy({ left: -260, behavior: 'smooth' }); });
-  bar.addEventListener('scroll', update, { passive: true });
+  bar.addEventListener('scroll', () => { update(); if (!aligning) scheduleAlign(); }, { passive: true });
   window.addEventListener('resize', update);
   window.TawwarTabbarScroll = update;
   update();
   const activeTab = bar.querySelector('a.active');
-  if (activeTab) requestAnimationFrame(() => window.TawwarScrollTabFully && window.TawwarScrollTabFully(activeTab));
+  if (activeTab) requestAnimationFrame(() => { window.TawwarScrollTabFully && window.TawwarScrollTabFully(activeTab); setTimeout(scheduleAlign, 500); });
 
   // ===== زخم بعد إفلات السحب =====
   let momentumRaf = 0;
@@ -1234,6 +1267,7 @@
     if (momentumRaf) cancelAnimationFrame(momentumRaf);
     momentumRaf = 0;
     bar.classList.remove('momentum');
+    scheduleAlign();
   }
   function startMomentum(velocity) { // بكسل/مللي ثانية في اتجاه scrollLeft
     stopMomentum();
@@ -1448,7 +1482,7 @@
         if(!hadController || sessionStorage.getItem('tawwar-sw-reloaded')) return;
         sessionStorage.setItem('tawwar-sw-reloaded','1'); location.reload();
       });
-      navigator.serviceWorker.register('sw.js?v=v19',{updateViaCache:'none'}).then(reg=>{
+      navigator.serviceWorker.register('sw.js?v=v20',{updateViaCache:'none'}).then(reg=>{
         reg.update().catch(()=>{});
         reg.addEventListener('updatefound',()=>{ const sw=reg.installing; if(!sw) return;
           sw.addEventListener('statechange',()=>{ if(sw.state==='installed' && navigator.serviceWorker.controller){

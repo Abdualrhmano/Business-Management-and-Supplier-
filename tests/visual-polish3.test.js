@@ -1,4 +1,4 @@
-// جولة شكل ثالثة v19: من لقطات متصفح حقيقي قبل/بعد 360/768/1280 فاتح/داكن
+// جولة شكل ثالثة v20: من لقطات متصفح حقيقي قبل/بعد 360/768/1280 فاتح/داكن
 const assert = require('assert');
 const fs = require('fs');
 const css = fs.readFileSync('public/platform.css', 'utf8');
@@ -28,9 +28,9 @@ check('حركة مخفضة وطباعة', () => {
   assert.ok(tail.includes('@media print'));
   return 'reduced-motion + print';
 });
-check('ختم v19 وكسر كاش', () => {
-  assert.ok(html.includes('>v19<') && html.includes('إصدار v19') && html.includes('platform.css?v=v19'));
-  assert.ok(sw.includes('tawwar-shell-v19'));
-  return 'v19';
+check('ختم v20 وكسر كاش', () => {
+  assert.ok(html.includes('>v20<') && html.includes('إصدار v20') && html.includes('platform.css?v=v20'));
+  assert.ok(sw.includes('tawwar-shell-v20'));
+  return 'v20';
 });
 console.log('visual-polish3: ' + passed + '/' + passed + ' ناجح');

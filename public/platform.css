@@ -867,10 +867,10 @@ html.route-jump body{overflow-anchor:none}
 @media(prefers-reduced-motion:reduce){.tabbar-wrap{transition:none}}
 @media print{.version-stamp{display:none!important}}
 
-/* v19: الشريط على مستوى main فيلتصق حتى نهاية المحتوى لا نهاية app-shell */
+/* v20: الشريط على مستوى main فيلتصق حتى نهاية المحتوى لا نهاية app-shell */
 .tabbar-wrap{max-width:var(--max);margin-inline:auto;padding-inline:clamp(16px,4vw,32px)}
 
-/* ===== جولة شكل ثالثة v19 (polish3-visual): من لقطات متصفح حقيقي 360/768/1280 فاتح/داكن =====
+/* ===== جولة شكل ثالثة v20 (polish3-visual): من لقطات متصفح حقيقي 360/768/1280 فاتح/داكن =====
    عيوب مرئية قبل: تنقّل ثلاثي يأكل ~200px، عنوان هيرو يقص همزة «بالإحساس»،
    أزرار موبايل بيضاوية بسطرين، بطاقات مراحل فارغة ضخمة، غسيل بنفسجي خارج الهوية. */
 /* هوية سماوي/ذهبي فقط: لا بنفسجي */
@@ -953,7 +953,29 @@ tbody tr:hover{background:rgba(245,196,81,.07)}
   .loading-state::after{animation:none}
 }
 @media print{.orb,.view-bar{display:none!important}.hero h1 .grad{color:#111;-webkit-text-fill-color:#111}}
-/* v19: إزاحة التصاق التبويبات على مقاس الهيدر الأنحف */
+/* v20: إزاحة التصاق التبويبات على مقاس الهيدر الأنحف */
 .tabbar-wrap{top:64px}
 .tabbar{top:64px;padding-inline:42px}
 @media(max-width:860px){.tabbar-wrap{top:60px}.tabbar{top:60px}}
+
+/* ===== v20: ملاحظات فحص الجهاز الثلاث + تحسين متسق =====
+   (1) تبويب أقصى اليسار مقصوص: تدرّج طرفي أضيق واتجاهي فقط عند وجود تمرير
+       في ذلك الاتجاه، وحشوة جانبية أقل فلا يبتلع الزر/التدرّج نص التبويب،
+       ومحاذاة حدّ عند استقرار التمرير في JS (alignTabbarEdge).
+   (2) حبة مسار التنقل عريضة بفراغ: عرض على قد المحتوى.
+   (3) فراغ يسار قسم المزيج: آخر حقل فردي في شبكة نموذج المشروع يمتد بعرض الصف. */
+.tabbar{padding-inline:10px;scroll-padding-inline:48px}
+.tabbar-wrap::before,.tabbar-wrap::after{width:40px;opacity:0;transition:opacity .2s ease}
+.tabbar-wrap.can-scroll-start::before{opacity:1}
+.tabbar-wrap.can-scroll-end::after{opacity:1}
+.tabbar-scroll-btn{width:32px;height:32px}
+.view-bar{width:fit-content;max-width:100%}
+#projectModelForm .row>label:last-child:nth-child(odd){grid-column:1/-1}
+@media(max-width:640px){#projectModelForm .row>label:last-child:nth-child(odd){grid-column:auto}}
+/* تحسين متسق: إيقاع أهدأ حول حبة المسار وعناوين الأقسام */
+.view-bar{box-shadow:var(--shadow-sm)}
+.section-head .badge{white-space:nowrap}
+@media(prefers-reduced-motion:reduce){.tabbar-wrap::before,.tabbar-wrap::after{transition:none}}
+/* v20: محاذاة JS للحد بدل scroll-snap الذي كان يعيد الشريط للبداية */
+.tabbar{scroll-snap-type:none}
+.tabbar a{scroll-snap-align:none}
