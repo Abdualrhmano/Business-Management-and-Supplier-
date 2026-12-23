@@ -635,6 +635,9 @@
          <div class="kpi kpi-hero"><small>درجة الجاهزية — ${d.readinessLabel}</small><b>${d.readiness}/100</b></div>
          <div class="kpi"><small>خط التعادل</small><b>${d.pricing ? d.pricing.breakEven + ' ' + cur : '—'}</b></div>
          <div class="kpi"><small>الهامش الحالي</small><b class="${d.margin < 0 ? 'neg' : 'pos'}">${d.margin == null ? '—' : d.margin + '%'}</b></div>
+         <div class="kpi"><small>صافي شهري أساسي</small><b class="${d.scenarios[1].netMonthly < 0 ? 'neg' : 'pos'}">${d.scenarios[1].netMonthly} ${cur}</b></div>
+         <div class="kpi"><small>احتمال شهر خاسر (محاكاة)</small><b>${window.__lastSimSummary ? window.__lastSimSummary.lossProbability + '%' : 'شغّل المحاكاة'}</b></div>
+         <div class="kpi"><small>احتمال نقد سالب (محاكاة)</small><b>${window.__lastSimSummary ? window.__lastSimSummary.cashNegativeProbability + '%' : 'شغّل المحاكاة'}</b></div>
          <div class="kpi"><small>نقطة إعادة الطلب</small><b>${d.reorderPoint == null ? '—' : d.reorderPoint + ' وحدة'}</b></div>
          <div class="kpi"><small>أولوية التسويق</small><b class="kpi-small">${d.channels[0] ? d.channels[0].name : '—'}</b></div>
        </div>`;
@@ -836,6 +839,18 @@
     }
     function finish(kind, result, elapsedMs, cur) {
       setRunning(false);
+      const summary = kind === 'simulate' ? result : (result.best && result.best.summary) || (result.current && result.current.summary);
+      if (summary && summary.lossProbability != null) {
+        window.__lastSimSummary = { lossProbability: summary.lossProbability, cashNegativeProbability: summary.cashNegativeProbability, trials: summary.trials || result.trialsTested };
+        const cards = document.querySelectorAll('#reportSummary .kpi b');
+        // تحديث بطاقتي الحكم إن كان التقرير مولّدًا قبل المحاكاة
+        document.querySelectorAll('#reportSummary .kpi').forEach(kpi => {
+          const label = kpi.querySelector('small') ? kpi.querySelector('small').textContent : '';
+          const b = kpi.querySelector('b'); if (!b) return;
+          if (label.includes('شهر خاسر')) b.textContent = summary.lossProbability + '%';
+          if (label.includes('نقد سالب')) b.textContent = summary.cashNegativeProbability + '%';
+        });
+      }
       $('#simProgressWrap').hidden = false;
       if (kind === 'simulate') { progressText(result.trials, result.trials); renderSimResult(result, cur, elapsedMs); }
       else { progressText(result.trialsTested, result.totalTrialsPlanned); renderSearchResult(result, cur, elapsedMs); }
@@ -2133,4 +2148,52 @@
     }, 30);
   };
   ensureSim().then(render);
+})();
+
+// ===== مسار القرار: حزم قطاعية كأسئلة، مراحل خمس، وملخص افتراضات ظاهر =====
+(function () {
+  'use strict';
+  const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || 'null') ?? d; } catch (_) { return d; } };
+  // بطاقة قطاع: تثبّت الحزمة في معالج التقرير (افتراضات موسومة) وتفتحه
+  document.querySelectorAll('[data-sector]').forEach(card => {
+    card.addEventListener('click', () => {
+      const pack = card.dataset.sector;
+      const project = load('platform-project', {});
+      project.sectorPack = pack;
+      try { localStorage.setItem('platform-project', JSON.stringify(project)); } catch (_) {}
+      const sel = document.querySelector('#reportForm select[name="sectorPack"]');
+      if (sel) { sel.value = pack; sel.dispatchEvent(new Event('input', { bubbles: true })); }
+      location.hash = '#/report';
+    });
+  });
+  function assumptionsText() {
+    const p = load('platform-project', {});
+    const model = load('platform-project-model', null);
+    const parts = [];
+    const pack = window.PlatformCore && p.sectorPack && PlatformCore.SECTOR_PACKS[p.sectorPack];
+    parts.push('حزمة القطاع: ' + (pack ? pack.label + ' (افتراضات إرشادية منخفضة الثقة)' : 'تلقائية من القطاع/المنتج'));
+    if (Array.isArray(p.unknownFields) && p.unknownFields.length) parts.push('«مش عارف» في ' + p.unknownFields.length + ' حقلًا — تُستبدل بافتراضات موسومة في التقرير');
+    else parts.push('لا حقول «مش عارف» معلنة');
+    parts.push(model ? 'نموذج مشروع محفوظ بقيود وأهداف وصدمات تضبطها انت' : 'نموذج المشروع لم يُحفظ بعد — الافتراضات الافتراضية معلنة داخله');
+    parts.push('بياناتك على جهازك، وكثرة الاحتمالات تخفض خطأ المعاينة فقط');
+    return 'افتراضاتك الظاهرة: ' + parts.join(' · ') + '.';
+  }
+  function refreshAssumptions() {
+    document.querySelectorAll('[data-assumptions]').forEach(el => { el.textContent = assumptionsText(); });
+  }
+  function markStages() {
+    const route = (location.hash || '#/').replace('#/', '') || 'home';
+    const activeByRoute = { report: 1, 'project-model': 3, decisions: 5, weekly: 5 };
+    document.querySelectorAll('[data-stage-rail]').forEach(rail => {
+      [...rail.children].forEach((li, i) => {
+        const stage = i + 1;
+        li.classList.toggle('active', activeByRoute[route] === stage);
+        li.classList.toggle('done', !!activeByRoute[route] && stage < activeByRoute[route]);
+      });
+    });
+    refreshAssumptions();
+  }
+  window.addEventListener('hashchange', markStages);
+  document.addEventListener('input', e => { if (e.target && e.target.closest && e.target.closest('#reportForm,#projectModel')) refreshAssumptions(); });
+  markStages();
 })();
