@@ -758,6 +758,9 @@
          <p class="note">سيولة شهرية: أشهر نقد سالب ${r.monthlyCashNegativeRate}% من الأشهر (متوقع ${r.expectedNegativeCashMonths} شهر/سنة)، أدنى نقد خلال السنة وسيطه ${fmt(r.minCashP50)} ${cur} وP10 ${fmt(r.minCashP10)} ${cur}.${r.hijriApplied ? ' موسمية هجرية مطبقة بعوامل: ' + r.monthlyFactors.join('، ') + '.' : ''}</p>
          <p class="note">فاصل ثقة 95% لاحتمال الخسارة: ${r.lossCi95[0]}–${r.lossCi95[1]}%، وللنقد السالب: ${r.cashNegCi95[0]}–${r.cashNegCi95[1]}%. متوسط أسوأ 5% (CVaR) ${fmt(r.netCvar5)} ${cur}/شهر. تلبية طلب ${r.fillRate}%، مبيعات متوقعة ${fmt(r.expectedSalesMonthly)}/شهر. الزمن ${(elapsedMs / 1000).toFixed(1)} ثانية على جهازك.</p>
          ${r.monthly ? '<div class="sim-table-wrap" role="region" aria-label="تحليل شهرًا بشهر" tabindex="0"><table class="sim-table"><thead><tr><th>شهر</th><th>عامل موسم</th><th>مبيعات متوسطة</th><th>صافي متوسط</th><th>نقد متوسط</th><th>نفاد %</th><th>تحت حد النقد %</th></tr></thead><tbody>' + r.monthly.map(m => '<tr><td>' + m.month + '</td><td>×' + m.factor + '</td><td>' + fmt(m.avgSales) + '</td><td>' + fmt(m.avgNet) + '</td><td>' + fmt(m.avgCash) + '</td><td>' + m.stockoutRate + '%</td><td>' + m.belowCashFloorRate + '%</td></tr>').join('') + '</tbody></table></div>' : ''}
+         ${r.convergence ? '<div class="pareto-note"><h4>تشخيص التقارب — عيّنات ' + r.convergence.sampler + '</h4><p class="note">' + r.convergence.verdict + ' وسيطا النصفين (' + r.convergence.halves + '): ' + fmt(r.convergence.medianFirstHalf) + ' و' + fmt(r.convergence.medianSecondHalf) + ' ' + cur + '، الفرق ' + fmt(r.convergence.medianHalfDiff) + ' مقابل عتبة استقرار ' + fmt(r.convergence.stabilityThreshold) + '. خطأ معياري للمتوسط ±' + fmt(r.convergence.seMean) + ' وفاصل ثقة 95% للمتوسط: ' + fmt(r.convergence.meanCi95[0]) + '–' + fmt(r.convergence.meanCi95[1]) + ' ' + cur + '. ' + r.convergence.note + '</p></div>' : ''}
+         ${r.calibration ? '<div class="pareto-note"><h4>معايرة بايزية من تسجيلك الأسبوعي</h4><p class="note">' + r.calibration.note + (r.calibration.applied ? ' طلب شهري: ' + fmt(r.calibration.demand.priorMean) + ' ← ' + fmt(r.calibration.demand.postMean) + ' (' + r.calibration.demand.n + ' مشاهدة)، تكلفة وحدة: ' + fmt(r.calibration.cost.priorMean) + ' ← ' + fmt(r.calibration.cost.postMean) + ' (' + r.calibration.cost.n + ' مشاهدة)، مرتجعات: ' + r.calibration.returns.priorMean + '% ← ' + r.calibration.returns.postMean + '% (' + r.calibration.returns.n + ' مشاهدة).' : '') + '</p></div>' : ''}
+         ${r.losingPatterns && r.losingPatterns.patterns.length ? '<div class="morris-note"><h4>أنماط السيناريوهات الخاسرة — السبب الغالب</h4><p class="note">' + r.losingPatterns.definition + ' خاسر ' + fmt(r.losingPatterns.losingCount) + ' من ' + fmt(r.trials) + ' (' + r.losingPatterns.losingSharePercent + '%).</p><ol class="morris-list">' + r.losingPatterns.patterns.slice(0, 6).map(x => '<li>' + x.label + ' — ' + x.shareOfLosingPercent + '% من الخاسرة (' + fmt(x.count) + ' سيناريو)</li>').join('') + '</ol></div>' : ''}
          <p class="note">${r.assumptions} كثرة الاحتمالات تخفض خطأ المعاينة فقط ولا تصحح مدخلات خاطئة.</p>`;
       attachToReport(simMarkdownSim(r, cur, elapsedMs));
     }
@@ -790,7 +793,10 @@
            ${planCard('بديل نمو', r.growth, cur, 'growth', 'أعلى سقف متفائل P90 — مخاطرة أعلى عادة.')}
          </div>
          <div class="sim-table-wrap" role="region" aria-label="جدول نتائج المحاكاة — مرّر داخليًا عند الحاجة" tabindex="0"><table class="sim-table"><thead><tr><th>الخطة النهائية</th><th>سعر (${cur})</th><th>تسويق/شهر</th><th>مخزون</th><th>وسيط صافي/شهر</th><th>P10–P90</th><th>خسارة</th><th>نقد سالب</th><th>أشهر سالبة</th><th>درجة</th></tr></thead><tbody>${rows}</tbody></table></div>
-         <div class="pareto-note"><h4>جبهة باريتو — اختر مقايضتك</h4><p class="note">خطط لا تهيمن عليها أخرى في الربح والمخاطرة معًا: ${(r.pareto || []).map(e => e.plan.label + ' (وسيط ' + fmt(e.summary.netP50) + ' ' + cur + '، نقد سالب ' + e.summary.cashNegativeProbability + '%)').join('؛ ') || '—'}. الأعلى ربحًا على الجبهة يقبل مخاطرة أعلى عادة.</p></div>
+         <div class="pareto-note"><h4>جبهة باريتو ثلاثية — ربح / مخاطرة / سيولة، اختر نقطتك</h4><p class="note">خطط لا تهيمن عليها أخرى في الربح واحتمال النقد السالب والسيولة (نقد P10) معًا. الأعلى ربحًا على الجبهة يقبل مخاطرة أعلى عادة.</p>
+         <div class="actions">${(r.pareto || []).map((e, i) => '<button class="btn btn-ghost btn-small" type="button" data-apply-pareto="' + ((r.paretoIndices || [])[i] == null ? i : r.paretoIndices[i]) + '">' + e.plan.label + ' — وسيط ' + fmt(e.summary.netP50) + ' ' + cur + '، نقد سالب ' + e.summary.cashNegativeProbability + '%، سيولة P10 ' + fmt(e.summary.cashP10) + '</button>').join('') || '—'}</div></div>
+         ${r.robust ? '<div class="pareto-note"><h4>خطة المتانة — أقل ندم أعظمي</h4><p class="note">المختارة: <b>' + r.robust.chosen.label + '</b> بأقل ندم أعظمي ' + fmt(r.robust.chosen.maxRegret) + ' ' + cur + '/شهر (أسوأ سيناريو لها: ' + r.robust.chosen.worstScenario + '، متوسط ندم ' + fmt(r.robust.chosen.avgRegret) + '). ' + r.robust.method + ' السيناريوهات: ' + r.robust.scenarios.join('؛ ') + '.</p>' + (r.robust.chosenIndex >= 0 ? '<div class="actions"><button class="btn btn-ghost btn-small" type="button" data-apply-pareto="' + r.robust.chosenIndex + '">طبّق خطة المتانة على التقرير</button></div>' : '') + '</div>' : ''}
+         ${r.sensitivitySobol ? '<div class="morris-note"><h4>حساسية Sobol — حصة كل رافعة من تباين الصافي</h4><ol class="morris-list">' + r.sensitivitySobol.ranked.map(x => '<li>' + x.label + ' — ' + x.sharePercent + '%</li>').join('') + '</ol><p class="note">' + r.sensitivitySobol.method + '</p></div>' : ''}
          <div class="morris-note"><h4>ترتيب الروافع — حساسية Morris</h4><ol class="morris-list">${r.sensitivity ? r.sensitivity.ranked.map(x => '<li>' + x.label + ' — μ* ' + fmt(x.muStar) + '، σ ' + fmt(x.sigma) + '</li>').join('') : ''}</ol><p class="note">${r.sensitivity ? r.sensitivity.method : ''}</p></div>
          ${(() => { try { const ex = SimEngine.explainDecision(collect(), r.best, window.TawwarProjectModel ? window.TawwarProjectModel.load() : undefined, r.current); const cmp = SimEngine.comparePlansDetailed(r);
            return '<div class="pareto-note"><h4>شرح القرار — لماذا هذه الخطة؟</h4><p class="note">' + ex.why + '</p>'
@@ -815,6 +821,17 @@
           renderReport();
         };
       });
+      document.querySelectorAll('[data-apply-pareto]').forEach(btn => {
+        btn.onclick = () => {
+          const e = lastSearch && lastSearch.finalists[Number(btn.dataset.applyPareto)];
+          if (!e) return;
+          const fields = SimEngine.planToFields(collect(), e.derived);
+          for (const [k, v] of Object.entries(fields)) { const el = form.elements[k]; if (el) el.value = v; }
+          collect();
+          $('#simProgressText').textContent = 'اتطبقت خطة «' + e.plan.label + '» على مدخلات التقرير — أعد توليد التقرير لتراه محدثًا.';
+          renderReport();
+        };
+      });
       attachToReport(simMarkdownSearch(r, cur, elapsedMs));
     }
     function finish(kind, result, elapsedMs, cur) {
@@ -833,7 +850,9 @@
       }
       const level = SimEngine.levelById(levelSel.value);
       if (level.id === 'max' && weak && !confirm('المستوى الأقصى 5 ملايين احتمال وقد يأخذ وقتًا طويلًا على جهازك. تكمل؟ تقدر توقف وتأخذ نتيجة جزئية.')) return;
-      const opts = { level: level.id, trials: level.trials, seed: Number($('#simSeed').value) || 42, correlationStrength: Number($('#simCorr').value), model: window.TawwarProjectModel ? window.TawwarProjectModel.load() : undefined };
+      let weeklyEntries = []; try { weeklyEntries = JSON.parse(localStorage.getItem('platform-weekly-log') || '[]'); } catch (_) {}
+      const samplerSel = $('#simSampler');
+      const opts = { level: level.id, trials: level.trials, seed: Number($('#simSeed').value) || 42, correlationStrength: Number($('#simCorr').value), model: window.TawwarProjectModel ? window.TawwarProjectModel.load() : undefined, sampler: samplerSel && samplerSel.value ? samplerSel.value : undefined, weeklyEntries };
       const cur = p.currency;
       startedAt = Date.now(); setRunning(true);
       $('#simProgressWrap').hidden = false; $('#simOut').innerHTML = '';
@@ -934,7 +953,7 @@
     e.preventDefault();
     const o = Object.fromEntries(new FormData(form).entries());
     if (!(Number(o.orders) > 0) && !(Number(o.sales) > 0)) { $('#weeklyStatus').textContent = 'دخّل طلبات أو مبيعات الأسبوع على الأقل.'; return; }
-    const list = load(); list.push({ week: o.week || ('أسبوع ' + (list.length + 1)), sales: Number(o.sales) || 0, orders: Number(o.orders) || 0, cash: Number(o.cash) || 0, spend: Number(o.spend) || 0, at: new Date().toISOString() });
+    const list = load(); list.push({ week: o.week || ('أسبوع ' + (list.length + 1)), sales: Number(o.sales) || 0, orders: Number(o.orders) || 0, cash: Number(o.cash) || 0, spend: Number(o.spend) || 0, productCost: Number(o.productCost) || 0, returns: o.returns === '' || o.returns == null ? null : Number(o.returns) || 0, at: new Date().toISOString() });
     save(list.slice(-52)); form.reset();
     $('#weeklyStatus').className = 'note ok'; $('#weeklyStatus').textContent = 'اتسجل الأسبوع في متصفحك.';
     render();
@@ -2001,13 +2020,31 @@
       + '<div class="sim-table-wrap" role="region" aria-label="جدول الصدمات" tabindex="0"><table class="sim-table"><thead><tr><th>مفعلة</th><th>الصدمة</th><th>شدة ±</th><th>ارتباط بالسوق</th><th>افتراض معلن</th></tr></thead><tbody>'
       + SimEngine.SHOCK_CATALOG.map(sh => { const v = m.shocks[sh.id]; return '<tr><td><input type="checkbox" data-pm="shock.' + sh.id + '.enabled"' + (v.enabled ? ' checked' : '') + ' aria-label="تفعيل ' + sh.label + '"></td><td>' + sh.label + '</td><td>' + numIn('shock.' + sh.id + '.sigma', v.sigma) + ' ' + sh.unit + '</td><td>' + numIn('shock.' + sh.id + '.correlation', v.correlation, '0.05') + '</td><td>' + sh.note + '</td></tr>'; }).join('')
       + '</tbody></table></div>'
+      + '<h3>احتمالات متقدمة — عيّنات وذيول ومعايرة وخيارات حقيقية</h3><div class="row">'
+      + '<label>طريقة العيّنات الافتراضية<select data-pm="adv.sampler">'
+      + [['random','عشوائية antithetic'],['sobol','Sobol شبه عشوائية'],['halton','Halton شبه عشوائية']].map(([v,l]) => '<option value="' + v + '"' + (m.advanced.sampler === v ? ' selected' : '') + '>' + l + '</option>').join('')
+      + '</select></label>'
+      + '<label>اعتماد ذيلي (الأسوأ معًا)<span class="row"><input type="checkbox" data-pm="adv.tail.enabled"' + (m.advanced.tail.enabled ? ' checked' : '') + ' aria-label="تفعيل الاعتماد الذيلي"></span></label>'
+      + '<label>قوة الذيل 0–1.5' + numIn('adv.tail.strength', m.advanced.tail.strength, '0.1') + '</label>'
+      + '<label>عتبة الذيل (انحرافات)' + numIn('adv.tail.threshold', m.advanced.tail.threshold, '0.1') + '</label>'
+      + '<label>معايرة بايزية من التسجيل الأسبوعي<span class="row"><input type="checkbox" data-pm="adv.calibration.enabled"' + (m.advanced.calibration.enabled ? ' checked' : '') + ' aria-label="تفعيل المعايرة"></span></label>'
+      + '<label>وزن الأولي (أسابيع)' + numIn('adv.calibration.priorStrengthWeeks', m.advanced.calibration.priorStrengthWeeks, '0.5') + '</label>'
+      + '</div><div class="row">'
+      + '<label>خيار انتظار (شهر)' + numIn('adv.realOptions.waitMonths', m.advanced.realOptions.waitMonths, '1') + '</label>'
+      + '<label>عتبة توسع: صافي شهري فوق' + numIn('adv.realOptions.expandThreshold', m.advanced.realOptions.expandThreshold) + '</label>'
+      + '<label>تكلفة التوسع' + numIn('adv.realOptions.expandCost', m.advanced.realOptions.expandCost) + '</label>'
+      + '<label>مكسب التوسع % من الصافي' + numIn('adv.realOptions.expandGainPercent', m.advanced.realOptions.expandGainPercent) + '</label>'
+      + '<label>عتبة إيقاف: صافي شهري تحت' + numIn('adv.realOptions.stopThreshold', m.advanced.realOptions.stopThreshold) + '</label>'
+      + '<label>تكلفة الإيقاف' + numIn('adv.realOptions.stopCost', m.advanced.realOptions.stopCost) + '</label>'
+      + '<label>خصم سنوي %' + numIn('adv.realOptions.discountRatePercent', m.advanced.realOptions.discountRatePercent) + '</label>'
+      + '</div><p class="note">Sobol/Halton عيّنات شبه عشوائية بإزاحة بذرة: تقارب أسرع غالبًا لكن الحكم لتشخيص النصفين؛ Halton بأبعاد كثيرة أضعف من Sobol هنا. الذيل نظام مبسط معلن لا t-copula كاملة. المعايرة من سجلك الأسبوعي فقط.</p>'
       + '<h3>مصدر وثقة كل مدخل</h3><div class="row">'
       + Object.entries(m.inputsMeta).map(([k, v]) => '<label>' + k + ' — مصدر<input type="text" data-pm="meta.' + k + '.source" value="' + esc(v.source) + '"></label>'
         + '<label>ثقة<select data-pm="meta.' + k + '.confidence">' + ['عالية', 'متوسطة', 'منخفضة'].map(c => '<option' + (c === v.confidence ? ' selected' : '') + '>' + c + '</option>').join('') + '</select></label>').join('')
       + '</div><p class="note">' + m.note + '</p>';
   }
   function collectModel() {
-    const m = { variables: {}, constraints: {}, objective: {}, shocks: {}, inputsMeta: {} };
+    const m = { variables: {}, constraints: {}, objective: {}, shocks: {}, inputsMeta: {}, advanced: { tail: {}, calibration: {}, realOptions: {} } };
     host.querySelectorAll('[data-pm]').forEach(el => {
       const parts = el.dataset.pm.split('.');
       const val = el.type === 'checkbox' ? el.checked : (el.type === 'number' ? Number(el.value) : el.value);
@@ -2018,6 +2055,10 @@
       else if (parts[0] === 'obj') m.objective[parts[1]] = val;
       else if (parts[0] === 'shock') { m.shocks[parts[1]] = m.shocks[parts[1]] || {}; m.shocks[parts[1]][parts[2]] = val; }
       else if (parts[0] === 'meta') { m.inputsMeta[parts[1]] = m.inputsMeta[parts[1]] || {}; m.inputsMeta[parts[1]][parts[2]] = val; }
+      else if (parts[0] === 'adv') {
+        if (parts[1] === 'sampler') m.advanced.sampler = val;
+        else { m.advanced[parts[1]] = m.advanced[parts[1]] || {}; m.advanced[parts[1]][parts[2]] = val; }
+      }
     });
     return m;
   }
@@ -2059,6 +2100,36 @@
       $('#pmStatus').textContent = '';
       $('#pmOut').innerHTML = '<h4>قيمة المعلومات — اعرف هذا أولًا</h4><p class="note">' + r.method + ' (' + fmt(r.trials) + ' احتمالًا لكل مدخل، بذرة ' + r.seed + ')</p>'
         + '<ol class="morris-list">' + r.ranked.map(x => '<li>' + x.label + ' — قيمة ' + fmt(x.value) + ' (ذيل +' + fmt(x.cvarGain) + '، خسارة −' + x.lossProbDrop + ' نقطة، نقد سالب −' + x.cashNegDrop + ' نقطة)</li>').join('') + '</ol>';
+    }, 30);
+  };
+
+  const advBtn = $('#pmAdvancedBtn');
+  if (advBtn) advBtn.onclick = async () => {
+    if (!(await ensureSim())) return;
+    const m = save(); const proj = project();
+    let weeklyEntries = []; try { weeklyEntries = JSON.parse(localStorage.getItem('platform-weekly-log') || '[]'); } catch (_) {}
+    $('#pmStatus').textContent = 'جارٍ تحليل الاحتمالات المتقدم (100 ألف احتمال + ذيول + Sobol)…';
+    setTimeout(() => {
+      try {
+        const r = SimEngine.advancedProbability(proj, null, m, { trials: 100000, seed: 42, weeklyEntries });
+        const cur = proj.currency || 'ج.م';
+        $('#pmStatus').textContent = '';
+        $('#pmOut').innerHTML =
+          '<h4>تحليل احتمالات متقدم — ' + fmt(r.trials) + ' احتمالًا، عيّنات ' + r.sampler + '</h4>'
+          + '<div class="kpi-grid"><div class="kpi kpi-hero"><small>وسيط صافي شهري</small><b>' + fmt(r.summary.netP50) + ' ' + cur + '</b></div>'
+          + '<div class="kpi"><small>P5 / ذيل CVaR</small><b>' + fmt(r.summary.netP5) + ' / ' + fmt(r.summary.netCvar5) + '</b></div>'
+          + '<div class="kpi"><small>خسارة / نقد سالب</small><b>' + r.summary.lossProbability + '% / ' + r.summary.cashNegativeProbability + '%</b></div></div>'
+          + '<div class="pareto-note"><h4>تشخيص التقارب</h4><p class="note">' + r.convergence.verdict + ' وسيطا النصفين: ' + fmt(r.convergence.medianFirstHalf) + ' و' + fmt(r.convergence.medianSecondHalf) + '، فرق ' + fmt(r.convergence.medianHalfDiff) + ' مقابل عتبة ' + fmt(r.convergence.stabilityThreshold) + '. خطأ معياري ±' + fmt(r.convergence.seMean) + '، فاصل ثقة المتوسط ' + fmt(r.convergence.meanCi95[0]) + '–' + fmt(r.convergence.meanCi95[1]) + '. ' + r.convergence.note + '</p></div>'
+          + '<div class="pareto-note"><h4>معايرة بايزية من فعليّك الأسبوعي</h4><p class="note">' + r.calibration.note
+          + (r.calibration.applied ? ' طلب: ' + fmt(r.calibration.demand.priorMean) + ' ← ' + fmt(r.calibration.demand.postMean) + '/شهر (' + r.calibration.demand.n + ' مشاهدة)، تكلفة: ' + fmt(r.calibration.cost.priorMean) + ' ← ' + fmt(r.calibration.cost.postMean) + ' (' + r.calibration.cost.n + ')، مرتجعات: ' + r.calibration.returns.priorMean + '% ← ' + r.calibration.returns.postMean + '% (' + r.calibration.returns.n + ').' : '')
+          + '</p></div>'
+          + '<div class="pareto-note"><h4>ذيول مترابطة — الأسوأ معًا مقابل العادي</h4><p class="note">P5: ' + fmt(r.tail.withoutTail.netP5) + ' ← ' + fmt(r.tail.withTail.netP5) + ' (فرق ' + fmt(r.tail.delta.netP5) + ')، CVaR: ' + fmt(r.tail.withoutTail.netCvar5) + ' ← ' + fmt(r.tail.withTail.netCvar5) + ' (فرق ' + fmt(r.tail.delta.netCvar5) + ')، نقد سالب: ' + r.tail.withoutTail.cashNegativeProbability + '% ← ' + r.tail.withTail.cashNegativeProbability + '%. ' + r.tail.method + '</p></div>'
+          + '<div class="pareto-note"><h4>خيارات حقيقية — انتظار / توسع / إيقاف</h4><p class="note">احتمال تجاوز عتبة التوسع ' + r.realOptions.expand.probabilityAboveThreshold + '% وقيمة خيار التوسع ' + fmt(r.realOptions.expand.optionValue) + ' ' + cur + ' (NPV فوري ' + fmt(r.realOptions.expand.immediateNpv) + '). ' + r.realOptions.wait.verdict + ' قيمة خيار الإيقاف ' + fmt(r.realOptions.stop.optionValue) + ' ' + cur + ' عند احتمال هبوط تحت العتبة ' + r.realOptions.stop.probabilityBelowThreshold + '%. ' + r.realOptions.method + '</p></div>'
+          + (r.losingPatterns.patterns.length ? '<div class="morris-note"><h4>أنماط الخسارة — السبب الغالب</h4><ol class="morris-list">' + r.losingPatterns.patterns.slice(0, 6).map(x => '<li>' + x.label + ' — ' + x.shareOfLosingPercent + '% من السيناريوهات الخاسرة</li>').join('') + '</ol><p class="note">' + r.losingPatterns.definition + '</p></div>' : '<p class="note">لا سيناريوهات خاسرة في هذه العينة بالتعريف المعلن.</p>')
+          + '<div class="morris-note"><h4>حساسية Sobol — حصة التباين</h4><ol class="morris-list">' + r.sobol.ranked.map(x => '<li>' + x.label + ' — ' + x.sharePercent + '%</li>').join('') + '</ol><p class="note">' + r.sobol.method + '</p></div>';
+      } catch (err) {
+        $('#pmStatus').textContent = 'تعذر التحليل المتقدم: ' + (err && err.message || err) + ' — تأكد من أرقام تقريرك أولًا.';
+      }
     }, 30);
   };
   ensureSim().then(render);

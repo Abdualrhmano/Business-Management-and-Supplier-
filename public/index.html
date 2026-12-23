@@ -13,7 +13,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <script>try{var __t=localStorage.getItem('platform-theme');if(__t==='light'||__t==='dark')document.documentElement.dataset.theme=__t;}catch(e){}</script>
-<link rel="stylesheet" href="platform.css?v=model1">
+<link rel="stylesheet" href="platform.css?v=prob2">
 </head>
 <body>
 <a class="skip-link" href="#/pricing">تخطَّ إلى حاسبة التسعير</a>
@@ -195,6 +195,7 @@
           <button class="btn btn-primary" id="pmSaveBtn" type="button">احفظ النموذج</button>
           <button class="btn btn-ghost" id="pmPipelineBtn" type="button">شغّل خط الأنابيب المترابط</button>
           <button class="btn btn-ghost" id="pmVoiBtn" type="button">قيمة المعلومات — أي مدخل أعرفه أولًا؟</button>
+          <button class="btn btn-primary" id="pmAdvancedBtn" type="button">تحليل احتمالات متقدم — تقارب وذيول ومعايرة وخيارات</button>
           <a class="btn btn-ghost" href="#/report">حاكِ وابحث عن أفضل خطة في التقرير</a>
         </div>
         <p class="note" id="pmStatus" role="status"></p>
@@ -553,9 +554,17 @@
           </label>
           <label>البذرة <small>(ثابتة = نتيجة قابلة لإعادة الإنتاج)</small><input id="simSeed" type="number" inputmode="numeric" value="42" step="1"></label>
           <label>قوة ارتباط الصدمات <small>(0 = مستقلة، 1 = الافتراضي)</small><input id="simCorr" type="number" inputmode="decimal" value="1" min="0" max="1.5" step="0.1"></label>
+          <label>طريقة العيّنات
+            <select id="simSampler">
+              <option value="">حسب نموذج المشروع</option>
+              <option value="random">عشوائية (antithetic)</option>
+              <option value="sobol">Sobol شبه عشوائية</option>
+              <option value="halton">Halton شبه عشوائية</option>
+            </select>
+          </label>
         </div>
         <p class="note" id="simDeviceNote" role="status"></p>
-        <p class="note">الموسمية الهجرية (عند تفعيلها في المعالج) تدخل المحاكاة وبحث أفضل خطة بعوامل شهرية لرمضان والعيدين بنسبك، مع قيد سيولة شهري وحساسية Morris لترتيب الروافع وجبهة باريتو ربح/مخاطرة في النتائج.</p>
+        <p class="note">الموسمية الهجرية (عند تفعيلها في المعالج) تدخل المحاكاة وبحث أفضل خطة بعوامل شهرية لرمضان والعيدين بنسبك، مع قيد سيولة شهري وحساسية Morris لترتيب الروافع وجبهة باريتو ربح/مخاطرة/سيولة وخطة أقل ندم ومؤشرات Sobol في النتائج، وتشخيص تقارب ومعايرة بايزية من تسجيلك الأسبوعي إن وُجد.</p>
         <div class="actions">
           <button class="btn btn-ghost" id="simRunBtn" type="button">حاكِ خطتي الحالية</button>
           <button class="btn btn-primary" id="simSearchBtn" type="button">ابحث عن أفضل خطة</button>
@@ -643,6 +652,10 @@
             <div class="row">
               <label>نقد آخر الأسبوع<input name="cash" type="number" inputmode="decimal" step="any"></label>
               <label>إنفاق تسويقي<input name="spend" type="number" inputmode="decimal" min="0" step="any"></label>
+            </div>
+            <div class="row">
+              <label>تكلفة وحدة فعلية (اختياري — للمعايرة)<input name="productCost" type="number" inputmode="decimal" min="0" step="any"></label>
+              <label>مرتجعات الأسبوع — عدد (اختياري)<input name="returns" type="number" inputmode="decimal" min="0" step="any"></label>
             </div>
           </fieldset>
           <div class="actions"><button class="btn btn-primary" type="submit">سجّل الأسبوع</button>
@@ -966,6 +979,6 @@
 
 <script defer src="ai-config.js"></script>
 <script defer src="platform-core.js"></script>
-<script defer src="platform.js?v=model1"></script>
+<script defer src="platform.js?v=prob2"></script>
 </body>
 </html>
