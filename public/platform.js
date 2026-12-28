@@ -981,7 +981,7 @@
 (function () {
   'use strict';
   const $ = s => document.querySelector(s);
-  const TITLES = { home: 'الرئيسية', report: 'تقرير المشروع الكامل', 'project-model': 'نموذج المشروع', pricing: 'حاسبة التسعير', messages: 'رسائل واتساب', week: 'خطة الأسبوع', weekly: 'التسجيل الأسبوعي', tools: 'أدوات التطوير', tool: 'أداة تطوير', profile: 'ملف نشاطي', model: 'إعدادات النموذج', advanced: 'متقدم وPro', data: 'بياناتي — استيراد وتصدير', decisions: 'لوحة قراراتي', trial: 'تجربة 5 دقائق' };
+  const TITLES = { home: 'الرئيسية', report: 'تقرير المشروع الكامل', 'project-model': 'نموذج المشروع', pricing: 'حاسبة التسعير', messages: 'رسائل واتساب', week: 'خطة الأسبوع', weekly: 'التسجيل الأسبوعي', tools: 'أدوات التطوير', tool: 'أداة تطوير', profile: 'ملف نشاطي', model: 'إعدادات النموذج', advanced: 'متقدم وPro', data: 'بياناتي — استيراد وتصدير', decisions: 'لوحة قراراتي', trial: 'تجربة 5 دقائق', intelligence: 'ذكاء القرار' };
   const LEGACY = { '#pricing': '#/pricing', '#messages': '#/messages', '#week': '#/week', '#report': '#/report', '#otherTools': '#/tools', '#profile': '#/profile', '#advanced': '#/advanced', '#pro': '#/advanced' };
   function parseRoute() {
     let h = location.hash || '#/';
@@ -1482,7 +1482,7 @@
         if(!hadController || sessionStorage.getItem('tawwar-sw-reloaded')) return;
         sessionStorage.setItem('tawwar-sw-reloaded','1'); location.reload();
       });
-      navigator.serviceWorker.register('sw.js?v=v26',{updateViaCache:'none'}).then(reg=>{
+      navigator.serviceWorker.register('sw.js?v=v27',{updateViaCache:'none'}).then(reg=>{
         reg.update().catch(()=>{});
         reg.addEventListener('updatefound',()=>{ const sw=reg.installing; if(!sw) return;
           sw.addEventListener('statechange',()=>{ if(sw.state==='installed' && navigator.serviceWorker.controller){

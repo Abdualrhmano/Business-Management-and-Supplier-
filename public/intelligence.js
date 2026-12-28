@@ -1,0 +1,330 @@
+/* طوّر شغلك v27 — طبقة ذكاء القرار: شرح احتمالات، ماذا-لو، خطة عمل، سيناريوهات محفوظة، تنبيهات مخاطرة، مذكرة قرار.
+   نواة نقية قابلة للاختبار + واجهة. لا أرقام مختلقة: كل ناتج من مدخلات المستخدم أو محرك المحاكاة. */
+(function (root) {
+  'use strict';
+  const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
+  const num = (v, d) => { const n = Number(v); return Number.isFinite(n) ? n : (d || 0); };
+  const r2 = n => Math.round(n * 100) / 100;
+  const fmt = n => n == null || !Number.isFinite(Number(n)) ? '—'
+    : Number(n).toLocaleString('ar-EG', { maximumFractionDigits: 0 });
+  const prob01 = n => { if (n == null || !Number.isFinite(Number(n))) return null; const v = Number(n); return v > 1 ? v / 100 : v; };
+  const pct = n => { const v = prob01(n); return v == null ? '—' : r2(v * 100) + '%'; };
+
+  /* ---------- 1) شرح الاحتمالات بلغة بسيطة + درجة ثقة ---------- */
+  function confidenceGrade(summary, meta) {
+    const m = meta || {};
+    let score = 0; const reasons = [];
+    const trials = num(m.trials);
+    if (trials >= 250000) { score += 35; reasons.push('عدد احتمالات كبير يقلل خطأ المعاينة'); }
+    else if (trials >= 50000) { score += 25; reasons.push('عدد احتمالات كافٍ لقراءة مستقرة'); }
+    else if (trials > 0) { score += 12; reasons.push('عدد احتمالات محدود — ارفع المستوى لثقة أعلى'); }
+    const weeks = num(m.weeklyObservations);
+    if (weeks >= 8) { score += 30; reasons.push('معايرة من ' + weeks + ' أسابيع فعلية'); }
+    else if (weeks >= 3) { score += 18; reasons.push('معايرة جزئية من ' + weeks + ' أسابيع فعلية'); }
+    else reasons.push('بلا معايرة فعلية بعد — سجّل أسابيعك لرفع الثقة');
+    const known = num(m.knownFields), total = num(m.totalFields);
+    if (total > 0) {
+      const ratio = known / total;
+      score += Math.round(ratio * 35);
+      reasons.push(ratio >= 0.8 ? 'معظم افتراضاتك بأرقامك انت' : 'جزء من الافتراضات إرشادي — عدّله بأرقامك');
+    }
+    score = clamp(score, 0, 100);
+    const grade = score >= 75 ? 'عالية' : score >= 50 ? 'متوسطة' : score >= 30 ? 'منخفضة' : 'استكشافية';
+    return { score, grade, reasons };
+  }
+
+  function explainProbability(summary, meta) {
+    if (!summary) return null;
+    const s = Object.assign({}, summary, { lossProbability: prob01(summary.lossProbability), cashNegativeProbability: prob01(summary.cashNegativeProbability) });
+    const lines = [];
+    lines.push('في نصف الاحتمالات تقريبًا صافيك الشهري حول ' + fmt(s.netP50) + ' ج.م أو أعلى، وفي النصف الآخر أقل من ذلك.');
+    lines.push('السيناريو الصعب (أسوأ 5%): الصافي قد ينزل إلى ' + fmt(s.netP5) + ' ج.م، ومتوسط أسوأ الحالات ' + fmt(s.netCvar5) + ' ج.م — ده الرقم اللي لازم نقدك يتحمله.');
+    lines.push('السيناريو الجيد (أفضل 5%): الصافي قد يصل إلى ' + fmt(s.netP95) + ' ج.م — لا تبنِ التزامات ثابتة عليه.');
+    if (s.lossProbability != null)
+      lines.push('احتمال شهر خاسر: ' + pct(s.lossProbability) + (s.lossProbability > 0.35 ? ' — مرتفع؛ راجع السعر أو التكلفة قبل التوسع.' : s.lossProbability > 0.15 ? ' — موجود لكنه قابل للإدارة بنقد احتياطي.' : ' — منخفض نسبيًا.'));
+    if (s.cashNegativeProbability != null)
+      lines.push('احتمال نقد سالب خلال الشهر: ' + pct(s.cashNegativeProbability) + (s.cashNegativeProbability > 0.2 ? ' — خطر سيولة حقيقي؛ خفف المخزون أو أجّل صرفًا.' : ' — ضمن حدود آمنة غالبًا.'));
+    const conf = confidenceGrade(s, meta);
+    const verdict = (s.lossProbability != null && s.lossProbability > 0.4) || (s.netP50 != null && s.netP50 < 0)
+      ? 'الحكم: الخطة الحالية خطرة — عدّل قبل التنفيذ.'
+      : (s.lossProbability != null && s.lossProbability > 0.2)
+        ? 'الحكم: الخطة قابلة للتنفيذ بحذر وباحتياطي نقدي.'
+        : 'الحكم: الخطة متماسكة إحصائيًا — نفّذ وراقب الفعلي أسبوعيًا.';
+    return { lines, verdict, confidence: conf };
+  }
+
+  /* ---------- 2) حساسية ماذا-لو (تورنادو) من فروق صافي متوقع ---------- */
+  function tornadoSensitivity(baseNet, variants) {
+    // variants: [{id,label,lowNet,highNet}] صافي عند -10% و+10% لكل عامل
+    const rows = (variants || []).filter(v => Number.isFinite(v.lowNet) && Number.isFinite(v.highNet))
+      .map(v => ({ id: v.id, label: v.label, lowDelta: r2(v.lowNet - baseNet), highDelta: r2(v.highNet - baseNet),
+        swing: r2(Math.abs(v.highNet - v.lowNet)) }))
+      .sort((a, b) => b.swing - a.swing);
+    const totalSwing = rows.reduce((a, r) => a + r.swing, 0) || 1;
+    rows.forEach(r => { r.share = r2(r.swing / totalSwing); });
+    return { baseNet: r2(baseNet), rows,
+      topDriver: rows[0] || null,
+      note: rows[0] ? 'أقوى عامل يحرّك صافيك: ' + rows[0].label + ' (' + pct(rows[0].share) + ' من إجمالي الحساسية) — ركّز رقابتك عليه أولًا.' : 'لا بيانات حساسية بعد.' };
+  }
+
+  /* ---------- 3) مولّد خطة عمل من نتيجة المحاكاة (جديد) ---------- */
+  function actionPlan(input) {
+    const i = input || {};
+    const cur = i.current || {}, best = i.best || null, s = Object.assign({}, i.summary || {}, { lossProbability: prob01((i.summary||{}).lossProbability), cashNegativeProbability: prob01((i.summary||{}).cashNegativeProbability) });
+    const tasks = [];
+    const add = (horizon, title, why, metric) => tasks.push({ horizon, title, why, metric });
+    if (best && cur.price && best.price && Math.abs(best.price / cur.price - 1) > 0.03) {
+      const dir = best.price > cur.price ? 'ارفع' : 'خفّض';
+      add('٧ أيام', dir + ' السعر تدريجيًا نحو ' + fmt(best.price) + ' ج.م',
+        'الخطة الأفضل في المحاكاة عند هذا السعر مقابل ' + fmt(cur.price) + ' حاليًا — جرّب على جزء من المنتجات أولًا وراقب الطلب.',
+        'طلبات يومية لا تنخفض أكثر من 15%');
+    }
+    if (s.cashNegativeProbability != null && s.cashNegativeProbability > 0.15)
+      add('٧ أيام', 'ابنِ احتياطي نقدي يغطي أسوأ حالة', 'احتمال نقد سالب ' + pct(s.cashNegativeProbability) + ' ومتوسط أسوأ الحالات ' + fmt(s.netCvar5) + ' ج.م.',
+        'احتياطي ≥ ' + fmt(Math.abs(Math.min(0, num(s.netCvar5)))) + ' ج.م');
+    if (s.lossProbability != null && s.lossProbability > 0.25)
+      add('٣٠ يومًا', 'خفّض احتمال الشهر الخاسر تحت 25%', 'الاحتمال الحالي ' + pct(s.lossProbability) + ' — راجع أكبر عامل حساسية وعالجه قبل أي توسع.',
+        'إعادة محاكاة باحتمال خسارة أقل');
+    add('٣٠ يومًا', 'سجّل فعليّك أسبوعيًا وقارنه بالخطة', 'المعايرة من أسابيع حقيقية ترفع ثقة النموذج وتكشف الانحراف بدري.',
+      '٤ تسجيلات أسبوعية مكتملة');
+    if (best && best.marketing != null && cur.marketing != null && Math.abs(best.marketing - cur.marketing) > 0.2 * Math.max(1, cur.marketing))
+      add('٣٠ يومًا', 'عدّل صرف التسويق نحو ' + fmt(best.marketing) + ' ج.م شهريًا',
+        'المحاكاة تفضّل هذا المستوى مقابل ' + fmt(cur.marketing) + ' حاليًا بقيودك المعلنة.',
+        'تكلفة اكتساب عميل ضمن هدفك');
+    add('٩٠ يومًا', 'أعد المحاكاة بأرقامك الفعلية وحدّث القرار', 'القرار الجيد يُراجع: قارن الخطة بالفعلي وعدّل السعر والمخزون والصرف.',
+      'مذكرة قرار محدثة ومقارنة سيناريوهات');
+    return { tasks, generatedFrom: { hasBest: !!best, lossProbability: s.lossProbability != null ? s.lossProbability : null } };
+  }
+
+  /* ---------- 4) سيناريوهات محفوظة ومقارنتها (جديد) ---------- */
+  function compareScenarios(list) {
+    const items = (list || []).filter(x => x && x.summary);
+    if (items.length < 2) return { rows: items, winner: items[0] || null, note: 'احفظ سيناريوهين على الأقل للمقارنة.' };
+    const score = x => num(x.summary.netP50) - 0.5 * Math.abs(Math.min(0, num(x.summary.netCvar5)))
+      - 20000 * (prob01(x.summary.lossProbability) || 0) - 20000 * (prob01(x.summary.cashNegativeProbability) || 0);
+    const rows = items.map(x => Object.assign({}, x, { score: r2(score(x)) }))
+      .sort((a, b) => b.score - a.score);
+    const w = rows[0], second = rows[1];
+    return { rows, winner: w,
+      note: 'الأقوى توازنًا بين الصافي والمخاطرة: «' + w.name + '» — وسيطه ' + fmt(w.summary.netP50) +
+        ' ج.م واحتمال خسارته ' + pct(w.summary.lossProbability) + ' مقابل «' + second.name + '» وسيطه ' +
+        fmt(second.summary.netP50) + ' ج.م وخسارته ' + pct(second.summary.lossProbability) + '.' };
+  }
+
+  /* ---------- 5) تنبيهات مخاطرة من السجل الأسبوعي (جديد) ---------- */
+  function riskAlerts(weekly, opts) {
+    const o = opts || {};
+    const list = (weekly || []).filter(w => w && (num(w.sales) > 0 || num(w.orders) > 0));
+    const alerts = [];
+    if (list.length < 2) return { alerts, note: 'سجّل أسبوعين على الأقل لتفعيل تنبيهات المخاطرة.' };
+    const last = list[list.length - 1], prev = list[list.length - 2];
+    const drop = (a, b) => b > 0 ? (a - b) / b : 0;
+    if (drop(num(last.sales), num(prev.sales)) < -0.25)
+      alerts.push({ level: 'عالٍ', title: 'هبوط مبيعات حاد', detail: 'مبيعات آخر أسبوع ' + fmt(last.sales) + ' مقابل ' + fmt(prev.sales) + ' قبله (' + pct(drop(num(last.sales), num(prev.sales))) + '). راجع السعر والمخزون والإعلان قبل الصرف الجديد.' });
+    if (num(last.cash) < num(o.cashFloor, 0) || (num(last.cash) > 0 && num(prev.cash) > 0 && drop(num(last.cash), num(prev.cash)) < -0.3))
+      alerts.push({ level: 'عالٍ', title: 'نقد يتراجع بسرعة', detail: 'النقد الحالي ' + fmt(last.cash) + ' ج.م. أجّل مشتريات غير عاجلة وسرّع التحصيل.' });
+    const retRate = num(last.orders) > 0 && last.returns != null ? num(last.returns) / num(last.orders) : null;
+    if (retRate != null && retRate > 0.15)
+      alerts.push({ level: 'متوسط', title: 'مرتجعات مرتفعة', detail: 'نسبة المرتجعات ' + pct(retRate) + ' من طلبات الأسبوع — راجع الوصف والصور والمقاسات والتغليف.' });
+    const cac = num(last.orders) > 0 ? num(last.spend) / num(last.orders) : null;
+    if (cac != null && o.maxCac && cac > num(o.maxCac))
+      alerts.push({ level: 'متوسط', title: 'تكلفة اكتساب فوق هدفك', detail: 'CAC الفعلي ' + fmt(cac) + ' ج.م مقابل هدف ' + fmt(o.maxCac) + ' — أوقف أضعف قناة وحوّل صرفها.' });
+    if (list.length >= 3) {
+      const s3 = list.slice(-3).map(w => num(w.sales));
+      if (s3[2] < s3[1] && s3[1] < s3[0])
+        alerts.push({ level: 'متوسط', title: 'ثلاثة أسابيع تراجع متتالية', detail: 'المبيعات تنخفض أسبوعًا بعد أسبوع — شغّل محاكاة جديدة بأرقام محدثة قبل قرار كبير.' });
+    }
+    return { alerts, note: alerts.length ? alerts.length + ' تنبيه مخاطرة من سجلك الفعلي.' : 'لا تنبيهات مخاطرة من آخر أسابيعك — استمر في التسجيل.' };
+  }
+
+  /* ---------- 6) مذكرة قرار قابلة للتصدير (جديد) ---------- */
+  function decisionMemo(input) {
+    const i = input || {};
+    const exp = i.summary ? explainProbability(i.summary, i.meta) : null;
+    const plan = actionPlan(i);
+    const L = [];
+    L.push('# مذكرة قرار — ' + (i.business || 'مشروعي'));
+    L.push('التاريخ: ' + (i.date || new Date().toISOString().slice(0, 10)) + ' · أُنتجت من «طوّر شغلك» ببيانات محلية على الجهاز');
+    L.push('');
+    L.push('## القرار');
+    L.push(i.decision || (exp ? exp.verdict : 'لم يُحسم بعد — شغّل المحاكاة أولًا.'));
+    if (exp) {
+      L.push('');
+      L.push('## ماذا تقول الاحتمالات؟');
+      exp.lines.forEach(x => L.push('- ' + x));
+      L.push('- ثقة النموذج: ' + exp.confidence.grade + ' (' + exp.confidence.score + '/100) — ' + exp.confidence.reasons.join('؛ '));
+    }
+    if (i.tornado && i.tornado.rows && i.tornado.rows.length) {
+      L.push('');
+      L.push('## أقوى عوامل الحساسية');
+      i.tornado.rows.slice(0, 4).forEach(r => L.push('- ' + r.label + ': أثر ±10% بين ' + fmt(r.lowDelta) + ' و' + fmt(r.highDelta) + ' ج.م شهريًا'));
+    }
+    L.push('');
+    L.push('## خطة العمل');
+    plan.tasks.forEach(t => L.push('- [' + t.horizon + '] ' + t.title + ' — ' + t.why + ' (مقياس نجاح: ' + t.metric + ')'));
+    if (i.alerts && i.alerts.length) {
+      L.push('');
+      L.push('## تنبيهات مخاطرة حالية');
+      i.alerts.forEach(a => L.push('- (' + a.level + ') ' + a.title + ': ' + a.detail));
+    }
+    L.push('');
+    L.push('## حدود هذه المذكرة');
+    L.push('الأرقام تقديرات من نموذج وافتراضات معلنة، لا وعد نتيجة. راجعها بفعليّك الأسبوعي وحدّثها عند تغير التكلفة أو الطلب.');
+    return L.join('\n');
+  }
+
+  const api = { confidenceGrade, explainProbability, tornadoSensitivity, actionPlan, compareScenarios, riskAlerts, decisionMemo, fmt, pct };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  root.DecisionIntelligence = api;
+
+  /* ================= واجهة وجهة «ذكاء القرار» ================= */
+  if (typeof document === 'undefined') return;
+  const $ = s => document.querySelector(s);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v == null ? d : v; } catch (_) { return d; } };
+  const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };
+  const SCEN_KEY = 'platform-scenarios-v1';
+  let lastSummary = null, lastMeta = null, lastTornado = null;
+
+  function ensureSim() {
+    if (root.SimEngine) return Promise.resolve(true);
+    return new Promise(res => {
+      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v27';
+      sc.onload = () => res(!!root.SimEngine); sc.onerror = () => res(false);
+      document.head.appendChild(sc);
+    });
+  }
+  function project() { return load('platform-project', {}) || {}; }
+  function weekly() { const w = load('platform-weekly-log', []); return Array.isArray(w) ? w : []; }
+
+  function renderAlerts() {
+    const box = $('#intelAlerts'); if (!box) return;
+    const p = project();
+    const r = riskAlerts(weekly(), { maxCac: num(p.maxCac) || null });
+    box.innerHTML = '<p class="note">' + esc(r.note) + '</p>' + r.alerts.map(a =>
+      '<article class="intel-alert"><b>' + esc(a.level) + ' — ' + esc(a.title) + '</b><p>' + esc(a.detail) + '</p></article>').join('');
+    return r.alerts;
+  }
+  function renderScenarios() {
+    const box = $('#intelScenarios'); if (!box) return;
+    const list = load(SCEN_KEY, []);
+    if (!list.length) {
+      box.innerHTML = '<div class="empty-state"><b>لا سيناريوهات محفوظة بعد</b><p>شغّل التحليل ثم احفظ النتيجة باسم (مثل: السعر الحالي / رفع 10%) وقارن بينها هنا.</p></div>';
+      return;
+    }
+    const cmp = compareScenarios(list);
+    box.innerHTML = '<p class="ok-line">' + esc(cmp.note) + '</p><div class="intel-table-wrap" role="region" aria-label="مقارنة السيناريوهات المحفوظة" tabindex="0"><table class="intel-table"><thead><tr><th>السيناريو</th><th>وسيط الصافي</th><th>أسوأ 5%</th><th>احتمال خسارة</th><th>نقد سالب</th><th></th></tr></thead><tbody>' +
+      cmp.rows.map((x, idx) => '<tr' + (idx === 0 && cmp.rows.length > 1 ? ' class="intel-winner"' : '') + '><td>' + esc(x.name) + (idx === 0 && cmp.rows.length > 1 ? ' ★' : '') + '</td><td>' + fmt(x.summary.netP50) + ' ج.م</td><td>' + fmt(x.summary.netP5) + ' ج.م</td><td>' + pct(x.summary.lossProbability) + '</td><td>' + pct(x.summary.cashNegativeProbability) + '</td><td><button type="button" class="btn btn-ghost btn-small" data-del-scen="' + esc(x.id) + '">حذف</button></td></tr>').join('') +
+      '</tbody></table></div>';
+    box.querySelectorAll('[data-del-scen]').forEach(b => b.addEventListener('click', () => {
+      save(SCEN_KEY, load(SCEN_KEY, []).filter(x => String(x.id) !== b.dataset.delScen));
+      renderScenarios();
+    }));
+  }
+  function renderPlan(alerts) {
+    const box = $('#intelPlan'); if (!box) return;
+    const p = project();
+    const plan = actionPlan({ current: { price: num(p.sellPrice || p.price) || null, marketing: num(p.marketingBudget || p.marketing) || null }, summary: lastSummary || {} });
+    box.innerHTML = plan.tasks.map(t =>
+      '<article class="intel-task"><span class="badge badge-gold">' + esc(t.horizon) + '</span><b>' + esc(t.title) + '</b><p>' + esc(t.why) + '</p><small>مقياس نجاح: ' + esc(t.metric) + '</small></article>').join('');
+    const memoBtn = $('#intelMemoBtn'); if (memoBtn) memoBtn.disabled = false;
+    box.dataset.alerts = JSON.stringify(alerts || []);
+  }
+  async function runIntel() {
+    const status = $('#intelStatus'), out = $('#intelExplain'), tor = $('#intelTornado');
+    if (!status || !out) return;
+    status.textContent = 'جارٍ تشغيل المحاكاة على جهازك…';
+    status.className = 'note intel-loading';
+    const ok = await ensureSim();
+    const p = project();
+    if (!ok || !root.SimEngine || !num(p.sellPrice || p.price)) {
+      status.className = 'note intel-error';
+      status.textContent = !num(p.sellPrice || p.price)
+        ? 'لا نموذج مشروع بعد: املأ تقرير المشروع أولًا ثم ارجع هنا — الشرح يحتاج أرقامك الحقيقية.'
+        : 'تعذّر تحميل محرك المحاكاة — حدّث الصفحة وحاول مجددًا.';
+      out.innerHTML = '<div class="empty-state"><b>لا نتيجة بعد</b><p>' + esc(status.textContent) + '</p><a class="btn btn-primary btn-small" href="#/report">افتح تقرير المشروع</a></div>';
+      renderAlerts(); renderScenarios(); renderPlan([]);
+      return;
+    }
+    try {
+      const E = root.SimEngine;
+      const plan = E.currentPlan(p);
+      const adv = E.advancedProbability(p, plan, null, { trials: 100000, weeklyEntries: weekly() });
+      lastSummary = adv.summary;
+      const known = Object.values(p).filter(v => v !== '' && v != null && v !== 'مش عارف').length;
+      lastMeta = { trials: adv.trials, weeklyObservations: (adv.calibration.observations && adv.calibration.observations.weeks) || 0, knownFields: known, totalFields: Math.max(known, 12) };
+      const exp = explainProbability(lastSummary, lastMeta);
+      status.className = 'note ok';
+      status.textContent = 'اكتمل التحليل: ' + fmt(adv.trials) + ' احتمال على جهازك.';
+      out.innerHTML = '<p class="intel-verdict">' + esc(exp.verdict) + '</p>' +
+        '<div class="intel-confidence" role="img" aria-label="ثقة النموذج ' + exp.confidence.score + ' من 100"><span>ثقة النموذج: <b>' + esc(exp.confidence.grade) + ' (' + exp.confidence.score + '/100)</b></span><span class="intel-meter"><i style="width:' + exp.confidence.score + '%"></i></span><small>' + esc(exp.confidence.reasons.join('؛ ')) + '</small></div>' +
+        '<ul class="intel-lines">' + exp.lines.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>';
+      // حساسية ماذا-لو: صافي متوقع عند ±10% لكل عامل
+      const base = E.expectedMonthlyNet(p, plan);
+      const variants = [
+        { id: 'price', label: 'السعر', f: k => Object.assign({}, plan, { priceFactor: (plan.priceFactor || 1) * k }) },
+        { id: 'marketing', label: 'صرف التسويق', f: k => Object.assign({}, plan, { marketingMult: (plan.marketingMult || 1) * k }) },
+        { id: 'stock', label: 'تغطية المخزون', f: k => Object.assign({}, plan, { coverDays: Math.max(1, (plan.coverDays || 30) * k) }) },
+      ].map(v => ({ id: v.id, label: v.label,
+        lowNet: E.expectedMonthlyNet(p, v.f(0.9)), highNet: E.expectedMonthlyNet(p, v.f(1.1)) })).filter(v => v.lowNet > -1e8 && v.highNet > -1e8);
+      lastTornado = tornadoSensitivity(base, variants);
+      if (tor) {
+        const max = Math.max(1, ...lastTornado.rows.map(r => r.swing));
+        tor.innerHTML = '<p class="note">' + esc(lastTornado.note) + '</p>' + lastTornado.rows.map(r =>
+          '<div class="tornado-row"><span>' + esc(r.label) + '</span><span class="tornado-bar" aria-hidden="true"><i style="width:' + Math.round(r.swing / max * 100) + '%"></i></span><b>' + fmt(r.lowDelta) + ' … +' + fmt(r.highDelta) + ' ج.م</b></div>').join('') +
+          '<p class="note">الأثر على الصافي الشهري المتوقع عند تغيير العامل ±10% وحده، بقية العوامل ثابتة.</p>';
+      }
+      const alerts = renderAlerts(); renderScenarios(); renderPlan(alerts);
+      const saveBtn = $('#intelSaveScenBtn'); if (saveBtn) saveBtn.disabled = false;
+    } catch (e) {
+      status.className = 'note intel-error';
+      status.textContent = 'حدث خطأ أثناء التحليل — راجع أرقام نموذج المشروع وحاول مجددًا.';
+    }
+  }
+  function init() {
+    const runBtn = $('#intelRunBtn'); if (!runBtn) return;
+    runBtn.addEventListener('click', runIntel);
+    const saveBtn = $('#intelSaveScenBtn');
+    if (saveBtn) saveBtn.addEventListener('click', () => {
+      if (!lastSummary) return;
+      const nameEl = $('#intelScenName');
+      const name = (nameEl && nameEl.value.trim()) || ('سيناريو ' + (load(SCEN_KEY, []).length + 1));
+      const list = load(SCEN_KEY, []);
+      list.push({ id: Date.now(), name, summary: lastSummary, at: new Date().toISOString() });
+      save(SCEN_KEY, list.slice(-12));
+      if (nameEl) nameEl.value = '';
+      renderScenarios();
+      const st = $('#intelStatus'); if (st) st.textContent = 'اتحفظ السيناريو «' + name + '» على جهازك.';
+    });
+    const memoBtn = $('#intelMemoBtn');
+    if (memoBtn) memoBtn.addEventListener('click', () => {
+      const p = project();
+      const memo = decisionMemo({ business: p.business || p.name || 'مشروعي', summary: lastSummary, meta: lastMeta,
+        tornado: lastTornado, current: { price: num(p.sellPrice || p.price) || null, marketing: num(p.marketingBudget || p.marketing) || null },
+        alerts: JSON.parse(($('#intelPlan') || {}).dataset?.alerts || '[]') });
+      const blob = new Blob([memo], { type: 'text/markdown;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = 'decision-memo.md'; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      const st = $('#intelStatus'); if (st) st.textContent = 'نزلت مذكرة القرار ملفًا — شاركها أو اطبعها.';
+    });
+    const copyBtn = $('#intelMemoCopyBtn');
+    if (copyBtn) copyBtn.addEventListener('click', async () => {
+      const p = project();
+      const memo = decisionMemo({ business: p.business || p.name || 'مشروعي', summary: lastSummary, meta: lastMeta, tornado: lastTornado,
+        current: { price: num(p.sellPrice || p.price) || null, marketing: num(p.marketingBudget || p.marketing) || null }, alerts: [] });
+      try { await navigator.clipboard.writeText(memo); $('#intelStatus').textContent = 'اتنسخت مذكرة القرار — الصقها في واتساب أو مستند.'; }
+      catch (_) { $('#intelStatus').textContent = 'النسخ غير متاح هنا — استخدم زر تنزيل المذكرة.'; }
+    });
+    renderAlerts(); renderScenarios(); renderPlan(renderAlerts());
+    let autoRan = false;
+    const maybeAutoRun = () => {
+      if (autoRan || location.hash !== '#/intelligence') return;
+      const p = project();
+      if (num(p.sellPrice || p.price) > 0) { autoRan = true; runIntel(); }
+    };
+    window.addEventListener('hashchange', maybeAutoRun);
+    maybeAutoRun();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})(typeof window !== 'undefined' ? window : globalThis);

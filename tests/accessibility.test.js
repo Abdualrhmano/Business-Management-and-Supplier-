@@ -1,4 +1,4 @@
-// v26: إتاحة وسهولة استخدام للجميع — لوحة وصول، وضع سهل، جولة، مساعدة، تباين محسوب
+// v27: إتاحة وسهولة استخدام للجميع — لوحة وصول، وضع سهل، جولة، مساعدة، تباين محسوب
 const assert = require('assert');
 const fs = require('fs');
 const html = fs.readFileSync('public/index.html', 'utf8');
@@ -92,11 +92,11 @@ check('رسائل خطأ سهلة وحقول صحيحة واتصال', () => {
   return 'خطأ + إصلاح + مكان الحقل';
 });
 
-check('أهداف لمس ≥44 وختم v26 وكاش', () => {
+check('أهداف لمس ≥44 وختم v27 وكاش', () => {
   assert.ok(css.includes('.icon-btn{min-width:44px;min-height:44px}'), '44px');
-  assert.ok(html.includes('>v26<') && html.includes('إصدار v26') && html.includes('accessibility.js?v=v26'));
-  assert.ok(sw.includes('tawwar-shell-v26') && sw.includes('accessibility.js?v=v26'), 'sw shell');
-  return 'v26';
+  assert.ok(html.includes('>v27<') && html.includes('إصدار v27') && html.includes('accessibility.js?v=v27'));
+  assert.ok(sw.includes('tawwar-shell-v27') && sw.includes('accessibility.js?v=v27'), 'sw shell');
+  return 'v27';
 });
 
 console.log('accessibility: ' + passed + '/' + passed + ' ناجح');

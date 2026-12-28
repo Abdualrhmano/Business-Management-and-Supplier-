@@ -27,9 +27,9 @@ check('3 فراغ يسار المزيج: آخر فردي يمتد بعرض ال�
   return 'mixFocus بعرض الصف';
 });
 check('ختم v20 وكسر كاش', () => {
-  assert.ok(html.includes('>v26<') && html.includes('إصدار v26') && html.includes('platform.css?v=v26') && html.includes('platform.js?v=v26'));
-  assert.ok(sw.includes('tawwar-shell-v26'));
-  assert.ok(js.includes("register('sw.js?v=v26'"));
+  assert.ok(html.includes('>v27<') && html.includes('إصدار v27') && html.includes('platform.css?v=v27') && html.includes('platform.js?v=v27'));
+  assert.ok(sw.includes('tawwar-shell-v27'));
+  assert.ok(js.includes("register('sw.js?v=v27'"));
   return 'v20';
 });
 console.log('visual-polish4: ' + passed + '/' + passed + ' ناجح');

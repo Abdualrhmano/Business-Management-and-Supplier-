@@ -13,7 +13,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <script>try{var __t=localStorage.getItem('platform-theme');if(__t==='light'||__t==='dark')document.documentElement.dataset.theme=__t;var __a=JSON.parse(localStorage.getItem('tawwar-access-v1')||'null');if(__a){var __h=document.documentElement;if([90,100,112,125,150].indexOf(__a.font)>=0)__h.dataset.a11yFont=String(__a.font);__h.dataset.a11yContrast=__a.contrast?'high':'normal';__h.dataset.a11yMotion=__a.motion?'reduced':'full';__h.dataset.a11yEasy=__a.easy?'on':'off';__h.dataset.a11yTouch=__a.touch?'large':'normal';}}catch(e){}</script>
-<link rel="stylesheet" href="platform.css?v=v26">
+<link rel="stylesheet" href="platform.css?v=v27">
 </head>
 <body>
 <a class="skip-link" href="#mainContent" data-skip-main>تخطَّ إلى المحتوى الرئيسي</a>
@@ -43,7 +43,7 @@
       <button class="a11y-header-btn" id="a11yBtn" type="button" aria-haspopup="dialog" aria-label="سهولة الاستخدام" title="إعدادات سهولة الاستخدام: حجم الخط والتباين والوضع السهل"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ic-access"></use></svg><span class="a11y-btn-text">سهولة الاستخدام</span></button>
       <button class="icon-btn" id="helpBtn" type="button" aria-label="مساعدة وجولة تعريفية قصيرة" title="مساعدة وجولة تعريفية"><span aria-hidden="true" style="font-weight:900;font-size:1.05rem">؟</span></button>
       <button class="icon-btn" id="themeToggleBtn" type="button" aria-label="تبديل الوضع الفاتح والداكن" title="الوضع الفاتح/الداكن (Alt+T)"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ic-sun"></use></svg><span class="sr-only" id="themeToggleLabel">فاتح</span></button>
-      <span class="version-stamp" title="إصدار المنصة الحالي — لو شفت رقمًا أقدم حدّث الصفحة">v26</span>
+      <span class="version-stamp" title="إصدار المنصة الحالي — لو شفت رقمًا أقدم حدّث الصفحة">v27</span>
       <span class="save-state" id="saveState" role="status" aria-live="polite" hidden>تم الحفظ</span>
     </div>
     <a class="btn btn-primary btn-header" href="#/pricing">ابدأ الحساب</a>
@@ -207,6 +207,12 @@
         <p>جولة موجهة بمثال مصري للبائع الجديد، وقياس احتكاك محلي وملاحظات قابلة للنسخ.</p>
         <span class="task-link">ابدأ التجربة ←</span>
       </a>
+      <a class="task task-intelligence" href="#/intelligence">
+        <span class="task-top"><span class="task-num">14</span><span class="task-ic" aria-hidden="true"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ic-spark"></use></svg></span></span>
+        <h2>ذكاء القرار</h2>
+        <p>شرح الاحتمالات بلغة بسيطة ودرجة ثقة، حساسية ماذا-لو، خطة عمل مولّدة، سيناريوهات محفوظة للمقارنة، تنبيهات مخاطرة، ومذكرة قرار قابلة للتنزيل.</p>
+        <span class="task-link">افتح ذكاء القرار ←</span>
+      </a>
     </div>
   </section>
 
@@ -225,6 +231,7 @@
       <a href="#/model" data-tab="model" draggable="false"><svg class="ui-icon ui-icon-sm" aria-hidden="true" focusable="false"><use href="#ic-bot"></use></svg><span>نموذجي</span></a>
       <a href="#/data" data-tab="data" draggable="false"><svg class="ui-icon ui-icon-sm" aria-hidden="true" focusable="false"><use href="#ic-download"></use></svg><span>بياناتي</span></a>
       <a href="#/decisions" data-tab="decisions" draggable="false"><svg class="ui-icon ui-icon-sm" aria-hidden="true" focusable="false"><use href="#ic-check"></use></svg><span>قراراتي</span></a>
+      <a href="#/intelligence" data-tab="intelligence" draggable="false"><svg class="ui-icon ui-icon-sm" aria-hidden="true" focusable="false"><use href="#ic-spark"></use></svg><span>ذكاء القرار</span></a>
       <a href="#/trial" data-tab="trial" draggable="false"><svg class="ui-icon ui-icon-sm" aria-hidden="true" focusable="false"><use href="#ic-timer"></use></svg><span>تجربة</span></a>
       <a href="#/advanced" data-tab="advanced" draggable="false"><svg class="ui-icon ui-icon-sm" aria-hidden="true" focusable="false"><use href="#ic-settings"></use></svg><span>متقدم</span></a>
     </nav>
@@ -819,6 +826,44 @@
       </div>
     </section>
 
+    <!-- ===== ذكاء القرار v27 ===== -->
+    <section id="intelligence" class="section view" data-view="intelligence" aria-labelledby="intelligenceTitle">
+      <div class="section-head"><span class="section-ic" aria-hidden="true"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ic-spark"></use></svg></span>
+        <div><h2 id="intelligenceTitle">ذكاء القرار — من الاحتمالات إلى التنفيذ</h2>
+        <p class="sub">شرح بسيط لنتيجة المحاكاة ودرجة ثقتها، حساسية «ماذا لو»، خطة عمل مولّدة من أرقامك، سيناريوهات محفوظة للمقارنة، تنبيهات مخاطرة من سجلك الأسبوعي، ومذكرة قرار تنزّلها أو تنسخها. كل الحساب على جهازك.</p></div>
+        <span class="badge badge-gold">جديد v27</span></div>
+      <div class="actions intel-actions">
+        <button class="btn btn-primary btn-lg" id="intelRunBtn" type="button">حلّل قراري الآن</button>
+        <label class="intel-scen-label">اسم السيناريو<input id="intelScenName" placeholder="مثال: السعر الحالي" autocomplete="off"></label>
+        <button class="btn btn-ghost" id="intelSaveScenBtn" type="button" disabled>احفظ السيناريو للمقارنة</button>
+        <button class="btn btn-ghost" id="intelMemoBtn" type="button" disabled>نزّل مذكرة القرار</button>
+        <button class="btn btn-ghost" id="intelMemoCopyBtn" type="button">انسخ المذكرة</button>
+      </div>
+      <p class="note" id="intelStatus" role="status" aria-live="polite">اضغط «حلّل قراري الآن» بعد ملء نموذج مشروعك في التقرير.</p>
+      <div class="workspace intel-grid">
+        <article class="panel result-panel" aria-labelledby="intelExplainTitle">
+          <div class="result-head"><h3 id="intelExplainTitle">ماذا تقول الاحتمالات؟</h3><span class="badge badge-soft">شرح + ثقة</span></div>
+          <div id="intelExplain" aria-live="polite"><div class="empty-state"><b>لا تحليل بعد</b><p>شغّل التحليل وستظهر هنا قراءة بسيطة: الوسيط، أسوأ 5%، احتمال الخسارة والنقد السالب، ودرجة ثقة النموذج وأسبابها.</p></div></div>
+        </article>
+        <article class="panel result-panel" aria-labelledby="intelTornadoTitle">
+          <div class="result-head"><h3 id="intelTornadoTitle">حساسية «ماذا لو»</h3><span class="badge badge-soft">±10% لكل عامل</span></div>
+          <div id="intelTornado" aria-live="polite"><div class="empty-state"><b>لا حساسية بعد</b><p>بعد التحليل سنرتّب العوامل التي تحرّك صافيك أكثر: السعر، صرف التسويق، تغطية المخزون.</p></div></div>
+        </article>
+        <article class="panel result-panel" aria-labelledby="intelPlanTitle">
+          <div class="result-head"><h3 id="intelPlanTitle">خطة عمل مولّدة</h3><span class="badge badge-soft">٧ / ٣٠ / ٩٠ يومًا</span></div>
+          <div id="intelPlan" aria-live="polite"></div>
+        </article>
+        <article class="panel result-panel" aria-labelledby="intelAlertsTitle">
+          <div class="result-head"><h3 id="intelAlertsTitle">تنبيهات المخاطرة</h3><span class="badge badge-soft">من سجلك الأسبوعي</span></div>
+          <div id="intelAlerts" aria-live="polite"></div>
+        </article>
+      </div>
+      <article class="panel result-panel intel-scen-panel" aria-labelledby="intelScenTitle">
+        <div class="result-head"><h3 id="intelScenTitle">سيناريوهاتي المحفوظة ومقارنتها</h3><span class="badge badge-soft">على جهازك فقط</span></div>
+        <div id="intelScenarios" aria-live="polite"></div>
+      </article>
+    </section>
+
     <!-- ===== تجربة بائع موجهة ===== -->
     <section id="trial" class="section view" data-view="trial" aria-labelledby="trialTitle">
       <div class="section-head"><span class="section-ic" aria-hidden="true"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ic-timer"></use></svg></span>
@@ -999,7 +1044,7 @@
   <div class="footer-inner">
     <div class="footer-brand">
       <a class="brand" href="#/"><span class="logo" aria-hidden="true"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ic-spark"></use></svg></span><span class="brand-text"><strong>طوّر شغلك</strong><small>احسب سعرك، ابعت رسالتك، خطط أسبوعك</small></span></a>
-      <p class="note"><span class="version-stamp">إصدار v26</span> <span class="footer-sep" aria-hidden="true">·</span> <span>الأرقام تقديرية على مدخلاتك، والمخرجات مساعدة عملية ليست نصيحة قانونية أو ضريبية أو استثمارية.</span></p>
+      <p class="note"><span class="version-stamp">إصدار v27</span> <span class="footer-sep" aria-hidden="true">·</span> <span>الأرقام تقديرية على مدخلاتك، والمخرجات مساعدة عملية ليست نصيحة قانونية أو ضريبية أو استثمارية.</span></p>
     </div>
     <nav class="footer-nav" aria-label="روابط المنصة">
       <h3>المنصة</h3>
@@ -1112,10 +1157,11 @@
 <div class="sr-only" id="a11yLive" role="status" aria-live="polite"></div>
 <div class="sr-only" id="a11yAlert" role="alert"></div>
 
-<script defer src="ai-config.js?v=v26"></script>
-<script defer src="platform-core.js?v=v26"></script>
-<script defer src="platform.js?v=v26"></script>
-<script defer src="decision-ops.js?v=v26"></script>
-<script defer src="accessibility.js?v=v26"></script>
+<script defer src="ai-config.js?v=v27"></script>
+<script defer src="platform-core.js?v=v27"></script>
+<script defer src="platform.js?v=v27"></script>
+<script defer src="decision-ops.js?v=v27"></script>
+<script defer src="accessibility.js?v=v27"></script>
+<script defer src="intelligence.js?v=v27"></script>
 </body>
 </html>

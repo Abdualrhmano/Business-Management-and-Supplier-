@@ -15,7 +15,7 @@ function check(name, fn) { try { const d = fn(); passed++; matrix.push(name + ':
 
 // الوجهات
 const views = [...new Set([...html.matchAll(/data-view="([^"]+)"/g)].map(m => m[1]))];
-check('وجهات hash', () => { assert.strictEqual(views.length, 14, views.join(',')); return views.join('/'); });
+check('وجهات hash', () => { assert.strictEqual(views.length, 15, views.join(',')); return views.join('/'); });
 check('روابط داخلية لها وجهة', () => {
   const routes = [...new Set([...html.matchAll(/href="#\/([a-z-]*)"/g)].map(m => m[1] || 'home'))];
   for (const r of routes) assert.ok(views.includes(r), 'route without view: ' + r);
@@ -23,7 +23,8 @@ check('روابط داخلية لها وجهة', () => {
 });
 check('أزرار بلا فعل', () => {
   const ids = [...html.matchAll(/<button[^>]*id="([^"]+)"/g)].map(m => m[1]);
-  const dead = ids.filter(id => !js.includes(id) && !ops.includes(id) && !a11y.includes(id) && id !== 'modelSaveBtn');
+  const intel = read('public/intelligence.js');
+  const dead = ids.filter(id => !js.includes(id) && !ops.includes(id) && !a11y.includes(id) && !intel.includes(id) && id !== 'modelSaveBtn');
   assert.deepStrictEqual(dead, []); return ids.length + ' زرًا';
 });
 check('صفحات ثابتة وSEO وقانونية', () => {
@@ -35,7 +36,7 @@ check('PWA وعامل خدمة', () => {
   const man = JSON.parse(read('public/manifest.webmanifest'));
   assert.ok(man.icons.length >= 3 && man.display === 'standalone');
   for (const i of man.icons) assert.ok(fs.existsSync('public/' + i.src), i.src);
-  assert.ok(read('public/sw.js').includes('tawwar-shell-v26'));
+  assert.ok(read('public/sw.js').includes('tawwar-shell-v27'));
   return man.icons.length + ' أيقونات';
 });
 
@@ -109,7 +110,7 @@ check('محل جانبي', () => {
 check('تصميم polish1', () => {
   const css = read('public/platform.css');
   for (const m of ['polish1','focus-ring','empty-state','prefers-reduced-motion','@media print','tabular-nums']) assert.ok(css.includes(m), m);
-  assert.ok(html.includes('platform.css?v=v26'));
+  assert.ok(html.includes('platform.css?v=v27'));
 });
 check('worker حماية أخطاء وتقدم', () => {
   const w = read('public/sim-worker.js');

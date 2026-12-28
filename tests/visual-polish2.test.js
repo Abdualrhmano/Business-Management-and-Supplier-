@@ -35,7 +35,7 @@ check('طبقة polish2 كاملة', () => {
     '.chain-wrap{', '.chain-node:hover rect', 'thead th{position:sticky', '@keyframes polish-rise',
     'html[data-theme="light"]{--sky:#0369a1;--gold:#b45309'])
     assert.ok(css.includes(s), s);
-  assert.ok(html.includes('platform.css?v=v26') && sw.includes('tawwar-shell-v26'));
+  assert.ok(html.includes('platform.css?v=v27') && sw.includes('tawwar-shell-v27'));
   return 'هيرو/بطاقات/رسوم/خريطة/تبويبات';
 });
 check('حركة مخفضة وطباعة', () => {
@@ -63,7 +63,7 @@ check('لا كسر سحب أو وجهات', () => {
   for (const s of ['.tabbar{cursor:grab', '.tabbar.dragging', '.tabbar a.reorder-lift'])
     assert.ok(css.includes(s), s);
   const views = new Set([...html.matchAll(/data-view="([^"]+)"/g)].map(m => m[1]));
-  assert.strictEqual(views.size, 14);
-  return '14 وجهة وسحب سليم';
+  assert.strictEqual(views.size, 15);
+  return '15 وجهة وسحب سليم';
 });
 console.log('visual-polish2: ' + passed + '/' + passed + ' ناجح');
