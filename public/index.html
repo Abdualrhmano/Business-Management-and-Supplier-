@@ -13,7 +13,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <script>try{var __t=localStorage.getItem('platform-theme');if(__t==='light'||__t==='dark')document.documentElement.dataset.theme=__t;var __a=JSON.parse(localStorage.getItem('tawwar-access-v1')||'null');if(__a){var __h=document.documentElement;if([90,100,112,125,150].indexOf(__a.font)>=0)__h.dataset.a11yFont=String(__a.font);__h.dataset.a11yContrast=__a.contrast?'high':'normal';__h.dataset.a11yMotion=__a.motion?'reduced':'full';__h.dataset.a11yEasy=__a.easy?'on':'off';__h.dataset.a11yTouch=__a.touch?'large':'normal';}}catch(e){}</script>
-<link rel="stylesheet" href="platform.css?v=v29">
+<link rel="stylesheet" href="platform.css?v=v30">
 </head>
 <body>
 <a class="skip-link" href="#mainContent" data-skip-main>تخطَّ إلى المحتوى الرئيسي</a>
@@ -43,7 +43,7 @@
       <button class="a11y-header-btn" id="a11yBtn" type="button" aria-haspopup="dialog" aria-label="سهولة الاستخدام" title="إعدادات سهولة الاستخدام: حجم الخط والتباين والوضع السهل"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ic-access"></use></svg><span class="a11y-btn-text">سهولة الاستخدام</span></button>
       <button class="icon-btn" id="helpBtn" type="button" aria-label="مساعدة وجولة تعريفية قصيرة" title="مساعدة وجولة تعريفية"><span aria-hidden="true" style="font-weight:900;font-size:1.05rem">؟</span></button>
       <button class="icon-btn" id="themeToggleBtn" type="button" aria-label="تبديل الوضع الفاتح والداكن" title="الوضع الفاتح/الداكن (Alt+T)"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ic-sun"></use></svg><span class="sr-only" id="themeToggleLabel">فاتح</span></button>
-      <span class="version-stamp" title="إصدار المنصة الحالي — لو شفت رقمًا أقدم حدّث الصفحة">v29</span>
+      <span class="version-stamp" title="إصدار المنصة الحالي — لو شفت رقمًا أقدم حدّث الصفحة">v30</span>
       <span class="save-state" id="saveState" role="status" aria-live="polite" hidden>تم الحفظ</span>
     </div>
     <a class="btn btn-primary btn-header" href="#/pricing">ابدأ الحساب</a>
@@ -186,7 +186,7 @@
             <a class="task task-model" href="#/model">
         <span class="task-top"><span class="task-num">10</span><span class="task-ic" aria-hidden="true"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ic-bot"></use></svg></span></span>
         <h2>نموذجي الخاص أو Claude</h2>
-        <p>الافتراضي OpenRouter: عبر الوسيط الخلفي المشفر للإنتاج أو بمفتاحك المحلي للتجربة الفورية. نموذجك الخاص وClaude والقالب المحلي بدائل.</p>
+        <p>الافتراضي OpenRouter: عبر الوسيط الخلفي المشفر للإنتاج أو بمفتاحك المحلي للتجربة الفورية. نموذجك الخاص، و <bdi>Claude</bdi>، والقالب المحلي بدائل.</p>
         <span class="task-link">إعدادات النموذج ←</span>
       </a>
 <a class="task task-data" href="#/data">
@@ -370,7 +370,7 @@
             </div>
             <div class="row">
               <label>التاريخ / الموعد<input name="date" placeholder="مثال: بكرة" autocomplete="off"></label>
-              <label>رقم واتساب <small>(اختياري)</small><input name="phone" type="tel" inputmode="tel" placeholder="مثال: 2010xxxxxxxx" autocomplete="tel"></label>
+              <label>رقم واتساب <small>(اختياري)</small><input name="phone" type="tel" inputmode="tel" dir="ltr" placeholder="2010xxxxxxxx" aria-label="رقم واتساب، مثال 2010xxxxxxxx" autocomplete="tel"></label>
             </div>
           </fieldset>
           <div class="actions">
@@ -826,12 +826,12 @@
       </div>
     </section>
 
-    <!-- ===== ذكاء القرار v29 ===== -->
+    <!-- ===== ذكاء القرار v30 ===== -->
     <section id="intelligence" class="section view" data-view="intelligence" aria-labelledby="intelligenceTitle">
       <div class="section-head"><span class="section-ic" aria-hidden="true"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ic-spark"></use></svg></span>
         <div><h2 id="intelligenceTitle">ذكاء القرار — من الاحتمالات إلى التنفيذ</h2>
         <p class="sub">شرح بسيط لنتيجة المحاكاة ودرجة ثقتها، حساسية «ماذا لو»، خطة عمل مولّدة من أرقامك، سيناريوهات محفوظة للمقارنة، تنبيهات مخاطرة من سجلك الأسبوعي، ومذكرة قرار تنزّلها أو تنسخها. كل الحساب على جهازك.</p></div>
-        <span class="badge badge-gold">محسّن v29</span></div>
+        <span class="badge badge-gold">محسّن v30</span></div>
       <div class="actions intel-actions">
         <button class="btn btn-primary btn-lg" id="intelRunBtn" type="button">حلّل قراري الآن</button>
         <label class="intel-scen-label">اسم السيناريو<input id="intelScenName" placeholder="مثال: السعر الحالي" autocomplete="off"></label>
@@ -927,7 +927,7 @@
       <div class="section-head">
         <span class="section-ic" aria-hidden="true"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ic-bot"></use></svg></span>
         <div>
-          <h2 id="modelTitle">OpenRouter الافتراضي — ونموذجي وClaude بدائل</h2>
+          <h2 id="modelTitle">OpenRouter الافتراضي — نموذجي و <bdi>Claude</bdi> بدائل</h2>
           <p class="sub">اختر مسار التوليد الذكي. الأرقام دائمًا بالكود، والنموذج للصياغة فقط ويخضع لمدقق يرفض أي أرقام أو روابط جديدة في تحسين التقرير.</p>
         </div>
         <span class="badge" id="modelStatusBadge">OpenRouter (الافتراضي)</span>
@@ -974,7 +974,7 @@
           <p class="note">يعمل فورًا دون اتصال أو مفتاح، وهو البديل دائمًا عند أي فشل.</p>
         </fieldset>
 <div class="panel model-card model-proxy">
-          <h3>رابط الوسيط الخلفي (لـClaude وOpenRouter)</h3>
+          <h3>رابط الوسيط الخلفي (لـ<bdi>Claude</bdi> و<bdi>OpenRouter</bdi>)</h3>
           <label>رابط Worker العام <small>(ليس سرًا)</small><input id="proxyUrl" dir="ltr" placeholder="https://tawwar-ai-proxy.example.workers.dev" autocomplete="off" spellcheck="false"></label>
           <p class="note">إن تركته فارغًا يُستخدم رابط المنصة المضبوط في <span dir="ltr">ai-config.js</span> إن وُجد. خطوات النشر في دليل <span dir="ltr">docs/ai-proxy-deploy-ar.md</span> بالمستودع: أنشئ Worker، ضع المفتاح كسر بنفسك، ألغِ المفتاح القديم المكشوف في تاريخ المستودع، ثم ضع رابط Worker هنا.</p>
         </div>
@@ -999,7 +999,7 @@
         </summary>
         <div class="details-body">
           <div class="panel advanced-panel">
-            <p>الافتراضي OpenRouter من وجهة «نموذجي»: وسيط خلفي مشفر للإنتاج أو مفتاحك المحلي للتجربة الفورية، ونموذجك الخاص وClaude والقالب المحلي بدائل.</p>
+            <p>الافتراضي OpenRouter من وجهة «نموذجي»: وسيط خلفي مشفر للإنتاج أو مفتاحك المحلي للتجربة الفورية، ونموذجك الخاص، و <bdi>Claude</bdi>، والقالب المحلي بدائل.</p>
             <a class="btn btn-ghost" href="#/model"><svg class="ui-icon ui-icon-sm" aria-hidden="true" focusable="false"><use href="#ic-bot"></use></svg> إعدادات النموذج</a>
             <button id="keyBtn" class="btn btn-ghost" type="button"><svg class="ui-icon ui-icon-sm" aria-hidden="true" focusable="false"><use href="#ic-key"></use></svg> مفتاح OpenRouter المحلي (تجربة فورية)</button>
             <button id="installBtn" class="btn btn-ghost" type="button" hidden><svg class="ui-icon ui-icon-sm" aria-hidden="true" focusable="false"><use href="#ic-install"></use></svg> ثبّت المنصة على جهازك</button>
@@ -1048,7 +1048,7 @@
   <div class="footer-inner">
     <div class="footer-brand">
       <a class="brand" href="#/"><span class="logo" aria-hidden="true"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ic-spark"></use></svg></span><span class="brand-text"><strong>طوّر شغلك</strong><small>احسب سعرك، ابعت رسالتك، خطط أسبوعك</small></span></a>
-      <p class="note"><span class="version-stamp">إصدار v29</span> <span class="footer-sep" aria-hidden="true">·</span> <span>الأرقام تقديرية على مدخلاتك، والمخرجات مساعدة عملية ليست نصيحة قانونية أو ضريبية أو استثمارية.</span></p>
+      <p class="note"><span class="version-stamp">إصدار v30</span> <span class="footer-sep" aria-hidden="true">·</span> <span>الأرقام تقديرية على مدخلاتك، والمخرجات مساعدة عملية ليست نصيحة قانونية أو ضريبية أو استثمارية.</span></p>
     </div>
     <nav class="footer-nav" aria-label="روابط المنصة">
       <h3>المنصة</h3>
@@ -1161,11 +1161,11 @@
 <div class="sr-only" id="a11yLive" role="status" aria-live="polite"></div>
 <div class="sr-only" id="a11yAlert" role="alert"></div>
 
-<script defer src="ai-config.js?v=v29"></script>
-<script defer src="platform-core.js?v=v29"></script>
-<script defer src="platform.js?v=v29"></script>
-<script defer src="decision-ops.js?v=v29"></script>
-<script defer src="accessibility.js?v=v29"></script>
-<script defer src="intelligence.js?v=v29"></script>
+<script defer src="ai-config.js?v=v30"></script>
+<script defer src="platform-core.js?v=v30"></script>
+<script defer src="platform.js?v=v30"></script>
+<script defer src="decision-ops.js?v=v30"></script>
+<script defer src="accessibility.js?v=v30"></script>
+<script defer src="intelligence.js?v=v30"></script>
 </body>
 </html>
