@@ -1412,3 +1412,56 @@ html[data-a11y-font="90"] body{font-size:1rem}
 .intel-actions .btn{flex:1 1 180px;white-space:nowrap}
 .intel-actions .intel-scen-label{flex:1 1 240px}
 .intel-grid>article:last-child{grid-column:1/-1}
+
+/* ===== v29 جولة شكل: توازن بطاقات ذكاء القرار + خلية صدمات بسطر واحد + رؤوس وبطاقات أرشق =====
+   عيوب مقاسة قبل (Chromium 988×567): حارس 414px بجانب شرح 663px فيترك 249px ميتة،
+   حساسية 465 بجانب خطة 816، زر نسخ مذكرة وحده بعرض 924px، خلية شدة الصدمة
+   حقل 180px + % تلف لسطر ثانٍ (صف 77px)، بطاقات أدوات 222px، شارة رأس قسم
+   معزولة عند الطرف وسطر أخير يتيم في الوصف. */
+/* ذكاء القرار: الحارس شريط كامل العرض فوق الشبكة فلا فراغ بجانبه،
+   ومقياس تماسك مرئي يملأ البطاقة بمعنى لا بفراغ */
+.intel-grid{align-items:start}
+.intel-grid>article:first-child{grid-column:1/-1}
+.intel-guard-score{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:0}
+.intel-guard-score b{font-size:1.05rem}
+.intel-guard-meter{flex:1 1 220px;height:12px;border-radius:999px;background:rgba(127,160,220,.18);overflow:hidden}
+.intel-guard-meter i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,var(--c),var(--a),var(--ok))}
+#intelGuard .intel-alert{margin-top:10px}
+@media(min-width:901px){#intelGuard{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px;align-items:start}#intelGuard .intel-guard-score{grid-column:1/-1}#intelGuard .intel-alert{margin-top:0}}
+/* إجراءات ذكاء القرار: شبكة متوازنة، لا زر وحيد بعرض الصف ولا تسمية أطول من الأزرار */
+.intel-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;align-items:end}
+.intel-actions .btn{width:100%;min-height:52px}
+.intel-actions .intel-scen-label{margin:0}
+.intel-actions .intel-scen-label input{min-height:52px;margin-top:5px}
+@media(max-width:560px){.intel-actions{grid-template-columns:1fr 1fr}.intel-actions #intelRunBtn{grid-column:1/-1}}
+/* جدول الصدمات: الحقل والوحدة على سطر واحد دائمًا (20% لا تلف) */
+#projectModelForm .sim-table td{white-space:nowrap}
+#projectModelForm .sim-table td:last-child{white-space:normal;min-width:180px}
+#projectModelForm .sim-table td input[type="number"]{display:inline-block;width:92px;min-height:44px;padding:8px 10px;margin:0;vertical-align:middle}
+#projectModelForm .sim-table td input[type="checkbox"]{width:22px;height:22px}
+/* رأس القسم: العنوان والوصف كتلة واحدة بجانب الأيقونة، الشارة ملاصقة لا معزولة،
+   والوصف بلا سطر يتيم */
+.section-head>div{flex:1 1 auto;min-width:0}
+.section-head .sub{max-width:74ch;text-wrap:balance}
+.section-head .badge{align-self:center}
+@media(max-width:640px){.section-head .badge{order:3}}
+/* بطاقات أرشق: أدوات وقطاعات بلا فراغ ميت قبل رابط الفتح */
+.tool{min-height:0;padding:15px}
+.tool h3{margin:0;font-size:1.05rem;line-height:1.4}
+.tool .ic{width:38px;height:38px;margin-bottom:6px}
+.tool::after{padding-top:6px}
+.tool p{margin:0;line-height:1.65}
+.sector-card{padding:16px}
+.sector-card p{line-height:1.65}
+/* تسلسل بصري أوضح: عنوان بطاقة النتيجة بخط ذهبي جانبي، حالة فارغة بهدوء */
+.result-head h3{border-inline-start:4px solid var(--c);padding-inline-start:10px;line-height:1.45}
+.empty-state{padding:18px;background:linear-gradient(165deg,rgba(56,189,248,.06),rgba(245,196,81,.05))}
+/* رقائق رسائل متساوية الارتفاع في الصف، وأزرار متقدمة لا تتمدد طوليًا عند الهاتف */
+.msg-chip{display:flex;align-items:center;justify-content:center}
+@media(max-width:560px){.pro-actions .btn,.actions .btn{white-space:normal}}
+/* حوار البحث: ارتفاع على قدر النتائج وقائمة تمرير داخلية واضحة */
+.search-dialog{height:fit-content}
+.search-results{max-height:46dvh;overflow-y:auto;scrollbar-width:thin}
+/* خريطة القرارات: تمرير داخلي مقصود بإشارة، لا تجاوز للصفحة */
+.chain-wrap{overflow-x:auto;scrollbar-width:thin}
+@media(prefers-reduced-motion:reduce){.intel-guard-meter i{transition:none}}

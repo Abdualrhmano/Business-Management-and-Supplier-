@@ -23,8 +23,8 @@ check('2 شريط مخفي يظهر باقتراب المؤشر من الأعل�
   return 'تبويبات قابلة للنقر من العمق';
 });
 check('3 ختم v20 وكسر كاش', () => {
-  assert.ok(html.includes('>v28<') && html.includes('إصدار v28') && html.includes('platform.js?v=v28'));
-  assert.ok(sw.includes('tawwar-shell-v28'));
+  assert.ok(html.includes('>v29<') && html.includes('إصدار v29') && html.includes('platform.js?v=v29'));
+  assert.ok(sw.includes('tawwar-shell-v29'));
   return 'v20';
 });
 console.log('route-nav-v20: ' + passed + '/' + passed + ' ناجح');

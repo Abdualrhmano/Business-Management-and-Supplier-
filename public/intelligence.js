@@ -252,7 +252,7 @@
   function ensureSim() {
     if (root.SimEngine) return Promise.resolve(true);
     return new Promise(res => {
-      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v28';
+      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v29';
       sc.onload = () => res(!!root.SimEngine); sc.onerror = () => res(false);
       document.head.appendChild(sc);
     });
@@ -264,7 +264,7 @@
   function renderGuard() {
     const box = $('#intelGuard'); if (!box) return null;
     const g = inputGuard(project());
-    box.innerHTML = '<p class="' + (g.blockers ? 'note intel-error' : 'note ok') + '"><b>درجة تماسك المدخلات: ' + g.score + '/100</b> — ' + esc(g.verdict) + '</p>' +
+    box.innerHTML = '<p class="intel-guard-score ' + (g.blockers ? 'note intel-error' : 'note ok') + '"><b>درجة تماسك المدخلات: ' + g.score + '/100</b><span class="intel-guard-meter" role="img" aria-label="درجة التماسك ' + g.score + ' من 100"><i style="width:' + g.score + '%"></i></span><span>' + esc(g.verdict) + '</span></p>' +
       g.issues.map(x => '<article class="intel-alert"><b>' + esc(x.level) + ' — ' + esc(x.title) + '</b><p>' + esc(x.detail) + '</p><small>الإصلاح: ' + esc(x.fix) + '</small></article>').join('');
     return g;
   }

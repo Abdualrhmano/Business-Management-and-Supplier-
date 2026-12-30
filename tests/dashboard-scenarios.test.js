@@ -83,8 +83,8 @@ const html = read('public/index.html'), js = read('public/platform.js'), sw = re
 for (const id of ['homeDashboard', 'homeDashboardBody', 'scenarioPanel', 'scenarioCompare', 'calcPriceAlert', 'reportPriceAlert'])
   assert.ok(html.includes('id="' + id + '"'), id + ' in html');
 assert.ok((html.match(/<script defer /g) || []).length === 6, 'six deferred scripts incl decision-ops + accessibility + intelligence v27');
-assert.ok(html.includes('platform.css?v=v28') && html.includes('platform.js?v=v28'), 'cache bust dash2');
-assert.ok(sw.includes('tawwar-shell-v28'), 'sw v6');
+assert.ok(html.includes('platform.css?v=v29') && html.includes('platform.js?v=v29'), 'cache bust dash2');
+assert.ok(sw.includes('tawwar-shell-v29'), 'sw v6');
 assert.ok(js.includes('dashboardSummary') && js.includes('compareScenarios') && js.includes('breakEvenAlert'), 'ui wired');
 assert.ok(js.includes("sc.src = 'sim-engine.js'"), 'sim engine still lazy');
 assert.ok(!html.includes('<script src="sim-engine.js"'), 'sim engine not in initial html');
