@@ -19,7 +19,7 @@ check('2 شريط لاصق لا يغطي والنشط كامل', () => {
   for (const s of ['--sticky-offset', 'scroll-padding-top:var(--sticky-offset)',
     'scroll-margin-top:var(--sticky-offset)', 'scroll-margin-inline:56px'])
     assert.ok(css.includes(s), s);
-  assert.ok(js.includes('syncStickyOffset') && js.includes('scrollTabFully') && js.includes('pad = 52'));
+  assert.ok(js.includes('syncStickyOffset') && js.includes('scrollTabFully') && js.includes('pad = 14'));
   return 'offset محسوب + pad 52';
 });
 check('3 سحب لا يفعّل ولا يبدو نشطًا', () => {
@@ -60,8 +60,8 @@ check('6 طاقة حقيقية أو غير مضبوطة وأرقام مفصول�
   return '120% من 1,000 / غير مضبوطة';
 });
 check('كاش v20', () => {
-  assert.ok(html.includes('platform.css?v=v27') && html.includes('platform.js?v=v27'));
-  assert.ok(fs.readFileSync('public/sw.js', 'utf8').includes('tawwar-shell-v27'));
+  assert.ok(html.includes('platform.css?v=v28') && html.includes('platform.js?v=v28'));
+  assert.ok(fs.readFileSync('public/sw.js', 'utf8').includes('tawwar-shell-v28'));
   return "v20";
 });
 console.log('device-fixes: ' + passed + '/' + passed + ' ناجح');

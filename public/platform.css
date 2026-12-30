@@ -1379,3 +1379,36 @@ html[data-a11y-font="90"] body{font-size:1rem}
   .tour-banner p{font-size:.94rem}
 }
 #intelStatus{border:0;background:none;padding:4px 2px}
+
+/* ===== v28 إصلاح فحص جهاز v27: قصّ التبويب الطرفي + فراغات ذكاء القرار + لفّ «مفعلة» =====
+   السبب الجذري المقاس عند 988×567: زر السهم كان مطلقًا فوق داخل الشريط
+   (الزر 5–49 والشريط يبدأ 32) فيغطي 17px من التبويب الطرفي، ومحاذاة v20
+   تستثني موضع البداية وتعالج الطرف الأيسر فقط، فبقي «التسجيل» مقصوصًا عند
+   26<32 في كل وصول. الحل البنيوي: السهمان في ممرّين جانبيين خارج الشريط
+   (شبكة 44px + الشريط + 44px) فلا يغطيان تبويبًا أبدًا، وحشوة غلاف/تبويب
+   أضيق قليلًا حتى تتسع «الرئيسية» و«التسجيل» كاملتين معًا عند 988،
+   وتدرّج خفيف عند حافتي الشريط نفسه يشير للتمرير دون حجب نص. */
+.tabbar-wrap{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:6px;padding-inline:16px}
+.tabbar{grid-column:2;grid-row:1;padding-inline:10px;scroll-padding-inline:12px}
+.tabbar{gap:5px}
+.tabbar a{padding-inline:8px}
+.tabbar a.active{padding-inline:7px}
+.tabbar-scroll-btn{position:static;transform:none;justify-self:center}
+.tabbar-scroll-prev{grid-column:1;grid-row:1}
+.tabbar-scroll-next{grid-column:3;grid-row:1}
+.tabbar-wrap::before,.tabbar-wrap::after{width:28px;top:1px;bottom:1px}
+.tabbar-wrap::before{inset-inline-start:66px}
+.tabbar-wrap::after{inset-inline-end:66px}
+@media (max-width:560px){
+  .tabbar-wrap{grid-template-columns:40px minmax(0,1fr) 40px;gap:4px;padding-inline:10px}
+  .tabbar-wrap::before{inset-inline-start:54px}
+  .tabbar-wrap::after{inset-inline-end:54px}
+}
+/* «مفعلة» في جدول الصدمات: لا تلفّ على سطرين */
+.sim-table th:first-child{white-space:nowrap;width:1%}
+.sim-table td:first-child{text-align:center}
+/* ذكاء القرار: أزرار الإجراءات تملأ الصف فلا فراغ بجانب زر نسخ المذكرة،
+   وبطاقة تنبيهات المخاطرة الأخيرة تمتد بعرض الشبكة فلا فراغ بجانبها/أسفلها */
+.intel-actions .btn{flex:1 1 180px;white-space:nowrap}
+.intel-actions .intel-scen-label{flex:1 1 240px}
+.intel-grid>article:last-child{grid-column:1/-1}

@@ -1,4 +1,4 @@
-/* طوّر شغلك v27 — طبقة ذكاء القرار: شرح احتمالات، ماذا-لو، خطة عمل، سيناريوهات محفوظة، تنبيهات مخاطرة، مذكرة قرار.
+/* طوّر شغلك v28 — طبقة ذكاء القرار: شرح احتمالات، ماذا-لو، خطة عمل، سيناريوهات محفوظة، تنبيهات مخاطرة، مذكرة قرار.
    نواة نقية قابلة للاختبار + واجهة. لا أرقام مختلقة: كل ناتج من مدخلات المستخدم أو محرك المحاكاة. */
 (function (root) {
   'use strict';
@@ -137,6 +137,65 @@
     return { alerts, note: alerts.length ? alerts.length + ' تنبيه مخاطرة من سجلك الفعلي.' : 'لا تنبيهات مخاطرة من آخر أسابيعك — استمر في التسجيل.' };
   }
 
+
+  /* ---------- 7) حارس جودة المدخلات v28: يمسك التناقض قبل المحاكاة ---------- */
+  function inputGuard(project) {
+    const p = project || {};
+    const price=num(p.sellPrice||p.price), cost=num(p.productCost), pack=num(p.packaging),
+      ship=num(p.shipping), feeFixed=num(p.feeFixed), ad=num(p.adPerSale),
+      feePct=num(p.feePercent), ret=num(p.returnRatePercent), demand=num(p.monthlyDemand),
+      capacity=num(p.capacity), marketing=num(p.marketingBudget||p.marketing),
+      fixed=num(p.fixedMonthly), capital=num(p.capital), stock=num(p.currentStock),
+      lead=num(p.leadTimeDays), elast=p.elasticity==null||p.elasticity==='' ? null : num(p.elasticity);
+    const issues=[];
+    const add=(level,id,title,detail,fix)=>issues.push({level,id,title,detail,fix});
+    const unitVar=cost+pack+ship+feeFixed+ad;
+    const keep=1-feePct/100-ret/100;
+    const unitNet=price*keep-unitVar;
+    if(price>0 && unitNet<=0) add('مانع','unit-loss','كل بيعة تخسر قبل المصاريف الثابتة',
+      'صافي الوحدة '+fmt(unitNet)+' ج.م: السعر '+fmt(price)+' بعد رسوم ومرتجعات لا يغطي تكلفة الوحدة '+fmt(unitVar)+' ج.م.',
+      'ارفع السعر أو خفّض التكلفة/الشحن/الإعلان لكل بيعة ثم أعد التحليل.');
+    else if(price>0 && unitNet/price<0.05) add('تحذير','thin-margin','هامش الوحدة أقل من 5% من السعر',
+      'صافي الوحدة '+fmt(unitNet)+' ج.م فقط — أي صدمة تكلفة صغيرة تقلبه خسارة.',
+      'جرّب سعرًا أعلى أو تكلفة أقل في سيناريو محفوظ وقارن.');
+    if(feePct+ret>=100) add('مانع','keep-negative','الرسوم + المرتجعات تلتهم السعر كله',
+      'رسوم '+feePct+'% + مرتجعات '+ret+'% = '+(feePct+ret)+'% — لا يتبقى شيء من كل بيعة.',
+      'راجع النسبتين: غالبًا واحدة منهما مدخلة كرقم مطلق لا نسبة.');
+    else if(ret>40) add('تحذير','high-returns','نسبة مرتجعات فوق 40%',
+      'المرتجعات '+ret+'% تأكل الهامش والنقد معًا.',
+      'عالج سبب المرتجع (وصف/مقاس/جودة) قبل زيادة الصرف.');
+    const revenue=price*demand;
+    if(revenue>0 && marketing>revenue) add('مانع','marketing-over-revenue','التسويق أكبر من إيراد الشهر كله',
+      'تسويق '+fmt(marketing)+' ج.م مقابل إيراد متوقع '+fmt(revenue)+' ج.م.',
+      'خفّض الصرف أو راجع الطلب الشهري — الرقمان لا يجتمعان.');
+    else if(revenue>0 && marketing/revenue>0.35) add('تحذير','marketing-heavy','التسويق فوق 35% من الإيراد المتوقع',
+      'تسويق '+fmt(marketing)+' من إيراد '+fmt(revenue)+' ج.م.',
+      'راقب تكلفة اكتساب العميل أسبوعيًا وخفّض تدريجيًا إن لم يرتفع الطلب.');
+    if(capacity>0 && demand>capacity) add('تحذير','demand-over-capacity','الطلب الشهري فوق الطاقة',
+      'طلب '+fmt(demand)+' مقابل طاقة '+fmt(capacity)+' — المحاكاة ستقصّ المبيعات عند الطاقة.',
+      'ارفع الطاقة أو اخفض الطلب المتوقع لأرقام قابلة للتنفيذ.');
+    if(demand>0 && unitNet>0 && fixed>demand*unitNet) add('تحذير','fixed-over-gross','الثابت الشهري أكبر من إجمالي هامش الطلب',
+      'ثابت '+fmt(fixed)+' ج.م مقابل هامش إجمالي '+fmt(demand*unitNet)+' ج.م قبل التسويق.',
+      'خفّض الثابت أو ارفع الطلب/الهامش — الخطة خاسرة بنيويًا كما هي.');
+    if(capital>0 && stock>0 && stock*(cost+pack)>capital) add('تحذير','stock-over-capital','قيمة المخزون الحالي أكبر من رأس المال المعلن',
+      'مخزون '+fmt(stock)+' وحدة × '+fmt(cost+pack)+' = '+fmt(stock*(cost+pack))+' ج.م مقابل رأس مال '+fmt(capital)+' ج.م.',
+      'راجع رأس المال أو عدد وحدات المخزون — أحدهما غير محدّث غالبًا.');
+    if(lead>90) add('تحذير','lead-long','مهلة توريد فوق 90 يومًا',
+      'مهلة '+lead+' يومًا تجمّد النقد في مخزون الطريق.',
+      'تفاوض على مهلة أقصر أو دفعات أصغر، أو ارفع احتياطي النقد.');
+    if(elast!=null && elast>0) add('تحذير','elasticity-sign','مرونة سعر موجبة — غالبًا خطأ إشارة',
+      'المرونة '+elast+' تعني أن رفع السعر يزيد الطلب، عكس المعتاد.',
+      'المرونة عادة سالبة (مثل -1.2) إلا لمنتج فاخر/ندرة موثقة.');
+    const blockers=issues.filter(i=>i.level==='مانع').length;
+    const warnings=issues.length-blockers;
+    const score=clamp(100-blockers*35-warnings*12,0,100);
+    return { issues, blockers, warnings, score,
+      verdict: blockers? 'أصلح الموانع أولًا — المحاكاة على مدخلات متناقضة تعطي ثقة زائفة.'
+        : warnings? 'المدخلات قابلة للمحاكاة مع تحذيرات تستحق المراجعة.'
+        : price>0? 'المدخلات متماسكة — لا تناقضات ظاهرة قبل المحاكاة.'
+        : 'لا نموذج مشروع بعد — املأ التقرير أولًا.' };
+  }
+
   /* ---------- 6) مذكرة قرار قابلة للتصدير (جديد) ---------- */
   function decisionMemo(input) {
     const i = input || {};
@@ -167,13 +226,17 @@
       L.push('## تنبيهات مخاطرة حالية');
       i.alerts.forEach(a => L.push('- (' + a.level + ') ' + a.title + ': ' + a.detail));
     }
+    if (i.guard && i.guard.issues && i.guard.issues.length) {
+      L.push(''); L.push('## حارس جودة المدخلات (' + i.guard.score + '/100)');
+      i.guard.issues.forEach(g => L.push('- (' + g.level + ') ' + g.title + ': ' + g.detail + ' الإصلاح: ' + g.fix));
+    }
     L.push('');
     L.push('## حدود هذه المذكرة');
     L.push('الأرقام تقديرات من نموذج وافتراضات معلنة، لا وعد نتيجة. راجعها بفعليّك الأسبوعي وحدّثها عند تغير التكلفة أو الطلب.');
     return L.join('\n');
   }
 
-  const api = { confidenceGrade, explainProbability, tornadoSensitivity, actionPlan, compareScenarios, riskAlerts, decisionMemo, fmt, pct };
+  const api = { inputGuard, confidenceGrade, explainProbability, tornadoSensitivity, actionPlan, compareScenarios, riskAlerts, decisionMemo, fmt, pct };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.DecisionIntelligence = api;
 
@@ -189,7 +252,7 @@
   function ensureSim() {
     if (root.SimEngine) return Promise.resolve(true);
     return new Promise(res => {
-      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v27';
+      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v28';
       sc.onload = () => res(!!root.SimEngine); sc.onerror = () => res(false);
       document.head.appendChild(sc);
     });
@@ -197,6 +260,14 @@
   function project() { return load('platform-project', {}) || {}; }
   function weekly() { const w = load('platform-weekly-log', []); return Array.isArray(w) ? w : []; }
 
+
+  function renderGuard() {
+    const box = $('#intelGuard'); if (!box) return null;
+    const g = inputGuard(project());
+    box.innerHTML = '<p class="' + (g.blockers ? 'note intel-error' : 'note ok') + '"><b>درجة تماسك المدخلات: ' + g.score + '/100</b> — ' + esc(g.verdict) + '</p>' +
+      g.issues.map(x => '<article class="intel-alert"><b>' + esc(x.level) + ' — ' + esc(x.title) + '</b><p>' + esc(x.detail) + '</p><small>الإصلاح: ' + esc(x.fix) + '</small></article>').join('');
+    return g;
+  }
   function renderAlerts() {
     const box = $('#intelAlerts'); if (!box) return;
     const p = project();
@@ -243,7 +314,7 @@
         ? 'لا نموذج مشروع بعد: املأ تقرير المشروع أولًا ثم ارجع هنا — الشرح يحتاج أرقامك الحقيقية.'
         : 'تعذّر تحميل محرك المحاكاة — حدّث الصفحة وحاول مجددًا.';
       out.innerHTML = '<div class="empty-state"><b>لا نتيجة بعد</b><p>' + esc(status.textContent) + '</p><a class="btn btn-primary btn-small" href="#/report">افتح تقرير المشروع</a></div>';
-      renderAlerts(); renderScenarios(); renderPlan([]);
+      renderGuard(); renderAlerts(); renderScenarios(); renderPlan([]);
       return;
     }
     try {
@@ -274,7 +345,7 @@
           '<div class="tornado-row"><span>' + esc(r.label) + '</span><span class="tornado-bar" aria-hidden="true"><i style="width:' + Math.round(r.swing / max * 100) + '%"></i></span><b>' + fmt(r.lowDelta) + ' … +' + fmt(r.highDelta) + ' ج.م</b></div>').join('') +
           '<p class="note">الأثر على الصافي الشهري المتوقع عند تغيير العامل ±10% وحده، بقية العوامل ثابتة.</p>';
       }
-      const alerts = renderAlerts(); renderScenarios(); renderPlan(alerts);
+      renderGuard(); const alerts = renderAlerts(); renderScenarios(); renderPlan(alerts);
       const saveBtn = $('#intelSaveScenBtn'); if (saveBtn) saveBtn.disabled = false;
     } catch (e) {
       status.className = 'note intel-error';
@@ -301,7 +372,7 @@
       const p = project();
       const memo = decisionMemo({ business: p.business || p.name || 'مشروعي', summary: lastSummary, meta: lastMeta,
         tornado: lastTornado, current: { price: num(p.sellPrice || p.price) || null, marketing: num(p.marketingBudget || p.marketing) || null },
-        alerts: JSON.parse(($('#intelPlan') || {}).dataset?.alerts || '[]') });
+        guard: inputGuard(p), alerts: JSON.parse(($('#intelPlan') || {}).dataset?.alerts || '[]') });
       const blob = new Blob([memo], { type: 'text/markdown;charset=utf-8' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob); a.download = 'decision-memo.md'; a.click();
@@ -316,7 +387,7 @@
       try { await navigator.clipboard.writeText(memo); $('#intelStatus').textContent = 'اتنسخت مذكرة القرار — الصقها في واتساب أو مستند.'; }
       catch (_) { $('#intelStatus').textContent = 'النسخ غير متاح هنا — استخدم زر تنزيل المذكرة.'; }
     });
-    renderAlerts(); renderScenarios(); renderPlan(renderAlerts());
+    renderGuard(); renderAlerts(); renderScenarios(); renderPlan(renderAlerts());
     let autoRan = false;
     const maybeAutoRun = () => {
       if (autoRan || location.hash !== '#/intelligence') return;

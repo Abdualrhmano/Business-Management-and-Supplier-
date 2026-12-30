@@ -1021,7 +1021,7 @@
   });
   function scrollTabFully(a) {
     const barEl = document.getElementById('tabbar'); if (!barEl || !a) return;
-    const br = barEl.getBoundingClientRect(), tr = a.getBoundingClientRect(), pad = 52;
+    const br = barEl.getBoundingClientRect(), tr = a.getBoundingClientRect(), pad = 14; // الأسهم في ممرات خارج الشريط (v28) فلا منطقة حجب داخلية
     if (tr.right > br.right - pad) barEl.scrollBy({ left: tr.right - (br.right - pad), behavior: 'smooth' });
     else if (tr.left < br.left + pad) barEl.scrollBy({ left: tr.left - (br.left + pad), behavior: 'smooth' });
   }
@@ -1125,7 +1125,7 @@
     document.querySelectorAll('.tabbar a[data-tab]').forEach(a => {
       const on = a.dataset.tab === r.tab;
       a.classList.toggle('active', on);
-      if (on) { a.setAttribute('aria-current', 'page'); requestAnimationFrame(() => scrollTabFully(a)); }
+      if (on) { a.setAttribute('aria-current', 'page'); requestAnimationFrame(() => { scrollTabFully(a); setTimeout(() => window.TawwarScheduleTabbarAlign && window.TawwarScheduleTabbarAlign(), 550); }); }
       else a.removeAttribute('aria-current');
     });
     document.querySelectorAll('.main-nav a[data-nav]').forEach(a => {
@@ -1233,24 +1233,57 @@
   function alignTabbarEdge() {
     if (drag || momentumRaf || aligning) return;
     const max = bar.scrollWidth - bar.clientWidth;
+    if (max <= 4) return;
     const pos = negativeModel ? Math.abs(bar.scrollLeft) : max - bar.scrollLeft;
-    if (max <= 4 || pos <= 4) return;
-    const br = bar.getBoundingClientRect(), boundary = br.left + 46;
-    const cross = tabs().map(a => ({ a, r: a.getBoundingClientRect() }))
-      .find(x => x.r.left < boundary - 2 && x.r.right > boundary + 2);
-    if (!cross) return;
-    const showBy = boundary - cross.r.left;   // إزاحة المحتوى يمينًا فيظهر كاملًا
-    const hideBy = cross.r.right - boundary;  // إزاحة المحتوى يسارًا فيختفي كاملًا
-    const delta = (cross.a.classList.contains('active') || showBy <= hideBy) ? -showBy : hideBy;
+    // v28: الطرفان معًا وبلا استثناء موضع البداية (كان «التسجيل» مقصوصًا عند
+    // pos=0 في كل وصول). الأسهم في ممرات خارج الشريط فالحدّ هو حافة الشريط
+    // نفسها. لا نتحرك إلا بإزاحة تُقلّل عدد التبويبات العابرة للحافتين فعلًا
+    // وتبقي النشط كاملًا وداخل حدود التمرير، فلا قتال مع السحب ولا قفز عبثي
+    // عند عروض يستحيل فيها إظهار الطرفين كاملين معًا (يبقى العابر مبهتًا
+    // بالتدرّج إشارةَ تمرير، وغير مغطى بسهم أبدًا).
+    const br = bar.getBoundingClientRect(), L = br.left + 2, R = br.right - 2;
+    const rects = tabs().map(a => ({ a, r: a.getBoundingClientRect() }));
+    const crossing = shift => rects.filter(x => {
+      const l = x.r.left + shift, r = x.r.right + shift;
+      return r > L + 1 && l < R - 1 && (l < L - 1 || r > R + 1);
+    }).length;
+    const nowCrossing = crossing(0);
+    if (!nowCrossing) return;
+    const candidates = new Set();
+    rects.forEach(x => {
+      // مرشحو الإزاحة من التبويب العابر للحافة فقط، لا من كل ظاهر،
+      // حتى لا تقفز المحاذاة بالشريط بعيدًا عن موضع الوصول الطبيعي.
+      const crossesEdge = x.r.right > L + 1 && x.r.left < R - 1 && (x.r.left < L - 1 || x.r.right > R + 1);
+      if (!crossesEdge) return;
+      candidates.add(Math.round(L - x.r.left));   // إظهار العابر أيسر كاملًا
+      candidates.add(Math.round(x.r.right - L));  // إخفاؤه كاملًا نحو البداية
+      candidates.add(Math.round(R - x.r.right));  // إظهار العابر أيمن كاملًا
+      candidates.add(Math.round(x.r.left - R));   // إخفاؤه كاملًا نحو النهاية
+    });
+    const active = rects.find(x => x.a.classList.contains('active'));
+    let best = null;
+    candidates.forEach(shift => {
+      if (!shift) return;
+      const nextPos = pos + shift; // إزاحة المحتوى يمينًا = تقدّم نحو النهاية في RTL
+      if (nextPos < -2 || nextPos > max + 2) return;
+      if (active && (active.r.left + shift < L - 1 || active.r.right + shift > R + 1)) return;
+      const c = crossing(shift);
+      if (!best || c < best.c || (c === best.c && Math.abs(shift) < Math.abs(best.shift)))
+        best = { shift, c };
+    });
+    if (!best || best.c >= nowCrossing) return;
     aligning = true;
-    bar.scrollBy({ left: delta, behavior: reducedMotion ? 'auto' : 'smooth' });
-    setTimeout(() => { aligning = false; update(); }, 380);
+    bar.scrollBy({ left: -best.shift, behavior: reducedMotion ? 'auto' : 'smooth' });
+    // إعادة جدولة بعد الاستقرار: المحاذاة القديمة كانت تُحسب أثناء حركة
+    // ناعمة ثم لا تُعاد، فيبقى القصّ إن تغيّر الموضع النهائي عن المحسوب.
+    setTimeout(() => { aligning = false; update(); scheduleAlign(); }, 420);
   }
   function scheduleAlign() {
     clearTimeout(alignTimer);
     alignTimer = setTimeout(alignTabbarEdge, 220);
   }
   window.TawwarAlignTabbarEdge = alignTabbarEdge;
+  window.TawwarScheduleTabbarAlign = scheduleAlign;
   // نحو النهاية في RTL دائمًا دلتا سالبة في النموذجين
   prev.addEventListener('click', () => { stopMomentum(); bar.scrollBy({ left: 260, behavior: 'smooth' }); });
   next.addEventListener('click', () => { stopMomentum(); bar.scrollBy({ left: -260, behavior: 'smooth' }); });
@@ -1482,7 +1515,7 @@
         if(!hadController || sessionStorage.getItem('tawwar-sw-reloaded')) return;
         sessionStorage.setItem('tawwar-sw-reloaded','1'); location.reload();
       });
-      navigator.serviceWorker.register('sw.js?v=v27',{updateViaCache:'none'}).then(reg=>{
+      navigator.serviceWorker.register('sw.js?v=v28',{updateViaCache:'none'}).then(reg=>{
         reg.update().catch(()=>{});
         reg.addEventListener('updatefound',()=>{ const sw=reg.installing; if(!sw) return;
           sw.addEventListener('statechange',()=>{ if(sw.state==='installed' && navigator.serviceWorker.controller){
