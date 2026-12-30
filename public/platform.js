@@ -149,6 +149,35 @@
     b.onclick = () => { location.hash = '#/tool/' + t.id; };
     grid.appendChild(b);
   });
+  // عرض Markdown آمن: عناوين وقوائم حقيقية، وكل نص يمر textContent فلا HTML خام من النموذج
+  function renderMarkdownSafe(box, text) {
+    box.textContent = '';
+    const inline = (parent, str) => {
+      String(str).split(/(\*\*[^*]+\*\*)/g).forEach(part => {
+        if (/^\*\*[^*]+\*\*$/.test(part)) { const b = document.createElement('strong'); b.textContent = part.slice(2, -2); parent.appendChild(b); }
+        else if (part) parent.appendChild(document.createTextNode(part.replace(/\*([^*]+)\*/g, '$1')));
+      });
+    };
+    let list = null;
+    String(text || '').split('\n').forEach(raw => {
+      const line = raw.trim();
+      if (!line) { list = null; return; }
+      const h = line.match(/^(#{1,4})\s+(.*)$/);
+      const li = line.match(/^[-*•]\s+(.*)$/) || line.match(/^\d+[).]\s+(.*)$/);
+      if (h) { list = null; const el = document.createElement(h[1].length <= 2 ? 'h4' : 'h5'); el.className = 'md-h'; inline(el, h[2]); box.appendChild(el); }
+      else if (li) {
+        if (!list) { list = document.createElement('ul'); list.className = 'md-list'; box.appendChild(list); }
+        const item = document.createElement('li'); inline(item, li[1]); list.appendChild(item);
+      } else if (line.startsWith('>')) { list = null; const q = document.createElement('blockquote'); q.className = 'md-quote'; inline(q, line.replace(/^>\s*/, '')); box.appendChild(q); }
+      else { list = null; const p = document.createElement('p'); p.className = 'md-p'; inline(p, line); box.appendChild(p); }
+    });
+  }
+  const resultsByTool = {};
+  function showResultBox(text, title) {
+    const r = $('#result'); renderMarkdownSafe(r, text); r.classList.remove('empty');
+    const lab = $('#resultToolLabel'); if (lab) lab.textContent = 'نتيجة: ' + title;
+    $('#copyBtn').disabled = $('#dlBtn').disabled = false;
+  }
   function selectTool(id, scroll) {
     toolId = id;
     document.querySelectorAll('.tool').forEach(el => el.classList.toggle('active', el.dataset.id === id));
@@ -157,7 +186,16 @@
     $('#formDesc').textContent = t.desc;
     $('#genBtn').textContent = t.cta + ' بالذكاء الاصطناعي';
     $('#priceRow').hidden = id !== 'pricing';
-    
+    // نتيجة أداة أخرى لا تبقى معروضة كأنها نتيجة الحالية؛ محفوظة في «نتائجي المحفوظة»
+    const mine = resultsByTool[id];
+    if (mine) { lastResult = mine.text; lastTitle = mine.title; showResultBox(mine.text, mine.title); }
+    else {
+      const r = $('#result');
+      r.textContent = 'اختر «قالب فوري» أو ولّد بالذكاء وستظهر نتيجة «' + t.title + '» هنا منظمة. نتائج الأدوات الأخرى محفوظة أسفل في «نتائجي المحفوظة».';
+      r.classList.add('empty');
+      const lab = $('#resultToolLabel'); if (lab) lab.textContent = 'النتيجة — ' + t.title;
+      $('#copyBtn').disabled = $('#dlBtn').disabled = true;
+    }
   }
   function fields() {
     const f = new FormData($('#bizForm')), o = {};
@@ -171,8 +209,8 @@
   } catch (_) {}
   function show(text, title) {
     lastResult = text; lastTitle = title;
-    const r = $('#result'); r.textContent = text; r.classList.remove('empty');
-    $('#copyBtn').disabled = $('#dlBtn').disabled = false;
+    resultsByTool[toolId] = { text, title };
+    showResultBox(text, title);
     saveHistory(title, text);
   }
   function history() { try { return JSON.parse(localStorage.getItem(HIST) || '[]'); } catch (_) { return []; } }
@@ -188,7 +226,7 @@
     list.forEach((h, i) => {
       const li = document.createElement('li');
       const b = document.createElement('button'); b.type = 'button'; b.textContent = h.title;
-      b.onclick = () => { lastResult = h.text; lastTitle = h.title; const r = $('#result'); r.textContent = h.text; r.classList.remove('empty'); $('#copyBtn').disabled = $('#dlBtn').disabled = false; };
+      b.onclick = () => { lastResult = h.text; lastTitle = h.title; showResultBox(h.text, h.title + ' (محفوظة)'); };
       const sm = document.createElement('small'); sm.textContent = new Date(h.at).toLocaleDateString('ar-EG-u-nu-latn');
       const del = document.createElement('button'); del.type = 'button'; del.textContent = 'حذف'; del.setAttribute('aria-label', 'حذف النتيجة');
       del.onclick = () => { const l = history(); l.splice(i, 1); try { localStorage.setItem(HIST, JSON.stringify(l)); } catch (_) {} renderHistory(); };
@@ -270,6 +308,8 @@
     if (biz && profile.business && !biz.value) biz.value = profile.business;
     const msgProduct = document.querySelector('#msgForm [name="product"]');
     if (msgProduct && profile.product && !msgProduct.value) msgProduct.value = profile.product;
+    const msgPhone = document.querySelector('#msgForm [name="phone"]');
+    if (msgPhone && profile.phone && !msgPhone.value) msgPhone.value = profile.phone;
     renderCalc(false); renderMessage();
   }
   profileForm.addEventListener('submit', e => {
@@ -390,7 +430,7 @@
   function renderMessage() {
     const text = PlatformCore.renderMessage(msgId, msgVars());
     $('#msgPreview').textContent = text;
-    const phone = String(new FormData($('#msgForm')).get('phone') || '').replace(/\D/g, '');
+    const phone = String(new FormData($('#msgForm')).get('phone') || profile.phone || '').replace(/\D/g, '');
     const wa = $('#msgWaBtn');
     wa.href = phone ? 'https://wa.me/' + phone + '?text=' + encodeURIComponent(text) : 'https://api.whatsapp.com/send?text=' + encodeURIComponent(text);
   }
@@ -635,7 +675,7 @@
          <div class="kpi kpi-hero"><small>درجة الجاهزية — ${d.readinessLabel}</small><b>${d.readiness}/100</b></div>
          <div class="kpi"><small>خط التعادل</small><b>${d.pricing ? d.pricing.breakEven + ' ' + cur : '—'}</b></div>
          <div class="kpi"><small>الهامش الحالي</small><b class="${d.margin < 0 ? 'neg' : 'pos'}">${d.margin == null ? '—' : d.margin + '%'}</b></div>
-         <div class="kpi"><small>صافي شهري أساسي</small><b class="${d.scenarios[1].netMonthly < 0 ? 'neg' : 'pos'}">${d.scenarios[1].netMonthly} ${cur}</b></div>
+         <div class="kpi"><small>صافي شهري أساسي</small><b class="${d.scenarios[1].netMonthly < 0 ? 'neg' : 'pos'}">${d.scenarios[1].netMonthly} ${cur}</b><span class="kpi-sub">أساسه: طلب ${d.project.monthlyDemand}/شهر · مرتجعات مطبقة ${d.project.returnRatePercent}% كما أدخلتها · تسويق ${d.project.marketingBudget} وثابت ${d.project.fixedMonthly}</span></div>
          <div class="kpi"><small>احتمال شهر خاسر (محاكاة)</small><b>${window.__lastSimSummary ? window.__lastSimSummary.lossProbability + '%' : 'شغّل المحاكاة'}</b></div>
          <div class="kpi"><small>احتمال نقد سالب (محاكاة)</small><b>${window.__lastSimSummary ? window.__lastSimSummary.cashNegativeProbability + '%' : 'شغّل المحاكاة'}</b></div>
          <div class="kpi"><small>نقطة إعادة الطلب</small><b>${d.reorderPoint == null ? '—' : d.reorderPoint + ' وحدة'}</b></div>
@@ -1464,6 +1504,9 @@
     a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000);
   }
   const status=$('#backupStatus');
+  try { const done = sessionStorage.getItem('tawwar-backup-imported');
+    if (done && status) { sessionStorage.removeItem('tawwar-backup-imported');
+      status.className='note ok'; status.textContent='✓ نجح استيراد النسخة الاحتياطية (' + done + ' مفتاح بيانات) وبياناتك المعروضة الآن منها.'; } } catch (_) {}
   const exportBtn=$('#backupExportBtn'), plainBtn=$('#backupPlainBtn'), importBtn=$('#backupImportBtn');
   if (exportBtn) exportBtn.onclick=async()=>{
     const pw=$('#backupPassword').value;
@@ -1493,8 +1536,9 @@
       // تحقق كامل قبل أي كتابة حتى لا تفسد بيانات حالية
       keys.forEach(k=>{ if(typeof data.entries[k]!=='string') throw new Error('قيمة تالفة في النسخة — لم يتغير أي شيء'); });
       keys.forEach(k=>localStorage.setItem(k,data.entries[k]));
-      status.className='note ok'; status.textContent='اتستوردت النسخة. جارٍ إعادة التحميل لتظهر بياناتك…';
-      setTimeout(()=>location.reload(),600);
+      status.className='note ok'; status.textContent='✓ نجح الاستيراد: اتستوردت النسخة (' + keys.length + ' مفتاح بيانات). جارٍ إعادة التحميل لتظهر بياناتك…';
+      try { sessionStorage.setItem('tawwar-backup-imported', String(keys.length)); } catch (_) {}
+      setTimeout(()=>location.reload(),1600);
     } catch(e){ status.textContent=e.message||'تعذر الاستيراد — لم يتغير أي شيء'; }
     $('#backupPassword').value='';
   };
@@ -1515,7 +1559,7 @@
         if(!hadController || sessionStorage.getItem('tawwar-sw-reloaded')) return;
         sessionStorage.setItem('tawwar-sw-reloaded','1'); location.reload();
       });
-      navigator.serviceWorker.register('sw.js?v=v30',{updateViaCache:'none'}).then(reg=>{
+      navigator.serviceWorker.register('sw.js?v=v31',{updateViaCache:'none'}).then(reg=>{
         reg.update().catch(()=>{});
         reg.addEventListener('updatefound',()=>{ const sw=reg.installing; if(!sw) return;
           sw.addEventListener('statechange',()=>{ if(sw.state==='installed' && navigator.serviceWorker.controller){
@@ -1711,7 +1755,7 @@
     });
   });
   if($('#importPreviewBtn')){
-    $('#importPreviewBtn').onclick=renderImportPreview;
+    $('#importPreviewBtn').onclick=()=>renderImportPreview(); // لا تمرير حدث النقر كربط يدوي
     $('#importExampleBtn').onclick=()=>{ $('#importText').value=EXAMPLES[$('#importKind').value]; renderImportPreview(); };
     $('#importKind').onchange=()=>{ pendingImport=null; $('#importApplyBtn').disabled=true; };
     $('#importFile').onchange=async e=>{ const f=e.target.files[0]; if(!f)return;
@@ -1751,7 +1795,7 @@
       if(undo.kind==='expenses')restore('platform-expenses',undo.expenses);
       localStorage.removeItem('platform-import-undo');
       $('#importUndoBtn').disabled=true;
-      $('#importStatus').textContent='اتتراجع عن آخر استيراد ورجعت البيانات السابقة. حدّث الصفحة لرؤية الأثر في كل الوجهات.';
+      $('#importStatus').textContent='تم التراجع عن آخر استيراد ورجعت البيانات السابقة. حدّث الصفحة لرؤية الأثر في كل الوجهات.';
     };
     if(load('platform-import-undo',null))$('#importUndoBtn').disabled=false;
     $('#exportProductsBtn').onclick=()=>{ const proj=load('platform-project',{}); downloadCsv('products.csv',PlatformCore.productsCsvRows(proj.products||[])); };
@@ -1875,6 +1919,10 @@
     if (meta) meta.setAttribute('content', next === 'light' ? '#eef4ff' : '#070d1f');
     if (saveIt) { try { localStorage.setItem('platform-theme', next); } catch (_) {} }
   }
+  // الشريط اللاصق تحت الهيدر بارتفاعه الفعلي حتى لا يغطي روابطه أبدًا
+  const syncTopbarH = () => { const tb = document.querySelector('.topbar');
+    if (tb) document.documentElement.style.setProperty('--topbar-h', tb.offsetHeight + 'px'); };
+  syncTopbarH(); window.addEventListener('resize', syncTopbarH);
   let savedTheme = 'dark';
   try { savedTheme = localStorage.getItem('platform-theme') || document.documentElement.dataset.theme || 'dark'; } catch (_) {}
   applyTheme(savedTheme, false);
@@ -1937,7 +1985,7 @@
       try { if (snap[k] == null) localStorage.removeItem(k); else localStorage.setItem(k, snap[k]); } catch (_) {}
     });
     hideUndo();
-    showSave('اتتراجع عن آخر إجراء ✓', false);
+    showSave('تم التراجع عن آخر إجراء ✓', false);
     setTimeout(() => location.reload(), 250);
   }
   const undoBtn = $('#undoToastBtn'); if (undoBtn) undoBtn.onclick = doUndo;
@@ -2176,7 +2224,7 @@
       const alert = PlatformCore.breakEvenAlert(baseline, formPricing(form));
       if (!alert) { box.hidden = true; box.innerHTML = ''; return; }
       box.className = 'price-alert level-' + alert.level;
-      box.innerHTML = esc(alert.message)
+      box.innerHTML = '<b>مقارنة بأساسك عند فتح الصفحة:</b> ' + esc(alert.message) + ' <span class="note">الأرقام المطبقة في الحساب هي ما في الحقول الآن بالضبط.</span>'
         + ' <button class="btn btn-ghost btn-small" type="button" data-price-baseline>اعتمد الأرقام دي كأساس جديد</button>';
       box.hidden = false;
       const btn = box.querySelector('[data-price-baseline]');
@@ -2244,6 +2292,8 @@
       + '<div class="sim-table-wrap" role="region" aria-label="جدول الصدمات" tabindex="0"><table class="sim-table"><thead><tr><th>مفعلة</th><th>الصدمة</th><th>شدة ±</th><th>ارتباط بالسوق</th><th>افتراض معلن</th></tr></thead><tbody>'
       + SimEngine.SHOCK_CATALOG.map(sh => { const v = m.shocks[sh.id]; return '<tr><td><input type="checkbox" data-pm="shock.' + sh.id + '.enabled"' + (v.enabled ? ' checked' : '') + ' aria-label="تفعيل ' + sh.label + '"></td><td>' + sh.label + '</td><td>' + numIn('shock.' + sh.id + '.sigma', v.sigma) + ' ' + sh.unit + '</td><td>' + numIn('shock.' + sh.id + '.correlation', v.correlation, '0.05') + '</td><td>' + sh.note + '</td></tr>'; }).join('')
       + '</tbody></table></div>'
+      + '<p class="note shock-note"><b>الصدمات لا تغيّر خريطة القرار الحتمية ولا خط الأنابيب</b> — هي توزيع حول المتوقع: تؤثر في المحاكاة واحتمالات الخسارة والنقد والذيل فقط، فتغيير شدتها يظهر في «حلّل قراري الآن» والمحاكاة لا في أرقام الخريطة الثابتة.</p>'
+      + '<p class="note" id="shockImpact" aria-live="polite"></p>'
       + '<h3>احتمالات متقدمة — عيّنات وذيول ومعايرة وخيارات حقيقية</h3><div class="row">'
       + '<label>طريقة العيّنات الافتراضية<select data-pm="adv.sampler">'
       + [['random','عشوائية antithetic'],['sobol','Sobol شبه عشوائية'],['halton','Halton شبه عشوائية']].map(([v,l]) => '<option value="' + v + '"' + (m.advanced.sampler === v ? ' selected' : '') + '>' + l + '</option>').join('')
@@ -2292,14 +2342,40 @@
     $('#pmStatus').textContent = 'اتحفظ نموذج المشروع على جهازك — المحاكاة وبحث أفضل خطة في التقرير يستخدمانه الآن.';
     return m;
   }
+  function shockImpactText(m) {
+    const p = project(); const on = SimEngine.SHOCK_CATALOG.filter(sh => m.shocks[sh.id] && m.shocks[sh.id].enabled);
+    const d = m.shocks.demand, c = m.shocks.cost;
+    const parts = ['صدمات مفعلة: ' + on.length + ' من ' + SimEngine.SHOCK_CATALOG.length + '.'];
+    if (d && d.enabled && Number(p.monthlyDemand) > 0)
+      parts.push('أثر متوقع: طلب ' + p.monthlyDemand + '/شهر يتذبذب غالبًا ±' + d.sigma + '% (نحو ' +
+        Math.round(p.monthlyDemand * (1 - d.sigma / 100)) + '–' + Math.round(p.monthlyDemand * (1 + d.sigma / 100)) + ') في المحاكاة.');
+    if (c && c.enabled && Number(p.productCost) > 0)
+      parts.push('تكلفة وحدة ' + p.productCost + ' تتذبذب ±' + c.sigma + '% (نحو ' +
+        Math.round(p.productCost * (1 - c.sigma / 100) * 100) / 100 + '–' + Math.round(p.productCost * (1 + c.sigma / 100) * 100) / 100 + ').');
+    parts.push('حد النقد الصلب الحالي: ' + fmt(m.constraints.cashFloor) + ' — يُحفظ تلقائيًا ويظهر في خريطة القرارات كما أدخلته.');
+    return parts.join(' ');
+  }
+  let pmAutosaveTimer = null;
+  host.addEventListener('input', () => {
+    clearTimeout(pmAutosaveTimer);
+    pmAutosaveTimer = setTimeout(() => {
+      if (!simReady) return;
+      const m = save();
+      $('#pmStatus').textContent = 'اتحفظ نموذج المشروع تلقائيًا على جهازك — المحاكاة وخريطة القرارات تستخدمان أحدث قيودك وصدماتك.';
+      const imp = $('#shockImpact'); if (imp) imp.textContent = shockImpactText(SimEngine.normalizeProjectModel(project(), m));
+      if (window.TawwarDecisionOps && window.TawwarDecisionOps.refresh) window.TawwarDecisionOps.refresh();
+    }, 450);
+  });
   $('#pmSaveBtn').onclick = async () => { if (await ensureSim()) { save(); render(); } };
   $('#pmPipelineBtn').onclick = async () => {
     if (!(await ensureSim())) return;
     const m = save(); const proj = project();
     const r = SimEngine.pipeline(proj, null, m);
     const ex = SimEngine.explainDecision(proj, { plan: r.adjustedPlan, derived: r.derived }, m);
+    const avgNet = r.monthly.length ? Math.round(r.monthly.reduce((a, x) => a + x.net, 0) / r.monthly.length * 100) / 100 : null;
     $('#pmOut').innerHTML =
       '<div class="kpi-grid"><div class="kpi kpi-hero"><small>خط الأنابيب</small><b>' + (r.converged ? 'استقر' : 'تعارض معلن') + ' في ' + r.iterations + ' تكرار</b></div>'
+      + '<div class="kpi"><small>متوسط صافي شهري (خط الأنابيب)</small><b>' + fmt(avgNet) + '</b><span class="kpi-sub">أساسه: طلب متوقع ' + fmt(r.derived.expectedDemand) + '/شهر بعد السعر والتسويق · تسويق ' + fmt(r.derived.marketingBudget) + ' · ثابت ' + fmt(proj.fixedMonthly) + ' · يشمل تكلفة طلب وموسمية شهر بشهر، فلا يقارن مباشرة بصافي التقرير الأساسي عند طلب مختلف</span></div>'
       + '<div class="kpi"><small>سعر بعد الحل</small><b>' + fmt(r.derived.sellPrice) + '</b></div>'
       + '<div class="kpi"><small>طلب متوقع/شهر</small><b>' + fmt(r.derived.expectedDemand) + '</b></div>'
       + '<div class="kpi"><small>فجوة تمويل</small><b>' + fmt(r.fundingGap) + '</b></div></div>'
@@ -2356,7 +2432,10 @@
       }
     }, 30);
   };
-  ensureSim().then(render);
+  ensureSim().then(() => { render();
+    const imp = $('#shockImpact');
+    if (imp && simReady) imp.textContent = shockImpactText(SimEngine.normalizeProjectModel(project(), load()));
+  });
 })();
 
 // ===== مسار القرار: حزم قطاعية كأسئلة، مراحل خمس، وملخص افتراضات ظاهر =====

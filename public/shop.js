@@ -64,6 +64,7 @@ const supplierName = (id) => (state.suppliers.find(s => s.id === id) || {}).name
 document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => {
   document.querySelectorAll('.tabs button,.tab').forEach(x => x.classList.remove('active'));
   b.classList.add('active'); $('#tab-' + b.dataset.tab).classList.add('active');
+  if (b.dataset.tab === 'invoices' && typeof refreshInvoiceLines === 'function') refreshInvoiceLines();
 }));
 document.querySelectorAll('[data-reset]').forEach(b => b.addEventListener('click', () => document.getElementById(b.dataset.reset).reset()));
 
@@ -149,6 +150,22 @@ function addLine(productId = '', qty = 1) {
   row.querySelector('button').addEventListener('click', () => { row.remove(); preview(); });
   $('#invoiceLines').appendChild(row); syncPrice();
 }
+function refreshInvoiceLines() {
+  const box = $('#invoiceLines'); if (!box) return;
+  const rows = [...box.querySelectorAll('.line')];
+  if (!rows.length) { addLine(); return; }
+  rows.forEach(row => {
+    const sel = row.querySelector('.lineProduct');
+    const keep = sel.value;
+    sel.innerHTML = state.products.filter(p => !p.archived).map(p =>
+      `<option value="${p.id}" ${p.stock <= 0 ? 'disabled' : ''}>${esc(p.name)} — متاح ${p.stock} — ${money(p.price)}</option>`).join('');
+    if (keep && [...sel.options].some(o => o.value === keep && !o.disabled)) sel.value = keep;
+    const p = state.products.find(x => x.id === sel.value);
+    const priceEl = row.querySelector('.linePrice');
+    if (p && !(Number(priceEl.value) > 0)) priceEl.value = p.price;
+  });
+  preview();
+}
 function invoiceItems() {
   return [...document.querySelectorAll('#invoiceLines .line')].map(row => {
     const id = row.querySelector('.lineProduct').value;
@@ -163,14 +180,22 @@ function preview() {
   $('#invoicePreview').textContent = `الإجمالي قبل الخصم ${money(t.subtotal)} — خصم ${money(t.discount)} — ضريبة ${money(t.tax)} — المستحق ${money(t.total)} — الربح المتوقع ${money(t.profit)}`;
 }
 $('#addLine').addEventListener('click', () => addLine());
-$('#invoiceForm').addEventListener('input', preview);
+$('#invoiceForm').addEventListener('input', () => { const e = $('#invoiceError'); if (e) e.textContent = ''; preview(); });
 let invoiceSubmitting = false, invoiceRequestId = uid('req');
 $('#invoiceForm').addEventListener('submit', (e) => {
   e.preventDefault();
   if (invoiceSubmitting) return; // double-click / repeated submit guard
   if (state.invoices.some(i => i.requestId === invoiceRequestId)) return toast('هذه الفاتورة أُصدرت أصلًا');
   const items = invoiceItems();
-  if (!items.length) return toast('أضف منتجًا واحدًا على الأقل');
+  const errBox = $('#invoiceError');
+  if (!items.length) {
+    const msg = state.products.some(p => !p.archived && p.stock > 0)
+      ? 'لم تُصدر الفاتورة: اختر منتجًا متاحًا وكمية أكبر من صفر في سطر واحد على الأقل.'
+      : 'لم تُصدر الفاتورة: لا منتجات متاحة بمخزون — أضف منتجًا بمخزون أولًا من تبويب المنتجات.';
+    if (errBox) errBox.textContent = msg;
+    return toast(msg);
+  }
+  if (errBox) errBox.textContent = '';
   invoiceSubmitting = true;
   const btn = e.target.querySelector('button.primary'); if (btn) btn.disabled = true;
   try {
@@ -360,6 +385,7 @@ function render() {
     `<option value="${s.id}">${esc(s.name)}</option>`).join('');
   $('#purchaseProduct').innerHTML = state.products.filter(p => !p.archived).map(p =>
     `<option value="${p.id}">${esc(p.name)} — مخزون ${p.stock}</option>`).join('');
+  refreshInvoiceLines();
   $('#purchaseRows').innerHTML = state.purchases.map(p =>
     `<tr><td>${new Date(p.date).toLocaleString('ar-EG-u-nu-latn')}</td><td>${esc(supplierName(p.supplierId))}</td><td>${esc(p.productName)}</td>
      <td>${p.qty}</td><td>${money(p.total)}</td><td>${money(p.paid)}</td><td>${money(ShopCore.purchaseDue(p))}</td>

@@ -127,9 +127,17 @@
     const fallback = { name: 'حضرتك', business: 'نشاطي', product: 'المنتج', city: 'مدينتك', channel: 'واتساب', price: '—', amount: '—', date: 'قريبًا' };
     return t.body.replace(/\{(\w+)\}/g, (_, k) => s(v[k], fallback[k] || ''));
   }
+  function cleanChannel(v) {
+    // قناة البيع اسم قناة لا رقم هاتف: لو كتب المستخدم رقمًا مكانها لا يتسرب للخطة
+    const raw = s(v, 'واتساب');
+    const digits = (raw.match(/\d/g) || []).length;
+    const letters = (raw.match(/[\p{L}]/gu) || []).length;
+    if (digits >= 7 && letters < 3) return 'واتساب';
+    return raw.replace(/[\d+][\d\s-]{6,}\d/g, '').replace(/\s{2,}/g, ' ').trim() || 'واتساب';
+  }
   function weeklyPlan(profile, focus) {
     const p = profile || {};
-    const biz = s(p.business, 'نشاطي'), product = s(p.product, 'منتجك'), city = s(p.city, 'مدينتك'), channel = s(p.channel, 'واتساب');
+    const biz = s(p.business, 'نشاطي'), product = s(p.product, 'منتجك'), city = s(p.city, 'مدينتك'), channel = cleanChannel(p.channel);
     const f = s(focus, 'زيادة المبيعات');
     return [
       `## خطة أسبوع ${biz} — الهدف: ${f}`,
@@ -1149,14 +1157,17 @@
 
   // ===== استيراد جداول حقيقي: CSV/TSV/لصق Excel، ربط أعمدة عربي/إنجليزي =====
   const IMPORT_FIELDS = {
-    products: { name:['name','product','المنتج','اسم المنتج','الاسم','صنف','الصنف'], price:['price','sell price','سعر','سعر البيع','السعر'], cost:['cost','unit cost','تكلفة','تكلفة الوحدة','التكلفة','سعر الشراء'], units:['units','monthly units','quantity sold','وحدات','وحدات شهرية','مبيعات شهرية','الكمية المباعة'], stock:['stock','inventory','مخزون','المخزون','الرصيد'] },
+    products: { name:['name','product','product name','item','item name','المنتج','اسم المنتج','الاسم','صنف','الصنف','اسم الصنف','المنتجات','السلعة'], price:['price','sell price','selling price','sale price','unit price','سعر','سعر البيع','السعر','سعر الوحدة','ثمن البيع','السعر للوحدة'], cost:['cost','unit cost','purchase price','تكلفة','تكلفة الوحدة','التكلفة','سعر الشراء','سعر التكلفة','ثمن الشراء'], units:['units','monthly units','units per month','quantity sold','monthly sales','وحدات','وحدات شهرية','مبيعات شهرية','الكمية المباعة','الكمية الشهرية','طلب شهري','الطلب الشهري'], stock:['stock','inventory','quantity','qty','inventory quantity','مخزون','المخزون','الرصيد','الكمية','كمية المخزون','رصيد المخزون','المتاح'] },
     sales: { week:['week','date','الأسبوع','الاسبوع','التاريخ','الفترة'], sales:['sales','revenue','مبيعات','المبيعات','إيرادات','الايرادات'], orders:['orders','units','طلبات','الطلبات','وحدات','عدد الطلبات'], cash:['cash','نقد','النقد','الخزينة','رصيد النقد'], spend:['spend','marketing spend','إنفاق','انفاق','إنفاق تسويقي','تسويق'] },
     expenses: { label:['label','expense','name','البيان','المصروف','البند','الاسم','الوصف'], amount:['amount','value','المبلغ','القيمة','التكلفة'], date:['date','التاريخ','الشهر'], category:['category','type','التصنيف','الفئة','النوع'] }
   };
-  function normHeader(h){ return String(h||'').trim().toLowerCase().replace(/[إأآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[\s_-]+/g,' '); }
+  function normHeader(h){ return String(h||'').trim().toLowerCase()
+    .replace(/[\u064B-\u065F\u0670\u0640]/g,'')
+    .replace(/[إأآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/ؤ/g,'و').replace(/ئ/g,'ي')
+    .replace(/[^\p{L}\p{N}]+/gu,' ').trim().replace(/\s+/g,' '); }
   function detectDelimiter(text){
     const first=String(text||'').split(/\r?\n/).find(l=>l.trim())||'';
-    const counts={',':(first.match(/,/g)||[]).length,'\t':(first.match(/\t/g)||[]).length,';':(first.match(/;/g)||[]).length,'|':(first.match(/\|/g)||[]).length};
+    const counts={',':(first.match(/,/g)||[]).length,'،':(first.match(/،/g)||[]).length,'\t':(first.match(/\t/g)||[]).length,';':(first.match(/;/g)||[]).length,'؛':(first.match(/؛/g)||[]).length,'|':(first.match(/\|/g)||[]).length};
     return Object.entries(counts).sort((a,b)=>b[1]-a[1])[0][1]>0?Object.entries(counts).sort((a,b)=>b[1]-a[1])[0][0]:',';
   }
   function parseDelimited(text){
@@ -1180,10 +1191,16 @@
   function mapImportColumns(headers,kind){
     const spec=IMPORT_FIELDS[kind]||{}, mapping={}, used=new Set();
     const norm=(headers||[]).map(normHeader);
+    // تطابق تام أولًا لكل الحقول حتى لا يسرق حقل عمود حقل آخر بمطابقة جزئية (quantity مقابل quantity sold)
     for(const [field,aliases] of Object.entries(spec)){
       const wanted=aliases.map(normHeader);
-      let idx=norm.findIndex((h,i)=>!used.has(i)&&wanted.includes(h));
-      if(idx<0)idx=norm.findIndex((h,i)=>!used.has(i)&&wanted.some(a=>h.includes(a)||a.includes(h)));
+      const idx=norm.findIndex((h,i)=>!used.has(i)&&wanted.includes(h));
+      if(idx>=0){mapping[field]=idx;used.add(idx);}
+    }
+    for(const [field,aliases] of Object.entries(spec)){
+      if(mapping[field]!=null)continue;
+      const wanted=aliases.map(normHeader).filter(a=>a.length>=3);
+      const idx=norm.findIndex((h,i)=>!used.has(i)&&wanted.some(a=>h.includes(a)));
       if(idx>=0){mapping[field]=idx;used.add(idx);}
     }
     return mapping;
@@ -1202,7 +1219,7 @@
     const parsed=parseDelimited(text);
     let mapping=mapImportColumns(parsed.headers,kind);
     const manualWarnings=[];
-    if(manualMapping&&typeof manualMapping==='object'){
+    if(manualMapping&&typeof manualMapping==='object'&&Object.keys(IMPORT_FIELDS[kind]||{}).some(f=>f in manualMapping)){
       mapping={}; const used=new Map();
       for(const field of Object.keys(IMPORT_FIELDS[kind]||{})){
         const raw=manualMapping[field];
@@ -1329,7 +1346,7 @@
   }
   const SEARCH_DESTINATIONS=[
     {type:'وجهة',title:'الرئيسية',route:'#/',keywords:'بداية كل الأدوات وجهات'},
-    {type:'وجهة',title:'احسب سعرك وهامشك',route:'#/pricing',keywords:'تسعير سعر تعادل هامش ربح خسارة تكلفة منتج'},
+    {type:'وجهة',title:'تسعير — احسب سعرك وهامشك',route:'#/pricing',priority:40,keywords:'تسعير حاسبة سعر تعادل هامش ربح خسارة تكلفة منتج'},
     {type:'وجهة',title:'رسائل واتساب',route:'#/messages',keywords:'رسالة عميل مورد تفاوض تذكير دفع اعتذار'},
     {type:'وجهة',title:'خطة الأسبوع',route:'#/week',keywords:'خطة سبعة أيام أسبوع تسويق'},
     {type:'وجهة',title:'نموذج المشروع — قيود وأهداف وصدمات',route:'#/project-model',keywords:'نموذج مشروع قيود أهداف صدمات ارتباط خط أنابيب قرار قيمة معلومات مكوك'},
@@ -1340,6 +1357,7 @@
     {type:'وجهة',title:'نموذجي وOpenRouter',route:'#/model',keywords:'ذكاء نموذج openrouter claude مفتاح وسيط ollama'},
     {type:'وجهة',title:'بياناتي — استيراد وتصدير',route:'#/data',keywords:'csv excel استيراد تصدير منتجات مصروفات ربط أعمدة'},
     {type:'وجهة',title:'لوحة قراراتي ومهامي',route:'#/decisions',keywords:'مهام قرارات أولوية موعد مسؤول تنبيه بطاقة قرار'},
+    {type:'وجهة',title:'ذكاء القرار',route:'#/intelligence',priority:40,keywords:'ذكاء قرار احتمالات ثقة ماذا لو حساسية خطة عمل سيناريوهات مذكرة حارس مدخلات'},
     {type:'وجهة',title:'تجربة 5 دقائق',route:'#/trial',keywords:'تجربة بائع مثال ملاحظات'},
     {type:'وجهة',title:'متقدم وPro والنسخ الاحتياطي',route:'#/advanced',keywords:'نسخة احتياطية مشفرة تثبيت pwa pro إعدادات'},
     {type:'وجهة',title:'إدارة المحل',route:'shop.html',keywords:'محل مخزون فواتير موردون عملاء خزينة'}
@@ -1360,6 +1378,7 @@
       if(title===q)score+=100; else if(title.startsWith(q))score+=70; else if(title.includes(q))score+=50;
       words.forEach(w=>{ if(title.includes(w))score+=18; else if(hay.includes(w))score+=7; });
       if(words.every(w=>hay.includes(w)))score+=12;
+      if(score>0)score+=item.priority||0;
       return {...item,score};
     }).filter(x=>x.score>0).sort((a,b)=>b.score-a.score||a.title.localeCompare(b.title,'ar')).slice(0,20);
   }
@@ -1509,7 +1528,7 @@
       crossedToLoss,recovered,priceForSameMargin,priceForSameProfit,message:parts.join(' ')};
   }
 
-  const api = { TOOLS, buildPrompt, templateResult, pricingMath, buildOpenRouterRequest, parseOpenRouterResponse, pricingCalc, MESSAGE_TEMPLATES, renderMessage, weeklyPlan, proInterestText, normalizeProject, allocateBudget, channelPlan, scoreSuppliers, decisionEngine, searchLinks, buildProjectReport, buildReportPolishRequest, dataConfidence, consistencyWarnings, productEconomics, healthScores, demandForecast, cashflow12, sensitivity, importShopData, validatePolishedReport, compareReportVersions, monteCarlo, productMixOptimization, priceElasticityTest, exponentialSmoothingForecast, reorderServiceLevel, restockPriority, diminishingReturnsAllocation, analyzeWeeklyLog, splitReportSections, seededRng, invNorm, proxyEndpoint, buildProxyRequest, parseProxyResponse, MODEL_PROVIDERS, CLAUDE_MODEL_SUGGESTIONS, OWN_MODEL_SUGGESTIONS, OPENROUTER_MODELS, OPENROUTER_DEFAULT_MODEL, normalizeModelSettings, applyOpenRouterDefault, openrouterModelChain, openrouterErrorHint, ownModelEndpoint, buildOwnModelRequest, parseModelList, modelErrorHint, SECTOR_PACKS, sectorPackFor, WIZARD_DEPTHS, wizardDepthPlan, hijriSeasonality, hijriMonthOf, makeVsBuy, encryptBackup, decryptBackup, BACKUP_FORMAT, parseDelimited, mapImportColumns, importFields, importTable, toCsv, productsCsvRows, weeklyCsvRows, reportCsvRows, tasksFromDecisions, taskAlerts, chartLineSvg, chartBarsSvg, trialSteps, trialExample, frictionSummary, feedbackText, normalizeSearchText, searchPlatform, keyboardShortcuts, smartTaskAlerts, decisionCardData, dashboardSummary, compareScenarios, breakEvenAlert, SEARCH_DESTINATIONS, REPORT_SEARCH_SECTIONS };
+  const api = { TOOLS, buildPrompt, templateResult, pricingMath, buildOpenRouterRequest, parseOpenRouterResponse, pricingCalc, MESSAGE_TEMPLATES, renderMessage, weeklyPlan, proInterestText, normalizeProject, allocateBudget, channelPlan, scoreSuppliers, decisionEngine, searchLinks, buildProjectReport, buildReportPolishRequest, dataConfidence, consistencyWarnings, productEconomics, healthScores, demandForecast, cashflow12, sensitivity, importShopData, validatePolishedReport, compareReportVersions, monteCarlo, productMixOptimization, priceElasticityTest, exponentialSmoothingForecast, reorderServiceLevel, restockPriority, diminishingReturnsAllocation, analyzeWeeklyLog, splitReportSections, seededRng, invNorm, proxyEndpoint, buildProxyRequest, parseProxyResponse, MODEL_PROVIDERS, CLAUDE_MODEL_SUGGESTIONS, OWN_MODEL_SUGGESTIONS, OPENROUTER_MODELS, OPENROUTER_DEFAULT_MODEL, normalizeModelSettings, applyOpenRouterDefault, openrouterModelChain, openrouterErrorHint, ownModelEndpoint, buildOwnModelRequest, parseModelList, modelErrorHint, SECTOR_PACKS, sectorPackFor, WIZARD_DEPTHS, wizardDepthPlan, hijriSeasonality, hijriMonthOf, makeVsBuy, encryptBackup, decryptBackup, BACKUP_FORMAT, parseDelimited, mapImportColumns, importFields, importTable, toCsv, productsCsvRows, weeklyCsvRows, reportCsvRows, tasksFromDecisions, taskAlerts, chartLineSvg, chartBarsSvg, trialSteps, trialExample, frictionSummary, feedbackText, normalizeSearchText, searchPlatform, keyboardShortcuts, cleanChannel, smartTaskAlerts, decisionCardData, dashboardSummary, compareScenarios, breakEvenAlert, SEARCH_DESTINATIONS, REPORT_SEARCH_SECTIONS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.PlatformCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);

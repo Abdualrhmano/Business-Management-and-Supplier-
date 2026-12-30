@@ -1535,3 +1535,25 @@ label input::placeholder,label textarea::placeholder{font-size:.93rem;text-overf
   .day-card:hover,.dash-card:hover,.kpi:hover{transform:none}
 }
 @media print{.tabbar-wrap,.tour-banner,.mobile-bottom-nav{display:none!important}}
+
+/* ===== v31: إصلاحات اختبار المستخدم الحقيقي ===== */
+.topbar{z-index:60}
+.tabbar-wrap{top:var(--topbar-h,64px)}
+@media(max-width:860px){.tabbar-wrap{top:var(--topbar-h,60px)}}
+#messages .workspace{align-items:start}
+#messages .msg-preview-panel{display:block;align-self:start}
+#messages .chat-preview{flex:none;min-height:190px}
+.result{white-space:normal}
+.md-h{margin:14px 0 6px;font-size:1.02rem;color:var(--text)}
+.md-h:first-child{margin-top:0}
+.md-p{margin:6px 0;line-height:1.85}
+.md-list{margin:6px 0;padding-inline-start:22px;line-height:1.85}
+.md-quote{margin:8px 0;padding:8px 12px;border-inline-start:3px solid var(--a);color:var(--muted)}
+.kpi-sub{display:block;margin-top:4px;font-size:.78rem;line-height:1.6;color:var(--muted);font-weight:400}
+.intel-whatif{margin-top:14px;border-top:1px solid var(--line);padding-top:12px;display:grid;gap:10px}
+.intel-whatif h4{margin:0}
+.intel-slider{display:grid;grid-template-columns:110px 1fr;align-items:center;gap:10px}
+.intel-slider output{font-weight:800;color:var(--a)}
+.intel-slider input[type=range]{grid-column:1/-1;width:100%;min-height:36px;accent-color:var(--a)}
+.shock-note{border:1px solid var(--line);border-radius:var(--r-md);padding:10px 12px;background:var(--glass)}
+input[type=tel]{direction:ltr;text-align:left;unicode-bidi:isolate}

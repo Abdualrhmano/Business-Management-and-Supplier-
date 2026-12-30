@@ -471,8 +471,8 @@
     };
     const embedBtn = $('#opsEmbedBtn');
     if (embedBtn) embedBtn.onclick = async () => {
-      const { project, pipeline } = computePipeline();
-      const chain = decisionChain(project, pipeline, null);
+      const { project, pipeline, normalizedModel } = computePipeline();
+      const chain = decisionChain(project, pipeline, normalizedModel);
       const get = id => (chain.nodes.find(n => n.id === id) || {}).value;
       const html = embedCardHtml({ price: get('pricing'), demand: get('demand'),
         margin: pipeline && pipeline.derived ? pipeline.derived.margin : Core.decisionEngine(project).margin });

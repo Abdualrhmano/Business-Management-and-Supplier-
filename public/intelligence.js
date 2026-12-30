@@ -91,6 +91,9 @@
       add('٣٠ يومًا', 'عدّل صرف التسويق نحو ' + fmt(best.marketing) + ' ج.م شهريًا',
         'المحاكاة تفضّل هذا المستوى مقابل ' + fmt(cur.marketing) + ' حاليًا بقيودك المعلنة.',
         'تكلفة اكتساب عميل ضمن هدفك');
+    if (!tasks.some(t => t.horizon === '٧ أيام'))
+      add('٧ أيام', 'ثبّت خط الأساس هذا الأسبوع', 'سجّل سعر اليوم والطلب والمخزون والنقد كما هي، وراجع أعلى عامل حساسية مرة واحدة — بلا تغييرات كبيرة قبل أول قياس فعلي.',
+        'تسجيل أسبوعي أول مكتمل وأرقام أساس محفوظة');
     add('٩٠ يومًا', 'أعد المحاكاة بأرقامك الفعلية وحدّث القرار', 'القرار الجيد يُراجع: قارن الخطة بالفعلي وعدّل السعر والمخزون والصرف.',
       'مذكرة قرار محدثة ومقارنة سيناريوهات');
     return { tasks, generatedFrom: { hasBest: !!best, lossProbability: s.lossProbability != null ? s.lossProbability : null } };
@@ -236,7 +239,24 @@
     return L.join('\n');
   }
 
-  const api = { inputGuard, confidenceGrade, explainProbability, tornadoSensitivity, actionPlan, compareScenarios, riskAlerts, decisionMemo, fmt, pct };
+  // تقدير ماذا-لو فوري: إزاحة توزيع الصافي بمقدار تغير الصافي المتوقع، لا إعادة محاكاة
+  function whatIfEstimate(summary, baseNet, scenarioNet) {
+    const s = summary || {};
+    const delta = r2(num(scenarioNet) - num(baseNet));
+    const sd = (s.netP95 != null && s.netP5 != null && num(s.netP95) > num(s.netP5))
+      ? (num(s.netP95) - num(s.netP5)) / 3.29 : null;
+    let loss = null;
+    if (sd && s.netP50 != null) {
+      const z = (num(s.netP50) + delta) / sd;
+      const t = 1 / (1 + 0.2316419 * Math.abs(z));
+      const poly = t * (0.319381530 + t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429))));
+      const cdf = 1 - Math.exp(-z * z / 2) / Math.sqrt(2 * Math.PI) * poly;
+      loss = r2((z >= 0 ? 1 - cdf : cdf) * 100);
+    }
+    return { delta, netEstimate: r2(num(s.netP50) + delta), lossEstimatePercent: loss,
+      note: 'تقدير حساسية فوري بإزاحة توزيع آخر تحليل، لا إعادة محاكاة كاملة — اضغط «حلّل قراري الآن» بعد اعتماد تغيير فعلي.' };
+  }
+  const api = { inputGuard, confidenceGrade, explainProbability, tornadoSensitivity, actionPlan, compareScenarios, riskAlerts, decisionMemo, whatIfEstimate, fmt, pct };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.DecisionIntelligence = api;
 
@@ -252,7 +272,7 @@
   function ensureSim() {
     if (root.SimEngine) return Promise.resolve(true);
     return new Promise(res => {
-      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v30';
+      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v31';
       sc.onload = () => res(!!root.SimEngine); sc.onerror = () => res(false);
       document.head.appendChild(sc);
     });
@@ -343,7 +363,27 @@
         const max = Math.max(1, ...lastTornado.rows.map(r => r.swing));
         tor.innerHTML = '<p class="note">' + esc(lastTornado.note) + '</p>' + lastTornado.rows.map(r =>
           '<div class="tornado-row"><span>' + esc(r.label) + '</span><span class="tornado-bar" aria-hidden="true"><i style="width:' + Math.round(r.swing / max * 100) + '%"></i></span><b>' + fmt(r.lowDelta) + ' … +' + fmt(r.highDelta) + ' ج.م</b></div>').join('') +
-          '<p class="note">الأثر على الصافي الشهري المتوقع عند تغيير العامل ±10% وحده، بقية العوامل ثابتة.</p>';
+          '<p class="note">الأثر على الصافي الشهري المتوقع عند تغيير العامل ±10% وحده، بقية العوامل ثابتة.</p>' +
+          '<div class="intel-whatif"><h4>جرّب بنفسك — منزلقات ماذا لو</h4>' +
+          [['price','السعر %'],['demand','الطلب %'],['cost','التكلفة %']].map(([id,label]) =>
+            '<label class="intel-slider">' + label + ' <output id="intelWiOut-' + id + '">0%</output>' +
+            '<input type="range" id="intelWi-' + id + '" min="-30" max="30" step="1" value="0" aria-label="تغيير ' + label + '"></label>').join('') +
+          '<p class="note" id="intelWiResult" aria-live="polite"></p></div>';
+        const wiUpdate = () => {
+          const v = id => num(($('#intelWi-' + id) || {}).value);
+          ['price','demand','cost'].forEach(id => { const o = $('#intelWiOut-' + id); if (o) o.textContent = (v(id) > 0 ? '+' : '') + v(id) + '%'; });
+          const p2 = Object.assign({}, p, { monthlyDemand: num(p.monthlyDemand) * (1 + v('demand') / 100),
+            productCost: num(p.productCost) * (1 + v('cost') / 100) });
+          const plan2 = Object.assign({}, plan, { priceFactor: (plan.priceFactor || 1) * (1 + v('price') / 100) });
+          const est = whatIfEstimate(lastSummary, base, E.expectedMonthlyNet(p2, plan2));
+          const box = $('#intelWiResult');
+          if (box) box.innerHTML = 'الصافي الشهري التقديري: <b>' + fmt(est.netEstimate) + ' ج.م</b> (' +
+            (est.delta >= 0 ? '+' : '') + fmt(est.delta) + ' عن الأساس)' +
+            (est.lossEstimatePercent != null ? ' · احتمال خسارة تقديري ' + est.lossEstimatePercent + '%' : '') +
+            '<br><small>' + esc(est.note) + '</small>';
+        };
+        ['price','demand','cost'].forEach(id => { const el = $('#intelWi-' + id); if (el) el.addEventListener('input', wiUpdate); });
+        wiUpdate();
       }
       renderGuard(); const alerts = renderAlerts(); renderScenarios(); renderPlan(alerts);
       const saveBtn = $('#intelSaveScenBtn'); if (saveBtn) saveBtn.disabled = false;
