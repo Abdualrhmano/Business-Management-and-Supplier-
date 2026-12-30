@@ -1,4 +1,4 @@
-// v32: صغائر فحص جهاز المستخدم — طرفيا التبويبات من كل مسار، بطاقة خطة،
+// v33: صغائر فحص جهاز المستخدم — طرفيا التبويبات من كل مسار، بطاقة خطة،
 // عنوان هاتف، منزلق ماذا لو بلا حفظ
 const assert = require('assert');
 const fs = require('fs');
@@ -40,11 +40,11 @@ check('4 منزلق ماذا لو تقدير فقط بلا مؤشر حفظ', () 
   assert.ok(intel.includes("addEventListener('input', wiUpdate)"), 'instant estimate kept');
 });
 
-check('إصدار v32 أختام وكسر كاش وعامل خدمة', () => {
-  assert.ok(html.includes('>v32<') && html.includes('إصدار v32') && html.includes('مصلّح v32'));
-  assert.ok(fs.readFileSync('public/sw.js', 'utf8').includes('tawwar-shell-v32'));
-  assert.ok(!html.includes('?v=v31') && platform.includes("register('sw.js?v=v32'"));
-  assert.ok(intel.includes('sim-engine.js?v=v32'));
+check('إصدار v33 أختام وكسر كاش وعامل خدمة', () => {
+  assert.ok(html.includes('>v33<') && html.includes('إصدار v33') && html.includes('مصلّح v33'));
+  assert.ok(fs.readFileSync('public/sw.js', 'utf8').includes('tawwar-shell-v33'));
+  assert.ok(!html.includes('?v=v32') && platform.includes("register('sw.js?v=v33'"));
+  assert.ok(intel.includes('sim-engine.js?v=v33'));
 });
 
-console.log('device-minors-v32: ' + passed + '/' + passed);
+console.log('device-minors-v33: ' + passed + '/' + passed);

@@ -8,11 +8,11 @@ const sw = fs.readFileSync('public/sw.js', 'utf8');
 let passed = 0;
 function check(name, fn) { fn(); passed++; console.log(name + ': ناجح'); }
 
-check('ختم v32 وكسر كاش كامل', () => {
-  assert.ok(html.includes('>v32<') && html.includes('إصدار v32'));
+check('ختم v33 وكسر كاش كامل', () => {
+  assert.ok(html.includes('>v33<') && html.includes('إصدار v33'));
   for (const a of ['platform.css', 'ai-config.js', 'platform-core.js', 'platform.js', 'decision-ops.js', 'accessibility.js', 'intelligence.js'])
-    assert.ok(html.includes(a + '?v=v32'), a);
-  assert.ok(sw.includes('tawwar-shell-v32') && intel.includes('sim-engine.js?v=v32'));
+    assert.ok(html.includes(a + '?v=v33'), a);
+  assert.ok(sw.includes('tawwar-shell-v33') && intel.includes('sim-engine.js?v=v33'));
   assert.ok(!html.includes('?v=v28') && !sw.includes('v28'));
 });
 check('حارس المدخلات شريط كامل العرض بمقياس تماسك مرئي', () => {

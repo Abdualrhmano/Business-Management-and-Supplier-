@@ -1,4 +1,4 @@
-// v32: إصلاحات عيوب اختبار المستخدم الحقيقي الأحد عشر — انحدار آلي لكل قابل للاختبار
+// v33: إصلاحات عيوب اختبار المستخدم الحقيقي الأحد عشر — انحدار آلي لكل قابل للاختبار
 const assert = require('assert');
 const fs = require('fs');
 const C = require('../public/platform-core.js');
@@ -91,10 +91,10 @@ check('11 معاينة الرسائل على قدر محتواها', () => {
   assert.ok(html.includes('msg-preview-panel'));
 });
 
-check('إصدار v32 أختام وكسر كاش وعامل خدمة', () => {
-  assert.ok(html.includes('>v32<') && html.includes('إصدار v32') && html.includes('مصلّح v32'));
-  assert.ok(fs.readFileSync('public/sw.js', 'utf8').includes('tawwar-shell-v32'));
+check('إصدار v33 أختام وكسر كاش وعامل خدمة', () => {
+  assert.ok(html.includes('>v33<') && html.includes('إصدار v33') && html.includes('مصلّح v33'));
+  assert.ok(fs.readFileSync('public/sw.js', 'utf8').includes('tawwar-shell-v33'));
   assert.ok(!html.includes('?v=v30'));
 });
 
-console.log('real-user-fixes-v32: ' + passed + '/' + passed);
+console.log('real-user-fixes-v33: ' + passed + '/' + passed);
