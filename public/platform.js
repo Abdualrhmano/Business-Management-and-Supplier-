@@ -1165,7 +1165,7 @@
     document.querySelectorAll('.tabbar a[data-tab]').forEach(a => {
       const on = a.dataset.tab === r.tab;
       a.classList.toggle('active', on);
-      if (on) { a.setAttribute('aria-current', 'page'); requestAnimationFrame(() => { scrollTabFully(a); setTimeout(() => window.TawwarScheduleTabbarAlign && window.TawwarScheduleTabbarAlign(), 550); }); }
+      if (on) { a.setAttribute('aria-current', 'page'); requestAnimationFrame(() => { if (window.TawwarTabbarArrival) window.TawwarTabbarArrival(a); else scrollTabFully(a); setTimeout(() => window.TawwarScheduleTabbarAlign && window.TawwarScheduleTabbarAlign(), 550); }); }
       else a.removeAttribute('aria-current');
     });
     document.querySelectorAll('.main-nav a[data-nav]').forEach(a => {
@@ -1270,6 +1270,36 @@
   // والنشط يظهر كاملًا دائمًا. عند موضع البداية لا محاذاة (الجزئي إشارة تمرير مقصودة
   // يحجبها التدرّج الاتجاهي) حتى لا نقاتل موضع البداية.
   let alignTimer = 0, aligning = false;
+  // وصول وجهة (v32): إن أمكن إظهار «الرئيسية» و«التسجيل» والنشط كاملة معًا
+  // عند هذا العرض فانتقل لأقرب موضع يحققها فورًا، مهما كان مسار الوصول.
+  // السبب المثبت: الوصول للتسعير من «ملفي» يترك الشريط مزاحًا (موضع 291)
+  // والتسعير ظاهر أصلًا فلا يتحرك scrollTabFully وتبقى الرئيسية خارجة يمينًا.
+  function tabbarArrival(activeEl) {
+    const max = bar.scrollWidth - bar.clientWidth;
+    if (max <= 4 || !activeEl) return;
+    const pos = negativeModel ? Math.abs(bar.scrollLeft) : max - bar.scrollLeft;
+    const br = bar.getBoundingClientRect(), L = br.left + 2, R = br.right - 2;
+    const required = ['home', 'weekly'].map(id => bar.querySelector('a[data-tab="' + id + '"]'))
+      .concat([activeEl]).filter(Boolean);
+    let lo = -pos, hi = max - pos; // حدود إزاحة المحتوى داخل مدى التمرير
+    required.forEach(a => {
+      const r = a.getBoundingClientRect();
+      lo = Math.max(lo, L - r.left);
+      hi = Math.min(hi, R - r.right);
+    });
+    if (lo > hi) { // يستحيل جمعها عند هذا العرض: النشط كاملًا كالسابق
+      if (window.TawwarScrollTabFully) window.TawwarScrollTabFully(activeEl);
+      return;
+    }
+    const shift = (lo + hi) / 2; // منتصف المدى المحقق: هامش متوازن عند الحافتين
+    if (Math.abs(shift) < 1) { update(); return; }
+    const nextPos = Math.min(max, Math.max(0, pos + shift));
+    if (bar.style) bar.style.scrollBehavior = 'auto';
+    bar.scrollLeft = negativeModel ? -nextPos : max - nextPos;
+    if (bar.style) bar.style.scrollBehavior = '';
+    update();
+  }
+  window.TawwarTabbarArrival = tabbarArrival;
   function alignTabbarEdge() {
     if (drag || momentumRaf || aligning) return;
     const max = bar.scrollWidth - bar.clientWidth;
@@ -1301,12 +1331,18 @@
       candidates.add(Math.round(x.r.left - R));   // إخفاؤه كاملًا نحو النهاية
     });
     const active = rects.find(x => x.a.classList.contains('active'));
+    // لا تضحِّ بتبويب طرفي كامل حاليًا («الرئيسية»/«التسجيل») لتقليل العابرين:
+    // إخفاؤه كاملًا يقلل العدّ لكنه يكسر اكتمال الطرفيين عند الوصول (v32).
+    const protectedFull = rects.filter(x =>
+      (x.a.dataset.tab === 'home' || x.a.dataset.tab === 'weekly') &&
+      x.r.left >= L - 1 && x.r.right <= R + 1);
     let best = null;
     candidates.forEach(shift => {
       if (!shift) return;
       const nextPos = pos + shift; // إزاحة المحتوى يمينًا = تقدّم نحو النهاية في RTL
       if (nextPos < -2 || nextPos > max + 2) return;
       if (active && (active.r.left + shift < L - 1 || active.r.right + shift > R + 1)) return;
+      if (protectedFull.some(x => x.r.left + shift < L - 1 || x.r.right + shift > R + 1)) return;
       const c = crossing(shift);
       if (!best || c < best.c || (c === best.c && Math.abs(shift) < Math.abs(best.shift)))
         best = { shift, c };
@@ -1332,7 +1368,7 @@
   window.TawwarTabbarScroll = update;
   update();
   const activeTab = bar.querySelector('a.active');
-  if (activeTab) requestAnimationFrame(() => { window.TawwarScrollTabFully && window.TawwarScrollTabFully(activeTab); setTimeout(scheduleAlign, 500); });
+  if (activeTab) requestAnimationFrame(() => { tabbarArrival(activeTab); setTimeout(scheduleAlign, 500); });
 
   // ===== زخم بعد إفلات السحب =====
   let momentumRaf = 0;
@@ -1559,7 +1595,7 @@
         if(!hadController || sessionStorage.getItem('tawwar-sw-reloaded')) return;
         sessionStorage.setItem('tawwar-sw-reloaded','1'); location.reload();
       });
-      navigator.serviceWorker.register('sw.js?v=v31',{updateViaCache:'none'}).then(reg=>{
+      navigator.serviceWorker.register('sw.js?v=v32',{updateViaCache:'none'}).then(reg=>{
         reg.update().catch(()=>{});
         reg.addEventListener('updatefound',()=>{ const sw=reg.installing; if(!sw) return;
           sw.addEventListener('statechange',()=>{ if(sw.state==='installed' && navigator.serviceWorker.controller){
@@ -1942,7 +1978,8 @@
   }
   document.addEventListener('input', e => {
     const el = e.target;
-    if (!el || el.type === 'password' || el.id === 'globalSearchInput') return;
+    if (!el || el.type === 'password' || el.type === 'range' || el.id === 'globalSearchInput') return;
+    if (el.dataset && el.dataset.noSave != null) return; // منزلقات تقدير «ماذا لو» عرض فقط، لا حفظ
     if (el.matches && el.matches('input,textarea,select')) showSave('جارٍ الحفظ…', true);
   }, true);
   try {

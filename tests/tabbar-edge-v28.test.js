@@ -35,7 +35,7 @@ check('«مفعلة» لا تلفّ وفراغات ذكاء القرار ممل�
   assert.ok(css.includes('.intel-grid>article:last-child{grid-column:1/-1}'), 'alerts span');
 });
 check('النسخة v28 والأصول المرقّمة وعامل الخدمة', () => {
-  assert.ok(html.includes('>v31<') && html.includes('platform.css?v=v31') && html.includes('platform.js?v=v31'));
-  assert.ok(sw.includes('tawwar-shell-v31'));
+  assert.ok(html.includes('>v32<') && html.includes('platform.css?v=v32') && html.includes('platform.js?v=v32'));
+  assert.ok(sw.includes('tawwar-shell-v32'));
 });
 console.log('tabbar-edge v28: ' + passed + '/' + passed + ' ناجح');

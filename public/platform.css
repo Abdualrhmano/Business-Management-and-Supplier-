@@ -1557,3 +1557,12 @@ label input::placeholder,label textarea::placeholder{font-size:.93rem;text-overf
 .intel-slider input[type=range]{grid-column:1/-1;width:100%;min-height:36px;accent-color:var(--a)}
 .shock-note{border:1px solid var(--line);border-radius:var(--r-md);padding:10px 12px;background:var(--glass)}
 input[type=tel]{direction:ltr;text-align:left;unicode-bidi:isolate}
+
+/* ===== v32: صغائر فحص جهاز المستخدم ===== */
+/* بطاقة خطة 7/30/90 كاملة العرض ومهامها ثلاث متوازنة، فلا نصف فارغ بجانبها */
+.intel-grid>.intel-plan-panel{grid-column:1/-1}
+#intelPlan{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 22px;align-items:start}
+@media(max-width:760px){#intelPlan{grid-template-columns:1fr}}
+/* عنوان حقل هاتف الملف محتوى داخل حدود حقله عند 988 و360 */
+.profile-grid label{min-width:0}
+.profile-phone-label>span{display:block;max-width:100%;overflow-wrap:anywhere}

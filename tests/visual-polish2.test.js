@@ -35,7 +35,7 @@ check('طبقة polish2 كاملة', () => {
     '.chain-wrap{', '.chain-node:hover rect', 'thead th{position:sticky', '@keyframes polish-rise',
     'html[data-theme="light"]{--sky:#0369a1;--gold:#b45309'])
     assert.ok(css.includes(s), s);
-  assert.ok(html.includes('platform.css?v=v31') && sw.includes('tawwar-shell-v31'));
+  assert.ok(html.includes('platform.css?v=v32') && sw.includes('tawwar-shell-v32'));
   return 'هيرو/بطاقات/رسوم/خريطة/تبويبات';
 });
 check('حركة مخفضة وطباعة', () => {

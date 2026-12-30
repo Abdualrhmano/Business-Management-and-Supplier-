@@ -272,7 +272,7 @@
   function ensureSim() {
     if (root.SimEngine) return Promise.resolve(true);
     return new Promise(res => {
-      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v31';
+      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v32';
       sc.onload = () => res(!!root.SimEngine); sc.onerror = () => res(false);
       document.head.appendChild(sc);
     });
@@ -367,7 +367,7 @@
           '<div class="intel-whatif"><h4>جرّب بنفسك — منزلقات ماذا لو</h4>' +
           [['price','السعر %'],['demand','الطلب %'],['cost','التكلفة %']].map(([id,label]) =>
             '<label class="intel-slider">' + label + ' <output id="intelWiOut-' + id + '">0%</output>' +
-            '<input type="range" id="intelWi-' + id + '" min="-30" max="30" step="1" value="0" aria-label="تغيير ' + label + '"></label>').join('') +
+            '<input type="range" data-no-save id="intelWi-' + id + '" min="-30" max="30" step="1" value="0" aria-label="تغيير ' + label + '"></label>').join('') +
           '<p class="note" id="intelWiResult" aria-live="polite"></p></div>';
         const wiUpdate = () => {
           const v = id => num(($('#intelWi-' + id) || {}).value);
