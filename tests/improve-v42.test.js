@@ -1,4 +1,4 @@
-// v44: إصلاح وحدة الاحتمالات + اختصار خطوات + سرعة كسولة + توحيد بصري مقاس
+// v45: إصلاح وحدة الاحتمالات + اختصار خطوات + سرعة كسولة + توحيد بصري مقاس
 const assert = require('assert');
 const fs = require('fs');
 const I = require('../public/intelligence.js');
@@ -10,11 +10,11 @@ const sw = fs.readFileSync('public/sw.js', 'utf8');
 let passed = 0;
 function check(name, fn) { fn(); passed++; console.log(name + ': ناجح'); }
 
-check('ختم v44 وكسر كاش وعامل خدمة', () => {
-  assert.ok(html.includes('>v44<') && html.includes('إصدار v44') && html.includes('محسّن v44'));
+check('ختم v45 وكسر كاش وعامل خدمة', () => {
+  assert.ok(html.includes('>v45<') && html.includes('إصدار v45') && html.includes('محسّن v45'));
   for (const a of ['platform.css','platform.js','platform-core.js','accessibility.js','ai-config.js','decision-ops.js'])
-    assert.ok(html.includes(a + '?v=v44'), a);
-  assert.ok(sw.includes('tawwar-shell-v44'));
+    assert.ok(html.includes(a + '?v=v45'), a);
+  assert.ok(sw.includes('tawwar-shell-v45'));
 });
 check('وحدة الاحتمالات: 0.02% لا تُعرض 2% و0.5% لا تصبح خطرة', () => {
   const e = I.explainProbability({ netP5: 7134, netP50: 13633, netP95: 20876, netCvar5: 5737,
@@ -42,7 +42,7 @@ check('اختصار خطوات: لصق يعاين/يستخرج وملف فاتو
 });
 check('سرعة: ذكاء القرار كسول لا في الفتح الأول ولا هيكل عامل الخدمة', () => {
   assert.ok(!html.includes('<script defer src="intelligence.js'), 'لا وسم تحميل أول');
-  assert.ok(js.includes("sc.src = 'intelligence.js?v=v44'"));
+  assert.ok(js.includes("sc.src = 'intelligence.js?v=v45'"));
   assert.ok(!sw.includes("'intelligence.js"), 'خارج هيكل الفتح');
 });
 check('بصري مقاس: أدوات هاتف مدمجة ورقائق سطر واحد وقطاعات متساوية', () => {
@@ -70,4 +70,4 @@ check('فرضية: الاحتمالات نسب مئوية داخل 0-100 وفو�
     assert.ok(ci[0] <= p && p <= ci[1], 'ci contains ' + p + ' in ' + ci);
   }
 });
-console.log('improve-v44: ' + passed + '/' + passed);
+console.log('improve-v45: ' + passed + '/' + passed);

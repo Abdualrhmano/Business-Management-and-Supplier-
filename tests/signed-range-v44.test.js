@@ -1,4 +1,4 @@
-// v44: إشارة سطور مدى الحساسية — لا «+-» في العوامل العكسية
+// v45: إشارة سطور مدى الحساسية — لا «+-» في العوامل العكسية
 const assert = require('assert');
 const fs = require('fs');
 const I = require('../public/intelligence.js');
@@ -56,17 +56,17 @@ check('واجهة: عزل اتجاه الرقم الموقّع ولا + ثابت
   assert.ok(css.includes('.intel-slider output{direction:ltr'));
 });
 
-check('ختم v44 وكسر كاش وعامل خدمة', () => {
+check('ختم v45 وكسر كاش وعامل خدمة', () => {
   const html = fs.readFileSync('public/index.html', 'utf8');
   const js = fs.readFileSync('public/platform.js', 'utf8');
   const sw = fs.readFileSync('public/sw.js', 'utf8');
   const intel = fs.readFileSync('public/intelligence.js', 'utf8');
-  assert.ok(html.includes('>v44<') && html.includes('إصدار v44') && html.includes('محسّن v44'));
+  assert.ok(html.includes('>v45<') && html.includes('إصدار v45') && html.includes('محسّن v45'));
   for (const a of ['platform.css', 'platform.js', 'platform-core.js', 'accessibility.js', 'ai-config.js', 'decision-ops.js'])
-    assert.ok(html.includes(a + '?v=v44'), a);
-  assert.ok(js.includes("sc.src = 'intelligence.js?v=v44'"));
-  assert.ok(intel.includes("sc.src = 'sim-engine.js?v=v44'"));
-  assert.ok(sw.includes('tawwar-shell-v44'));
+    assert.ok(html.includes(a + '?v=v45'), a);
+  assert.ok(js.includes("sc.src = 'intelligence.js?v=v45'"));
+  assert.ok(intel.includes("sc.src = 'sim-engine.js?v=v45'"));
+  assert.ok(sw.includes('tawwar-shell-v45'));
 });
 
-console.log('signed-range-v44: ' + passed + '/' + passed);
+console.log('signed-range-v45: ' + passed + '/' + passed);

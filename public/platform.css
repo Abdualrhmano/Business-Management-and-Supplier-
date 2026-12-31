@@ -1708,7 +1708,7 @@ table th{font-size:.92rem;letter-spacing:0}
 #invDate{direction:ltr;text-align:right;unicode-bidi:isolate}
 @media(max-width:560px){#invoiceForm .actions .btn,#invoiceForm .actions #invoiceExtractBtn{flex:1 1 100%}}
 
-/* ===== v44: توحيد أزرار بطاقة التصدير والمصروف المتكرر =====
+/* ===== v45: توحيد أزرار بطاقة التصدير والمصروف المتكرر =====
    عند 988 كانت الأزرار الأربعة 204×68 بسطرين (حشوة جانبية 24px
    تضيّق المحتوى)، وعلى جهاز المستخدم التفّ ثلاثة وبقي واحد سطرًا.
    صارت شبكة عمودين متساويين بسطر واحد وحشوة جانبية صغيرة وخط
@@ -1718,7 +1718,7 @@ table th{font-size:.92rem;letter-spacing:0}
 @media(max-width:560px){.data-export-actions{grid-template-columns:minmax(0,1fr)}}
 html[data-a11y-font="125"] .data-export-actions,html[data-a11y-font="150"] .data-export-actions{grid-template-columns:minmax(0,1fr)}
 
-/* ===== v44: مسح شامل مقاس =====
+/* ===== v45: مسح شامل مقاس =====
    عند 360 كانت بطاقات الأدوات 123px عرضًا و254-279px طولًا بنص
    مكدّس؛ صارت عمودًا واحدًا مدمجًا أيقونة بجانب النص.
    رقائق الرسائل كانت تلتف سطرين (65-77px) عند 768/360؛ صارت
@@ -1736,9 +1736,19 @@ html[data-a11y-font="125"] .data-export-actions,html[data-a11y-font="150"] .data
 html[data-a11y-font="125"] .msg-chip,html[data-a11y-font="150"] .msg-chip{white-space:normal}
 .sector-grid{align-items:stretch}
 
-/* ===== v44: إشارة الأرقام الموقعة في ذكاء القرار =====
+/* ===== v45: إشارة الأرقام الموقعة في ذكاء القرار =====
    سطرا مدى التسويق والمخزون كانا يعرضان «+-٨٧» لأن «+» ثابتة
    والطرف الأعلى سالب في العوامل العكسية. الرقم الموقّع الآن معزول
    الاتجاه فتلتصق إشارته به، والمدى مرتّب من الأصغر للأكبر. */
 .signed-num{direction:ltr;unicode-bidi:isolate;display:inline-block}
 .intel-slider output{direction:ltr;unicode-bidi:isolate}
+
+/* ===== v45: مسح شامل مقاس =====
+   عند 360 كان شيفرون التفاصيل ينضغط flex من 22 إلى 10px وسهم
+   نتيجة البحث من 15 إلى 11px فيُقصّ شكلهما؛ صارا flex:none.
+   أزرار أيقونات الترويسة كانت 40×40 عند الهاتف (دون هدف لمس
+   44)؛ صارت 44×44 من عرض 360 (تتسع: المجموع 344 من 360). */
+.details-chevron,.search-result-arrow{flex:none}
+@media(min-width:360px) and (max-width:640px){
+  .header-actions .icon-btn,.header-actions .a11y-header-btn{width:44px;height:44px;min-width:44px;min-height:44px}
+}

@@ -94,8 +94,8 @@ check('رسائل خطأ سهلة وحقول صحيحة واتصال', () => {
 
 check('أهداف لمس ≥44 وختم v27 وكاش', () => {
   assert.ok(css.includes('.icon-btn{min-width:44px;min-height:44px}'), '44px');
-  assert.ok(html.includes('>v44<') && html.includes('إصدار v44') && html.includes('accessibility.js?v=v44'));
-  assert.ok(sw.includes('tawwar-shell-v44') && sw.includes('accessibility.js?v=v44'), 'sw shell');
+  assert.ok(html.includes('>v45<') && html.includes('إصدار v45') && html.includes('accessibility.js?v=v45'));
+  assert.ok(sw.includes('tawwar-shell-v45') && sw.includes('accessibility.js?v=v45'), 'sw shell');
   return 'v27';
 });
 

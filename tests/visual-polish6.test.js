@@ -23,7 +23,7 @@ check('1 زر ملف عربي مخصص بلا إنجليزي أصلي ظاهر',
   return 'ملفان عربيان + اسم بعد الاختيار';
 });
 check('2 فاصل تذييل بعد ختم الإصدار', () => {
-  assert.ok(html.includes('إصدار v44</span> <span class="footer-sep"'));
+  assert.ok(html.includes('إصدار v45</span> <span class="footer-sep"'));
   assert.ok(tail.includes('.footer-sep{margin-inline-end:10px'));
   assert.ok(tail.includes('.footer-brand .note .version-stamp{margin-inline-end:10px'));
   return 'فاصل · + هامش';
@@ -39,9 +39,9 @@ check('4 سهم اختيار أكبر وأوضح', () => {
   return '9px بدل 6px';
 });
 check('ختم v23 وكسر كاش', () => {
-  assert.ok(html.includes('>v44<') && html.includes('إصدار v44') && html.includes('platform.css?v=v44') && html.includes('platform.js?v=v44'));
-  assert.ok(sw.includes('tawwar-shell-v44'));
-  assert.ok(js.includes("register('sw.js?v=v44'"));
+  assert.ok(html.includes('>v45<') && html.includes('إصدار v45') && html.includes('platform.css?v=v45') && html.includes('platform.js?v=v45'));
+  assert.ok(sw.includes('tawwar-shell-v45'));
+  assert.ok(js.includes("register('sw.js?v=v45'"));
   assert.ok(!html.includes('v21') && !sw.includes('v21'));
   return 'v23';
 });
