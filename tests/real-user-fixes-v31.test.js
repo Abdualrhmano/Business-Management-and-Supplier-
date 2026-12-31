@@ -43,7 +43,7 @@ check('4 نموذج المشروع: شرح صدمات وأثر وحفظ تلقا
 });
 
 check('5 ذكاء القرار: 7/30/90 دائمًا ومنزلقات ماذا لو وبحث مباشر', () => {
-  const calm = I.actionPlan({ current: { price: 449, marketing: 3000 }, summary: { netP50: 5000, netCvar5: 1000, lossProbability: 0.05, cashNegativeProbability: 0.02 } });
+  const calm = I.actionPlan({ current: { price: 449, marketing: 3000 }, summary: { netP50: 5000, netCvar5: 1000, lossProbability: 5, cashNegativeProbability: 2 } });
   for (const h of ['٧ أيام', '٣٠ يومًا', '٩٠ يومًا'])
     assert.ok(calm.tasks.some(t => t.horizon === h), 'horizon ' + h);
   const est = I.whatIfEstimate({ netP5: 1000, netP50: 5000, netP95: 9000 }, 5000, 6500);
@@ -91,9 +91,9 @@ check('11 معاينة الرسائل على قدر محتواها', () => {
   assert.ok(html.includes('msg-preview-panel'));
 });
 
-check('إصدار v41 أختام وكسر كاش وعامل خدمة', () => {
-  assert.ok(html.includes('>v41<') && html.includes('إصدار v41') && html.includes('محسّن v41'));
-  assert.ok(fs.readFileSync('public/sw.js', 'utf8').includes('tawwar-shell-v41'));
+check('إصدار v42 أختام وكسر كاش وعامل خدمة', () => {
+  assert.ok(html.includes('>v42<') && html.includes('إصدار v42') && html.includes('محسّن v42'));
+  assert.ok(fs.readFileSync('public/sw.js', 'utf8').includes('tawwar-shell-v42'));
   assert.ok(!html.includes('?v=v30'));
 });
 

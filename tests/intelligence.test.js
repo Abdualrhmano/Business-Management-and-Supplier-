@@ -35,15 +35,15 @@ assert.ok(tor.note.includes('السعر'), 'tornado note names driver');
 
 // خطة عمل مولّدة من المخاطرة
 const risky = I.actionPlan({ current: { price: 399, marketing: 5000 },
-  summary: { netCvar5: -3000, lossProbability: 0.4, cashNegativeProbability: 0.3 } });
+  summary: { netCvar5: -3000, lossProbability: 40, cashNegativeProbability: 30 } });
 assert.ok(risky.tasks.some(t => t.title.includes('احتياطي نقدي')), 'cash reserve task from risk');
 assert.ok(risky.tasks.some(t => t.horizon === '٩٠ يومًا'), '90-day review task');
 assert.ok(risky.tasks.every(t => t.why && t.metric), 'every task has why+metric');
 
 // مقارنة سيناريوهات محفوظة
 const cmp = I.compareScenarios([
-  { name: 'آمن', summary: { netP50: 8000, netP5: 2000, netCvar5: 1000, lossProbability: 0.05, cashNegativeProbability: 0.01 } },
-  { name: 'مخاطر', summary: { netP50: 9000, netP5: -6000, netCvar5: -9000, lossProbability: 0.4, cashNegativeProbability: 0.3 } },
+  { name: 'آمن', summary: { netP50: 8000, netP5: 2000, netCvar5: 1000, lossProbability: 5, cashNegativeProbability: 1 } },
+  { name: 'مخاطر', summary: { netP50: 9000, netP5: -6000, netCvar5: -9000, lossProbability: 40, cashNegativeProbability: 30 } },
 ]);
 assert.strictEqual(cmp.winner.name, 'آمن', 'balanced winner beats raw median');
 assert.ok(I.compareScenarios([]).note.includes('سيناريوهين'), 'empty comparison honest');
@@ -72,11 +72,11 @@ for (const m of ['# مذكرة قرار — مخبز الحي', '## القرار
 const html = fs.readFileSync('public/index.html', 'utf8');
 for (const m of ['data-view="intelligence"', 'id="intelRunBtn"', 'id="intelSaveScenBtn"', 'id="intelMemoBtn"',
   'id="intelExplain"', 'id="intelTornado"', 'id="intelPlan"', 'id="intelAlerts"', 'id="intelScenarios"',
-  'href="#/intelligence"', 'intelligence.js?v=v41', '>v41<', 'إصدار v41', 'platform.css?v=v41'])
+  'href="#/intelligence"', '>v42<', 'إصدار v42', 'platform.css?v=v42'])
   assert.ok(html.includes(m), 'html marker: ' + m);
 assert.ok(fs.readFileSync('public/platform.js', 'utf8').includes("intelligence: 'ذكاء القرار'"), 'route title');
-assert.ok(fs.readFileSync('public/sw.js', 'utf8').includes('tawwar-shell-v41'), 'sw v27');
-assert.ok(fs.readFileSync('public/sw.js', 'utf8').includes('intelligence.js?v=v41'), 'sw shell intelligence');
+assert.ok(fs.readFileSync('public/sw.js', 'utf8').includes('tawwar-shell-v42'), 'sw v27');
+assert.ok(!fs.readFileSync('public/sw.js', 'utf8').includes("'intelligence.js"), 'intelligence lazy outside shell v42');
 const css = fs.readFileSync('public/platform.css', 'utf8');
 for (const m of ['.empty-state', '.intel-loading', '.intel-error', '.tornado-row', '@media print', 'max-width:560px'])
   assert.ok(css.includes(m), 'css marker: ' + m);

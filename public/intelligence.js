@@ -7,8 +7,11 @@
   const r2 = n => Math.round(n * 100) / 100;
   const fmt = n => n == null || !Number.isFinite(Number(n)) ? '—'
     : Number(n).toLocaleString('ar-EG', { maximumFractionDigits: 0 });
-  const prob01 = n => { if (n == null || !Number.isFinite(Number(n))) return null; const v = Number(n); return v > 1 ? v / 100 : v; };
-  const pct = n => { const v = prob01(n); return v == null ? '—' : r2(v * 100) + '%'; };
+  // وحدة الاحتمالات في المحرك والسيناريوهات المحفوظة: نسبة مئوية 0-100 دائمًا
+  // (lossProbability: 0.5 تعني 0.5% لا 50%). prob01 يحوّلها لكسر داخلي،
+  // وpct تنسّق كسرًا 0-1 (حصص حساسية ونسب تنبيهات) — لا تخلط بينهما.
+  const prob01 = n => { if (n == null || !Number.isFinite(Number(n))) return null; return clamp(Number(n) / 100, 0, 1); };
+  const pct = n => { if (n == null || !Number.isFinite(Number(n))) return '—'; return r2(Number(n) * 100) + '%'; };
 
   /* ---------- 1) شرح الاحتمالات بلغة بسيطة + درجة ثقة ---------- */
   function confidenceGrade(summary, meta) {
@@ -110,8 +113,8 @@
     const w = rows[0], second = rows[1];
     return { rows, winner: w,
       note: 'الأقوى توازنًا بين الصافي والمخاطرة: «' + w.name + '» — وسيطه ' + fmt(w.summary.netP50) +
-        ' ج.م واحتمال خسارته ' + pct(w.summary.lossProbability) + ' مقابل «' + second.name + '» وسيطه ' +
-        fmt(second.summary.netP50) + ' ج.م وخسارته ' + pct(second.summary.lossProbability) + '.' };
+        ' ج.م واحتمال خسارته ' + pct(prob01(w.summary.lossProbability)) + ' مقابل «' + second.name + '» وسيطه ' +
+        fmt(second.summary.netP50) + ' ج.م وخسارته ' + pct(prob01(second.summary.lossProbability)) + '.' };
   }
 
   /* ---------- 5) تنبيهات مخاطرة من السجل الأسبوعي (جديد) ---------- */
@@ -272,7 +275,7 @@
   function ensureSim() {
     if (root.SimEngine) return Promise.resolve(true);
     return new Promise(res => {
-      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v41';
+      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v42';
       sc.onload = () => res(!!root.SimEngine); sc.onerror = () => res(false);
       document.head.appendChild(sc);
     });
@@ -305,7 +308,7 @@
     }
     const cmp = compareScenarios(list);
     box.innerHTML = '<p class="ok-line">' + esc(cmp.note) + '</p><div class="intel-table-wrap" role="region" aria-label="مقارنة السيناريوهات المحفوظة" tabindex="0"><table class="intel-table"><thead><tr><th>السيناريو</th><th>وسيط الصافي</th><th>أسوأ 5%</th><th>احتمال خسارة</th><th>نقد سالب</th><th></th></tr></thead><tbody>' +
-      cmp.rows.map((x, idx) => '<tr' + (idx === 0 && cmp.rows.length > 1 ? ' class="intel-winner"' : '') + '><td>' + esc(x.name) + (idx === 0 && cmp.rows.length > 1 ? ' ★' : '') + '</td><td>' + fmt(x.summary.netP50) + ' ج.م</td><td>' + fmt(x.summary.netP5) + ' ج.م</td><td>' + pct(x.summary.lossProbability) + '</td><td>' + pct(x.summary.cashNegativeProbability) + '</td><td><button type="button" class="btn btn-ghost btn-small" data-del-scen="' + esc(x.id) + '">حذف</button></td></tr>').join('') +
+      cmp.rows.map((x, idx) => '<tr' + (idx === 0 && cmp.rows.length > 1 ? ' class="intel-winner"' : '') + '><td>' + esc(x.name) + (idx === 0 && cmp.rows.length > 1 ? ' ★' : '') + '</td><td>' + fmt(x.summary.netP50) + ' ج.م</td><td>' + fmt(x.summary.netP5) + ' ج.م</td><td>' + pct(prob01(x.summary.lossProbability)) + '</td><td>' + pct(prob01(x.summary.cashNegativeProbability)) + '</td><td><button type="button" class="btn btn-ghost btn-small" data-del-scen="' + esc(x.id) + '">حذف</button></td></tr>').join('') +
       '</tbody></table></div>';
     box.querySelectorAll('[data-del-scen]').forEach(b => b.addEventListener('click', () => {
       save(SCEN_KEY, load(SCEN_KEY, []).filter(x => String(x.id) !== b.dataset.delScen));

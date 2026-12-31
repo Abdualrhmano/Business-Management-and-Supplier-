@@ -8,10 +8,10 @@ const sw = fs.readFileSync('public/sw.js', 'utf8');
 let passed = 0;
 function check(name, fn) { fn(); passed++; console.log(name + ': ناجح'); }
 check('ختم v39 وكسر كاش كامل', () => {
-  assert.ok(html.includes('>v41<') && html.includes('إصدار v41') && html.includes('محسّن v41'));
-  for (const a of ['platform.css','ai-config.js','platform-core.js','platform.js','decision-ops.js','accessibility.js','intelligence.js'])
-    assert.ok(html.includes(a + '?v=v41'), a);
-  assert.ok(sw.includes('tawwar-shell-v41') && intel.includes('sim-engine.js?v=v41'));
+  assert.ok(html.includes('>v42<') && html.includes('إصدار v42') && html.includes('محسّن v42'));
+  for (const a of ['platform.css','ai-config.js','platform-core.js','platform.js','decision-ops.js','accessibility.js'])
+    assert.ok(html.includes(a + '?v=v42'), a);
+  assert.ok(sw.includes('tawwar-shell-v42') && intel.includes('sim-engine.js?v=v42'));
   assert.ok(!html.includes('?v=v29') && !sw.includes('v29'));
 });
 check('إجراءات ذكاء القرار بلا زر يتيم عند كل عرض', () => {

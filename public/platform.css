@@ -1708,7 +1708,7 @@ table th{font-size:.92rem;letter-spacing:0}
 #invDate{direction:ltr;text-align:right;unicode-bidi:isolate}
 @media(max-width:560px){#invoiceForm .actions .btn,#invoiceForm .actions #invoiceExtractBtn{flex:1 1 100%}}
 
-/* ===== v41: توحيد أزرار بطاقة التصدير والمصروف المتكرر =====
+/* ===== v42: توحيد أزرار بطاقة التصدير والمصروف المتكرر =====
    عند 988 كانت الأزرار الأربعة 204×68 بسطرين (حشوة جانبية 24px
    تضيّق المحتوى)، وعلى جهاز المستخدم التفّ ثلاثة وبقي واحد سطرًا.
    صارت شبكة عمودين متساويين بسطر واحد وحشوة جانبية صغيرة وخط
@@ -1717,3 +1717,21 @@ table th{font-size:.92rem;letter-spacing:0}
 .data-export-actions .btn{flex:none;min-width:0;white-space:nowrap;padding-inline:8px;font-size:.94rem;min-height:52px}
 @media(max-width:560px){.data-export-actions{grid-template-columns:minmax(0,1fr)}}
 html[data-a11y-font="125"] .data-export-actions,html[data-a11y-font="150"] .data-export-actions{grid-template-columns:minmax(0,1fr)}
+
+/* ===== v42: مسح شامل مقاس =====
+   عند 360 كانت بطاقات الأدوات 123px عرضًا و254-279px طولًا بنص
+   مكدّس؛ صارت عمودًا واحدًا مدمجًا أيقونة بجانب النص.
+   رقائق الرسائل كانت تلتف سطرين (65-77px) عند 768/360؛ صارت
+   سطرًا واحدًا 52px. بطاقات القطاعات كانت 108 مقابل 135 في الصف
+   نفسه (align-items:start)؛ صارت متساوية داخل الصف. */
+@media(max-width:420px){
+  .tool-grid{grid-template-columns:minmax(0,1fr)}
+  .tool-grid>.tool:last-child{grid-column:auto}
+  .tool{display:grid;grid-template-columns:44px minmax(0,1fr);column-gap:12px;align-items:start;min-height:0;padding:14px}
+  .tool .ic{grid-row:span 3;margin-bottom:0}
+  .tool h3,.tool p,.tool::after{grid-column:2}
+  .tool::after{padding-top:4px}
+}
+@media(max-width:900px){.msg-chip{white-space:nowrap;padding-inline:4px;font-size:.92rem;min-height:52px}}
+html[data-a11y-font="125"] .msg-chip,html[data-a11y-font="150"] .msg-chip{white-space:normal}
+.sector-grid{align-items:stretch}
