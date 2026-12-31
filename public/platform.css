@@ -1609,3 +1609,59 @@ input[type=tel]{direction:ltr;text-align:left;unicode-bidi:isolate}
 .model-card-own .row{grid-template-columns:1fr}
 #ownBaseUrl{direction:ltr;text-align:left;unicode-bidi:isolate}
 #ownModelKey::placeholder{font-size:.9rem}
+
+/* ===== v37 جولة شكل أعمق: إيقاع موحد وحدود أهدأ وتسلسل واحد =====
+   عيوب مقاسة قبل (128 لقطة: 15 وجهة+بحث × 360/768/988/1280 × فاتح/داكن):
+   أزرار إجراءات ذكاء القرار 85px عند 768/988/1280 (تمدد مع تسمية+حقل)
+   مقابل 52px معيارية، وارتفاعات أزرار 13 قيمة (46–160)، وحقول 51px رغم
+   min-height:52 وحقول صدمات 45px، وحشوة لوحات 18/24px في الصفحة نفسها،
+   وعناوين h3 بثلاثة مقاسات في الصفحة (16.32/18.72/20)، وحشوة رؤوس جداول
+   بأربع قيم، وحدّان سماويان 2px (بانر الجولة وزر سهولة الاستخدام) مقابل
+   1px في بقية الواجهة، وفجوات شبكات بست قيم. الإصلاح طبقة توحيد واحدة. */
+:root{--control-h:52px;--control-h-sm:44px;--ease:cubic-bezier(.22,.61,.36,1)}
+/* عناصر تحكم بارتفاع واحد: زر 52 وصغير 44 وكبير 56، وحقل 52 دائمًا */
+.btn{min-height:var(--control-h);padding-block:10px;line-height:1.45;transition:transform .18s var(--ease),border-color .18s,box-shadow .18s,background .18s}
+.btn-small{min-height:var(--control-h-sm);padding-block:8px}
+.btn-lg{min-height:56px}
+label input,label select{height:var(--control-h);min-height:var(--control-h);padding-block:10px}
+label textarea{min-height:96px}
+#projectModelForm .sim-table td input[type="number"]{height:var(--control-h-sm);min-height:var(--control-h-sm)}
+/* إجراءات ذكاء القرار: أزرار على خط الحقل نفسه لا ممتدة بطوله (85→52) */
+.intel-actions{align-items:end}
+.intel-actions .btn{height:var(--control-h);min-height:var(--control-h);align-self:end;border-radius:999px}
+.intel-actions .intel-scen-label input{height:var(--control-h);min-height:var(--control-h)}
+@media(max-width:640px){.intel-actions .btn{height:auto;min-height:var(--control-h)}}
+/* حدود أهدأ: لا إطار سماوي صارخ حول بانر الجولة وزر سهولة الاستخدام */
+.tour-banner{border:1px solid rgba(34,211,238,.45);box-shadow:var(--shadow-sm)}
+.a11y-header-btn{border:1px solid rgba(34,211,238,.55)}
+.a11y-header-btn:hover{border-color:rgba(245,158,11,.7)}
+/* تسلسل عناوين واحد: قسم، ثم بطاقة 1.12، ثم أداة 1.05 */
+.result-head h3,.panel>h3{font-size:1.12rem;line-height:1.45}
+.tool h3{font-size:1.05rem}
+.task h2{font-size:1.35rem}
+.dash-head h2,.ps-card h2{font-size:1.35rem}
+/* حشوة لوحات وبطاقات نموذج واحدة عند كل عرض */
+.panel{padding:clamp(18px,2.6vw,26px)}
+.model-card{padding:clamp(18px,2.6vw,26px)}
+/* جداول بإيقاع واحد: حشوة خلية موحدة ورأس أهدأ */
+table th,table td{padding:11px 12px}
+#projectModelForm .sim-table th{padding:11px 10px}
+table th{font-size:.92rem;letter-spacing:0}
+/* فجوات شبكات رئيسية موحدة 16، ورقائق 10 */
+.workspace,.task-grid,.intel-grid,.sector-grid,.tool-grid{gap:16px}
+.msg-grid{gap:10px}
+/* حالات فارغة أهدأ وبحث فوري على إيقاع التحكم نفسه */
+.empty-state{padding:20px;border-width:1px}
+.search-result{min-height:var(--control-h);border-radius:14px}
+.search-dialog{border-radius:22px}
+/* فوتر: كل روابطه بهدف لمس 44 كاملًا */
+.footer-nav a,.footer-nav .footer-link-btn{min-height:44px;display:inline-flex;align-items:center}
+/* تفاعل فوري واضح بلا قفز: ضغط الزر يغوص 1px، والبطاقة ترفع عند مؤشر دقيق فقط */
+.btn:active{transform:translateY(1px)}
+@media(hover:hover) and (pointer:fine){
+  .task,.tool,.sector-card{transition:transform .2s var(--ease),border-color .2s,box-shadow .2s}
+}
+@media(prefers-reduced-motion:reduce){
+  .btn,.task,.tool,.sector-card{transition:none}
+  .btn:active,.task:hover,.tool:hover,.sector-card:hover{transform:none}
+}

@@ -1,4 +1,4 @@
-// v36: إصلاحات عيوب اختبار المستخدم الحقيقي الأحد عشر — انحدار آلي لكل قابل للاختبار
+// v37: إصلاحات عيوب اختبار المستخدم الحقيقي الأحد عشر — انحدار آلي لكل قابل للاختبار
 const assert = require('assert');
 const fs = require('fs');
 const C = require('../public/platform-core.js');
@@ -91,10 +91,10 @@ check('11 معاينة الرسائل على قدر محتواها', () => {
   assert.ok(html.includes('msg-preview-panel'));
 });
 
-check('إصدار v36 أختام وكسر كاش وعامل خدمة', () => {
-  assert.ok(html.includes('>v36<') && html.includes('إصدار v36') && html.includes('جديد v36'));
-  assert.ok(fs.readFileSync('public/sw.js', 'utf8').includes('tawwar-shell-v36'));
+check('إصدار v37 أختام وكسر كاش وعامل خدمة', () => {
+  assert.ok(html.includes('>v37<') && html.includes('إصدار v37') && html.includes('محسّن v37'));
+  assert.ok(fs.readFileSync('public/sw.js', 'utf8').includes('tawwar-shell-v37'));
   assert.ok(!html.includes('?v=v30'));
 });
 
-console.log('real-user-fixes-v36: ' + passed + '/' + passed);
+console.log('real-user-fixes-v37: ' + passed + '/' + passed);

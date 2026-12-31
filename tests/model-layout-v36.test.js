@@ -1,5 +1,5 @@
 'use strict';
-// انحدار v36: فراغ خلفية ~200px أسفل OpenRouter وحقل رابط مقصوص «/v1»
+// انحدار v37: فراغ خلفية ~200px أسفل OpenRouter وحقل رابط مقصوص «/v1»
 // على جهاز المستخدم في v35 (988×567). القياس قبل: فراغ 247px، حقل 172px
 // ونصه 204px، تلميح مفتاح 235px مقابل 204px متاحة عند 360.
 const assert = require('assert');
@@ -50,14 +50,14 @@ check('تلميح المفتاح الاختياري قصير كامل غير م�
   assert.ok(css.includes('#ownModelKey::placeholder{font-size:.9rem}'), 'خط تلميح أصغر قليلًا');
 });
 
-check('أختام v36 وكسر كاش وعامل خدمة', () => {
-  assert.ok(html.includes('>v36<') && html.includes('إصدار v36') && html.includes('مصلّح v36') && html.includes('جديد v36'));
+check('أختام v37 وكسر كاش وعامل خدمة', () => {
+  assert.ok(html.includes('>v37<') && html.includes('إصدار v37') && html.includes('مصلّح v37') && html.includes('محسّن v37'));
   assert.ok(!html.includes('v35'), 'لا ختم قديم في الصفحة');
   for (const a of ['platform.css', 'platform.js', 'platform-core.js', 'intelligence.js', 'accessibility.js', 'ai-config.js', 'decision-ops.js']) {
-    assert.ok(html.includes(a + '?v=v36'), a);
+    assert.ok(html.includes(a + '?v=v37'), a);
   }
-  assert.ok(sw.includes('tawwar-shell-v36') && sw.includes('platform.css?v=v36'));
-  assert.ok(platformJs.includes("register('sw.js?v=v36'"));
+  assert.ok(sw.includes('tawwar-shell-v37') && sw.includes('platform.css?v=v37'));
+  assert.ok(platformJs.includes("register('sw.js?v=v37'"));
 });
 
-console.log('model-layout-v36: ' + passed + '/' + passed);
+console.log('model-layout-v37: ' + passed + '/' + passed);
