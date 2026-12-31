@@ -1388,6 +1388,22 @@
       else {seen.set(k,'مكرر داخل الملف');fresh.push(r);} });
     return {fresh,duplicates};
   }
+  // v40: تاريخ الفاتورة يعرض يوم/شهر/سنة بدل mm/dd/yyyy المفروضة من حقل date الأصلي
+  function invoiceDateDisplay(iso){
+    const m=String(iso||'').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    return m?m[3]+'/'+m[2]+'/'+m[1]:'';
+  }
+  function parseInvoiceDateInput(value){
+    const src=String(value||'').trim().replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+    if(!src)return '';
+    let y,mo,d;
+    let m=src.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
+    if(m){y=+m[1];mo=+m[2];d=+m[3];}
+    else{ m=src.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/); if(!m)return null; d=+m[1];mo=+m[2];y=+m[3]; }
+    const dt=new Date(Date.UTC(y,mo-1,d));
+    if(dt.getUTCFullYear()!==y||dt.getUTCMonth()!==mo-1||dt.getUTCDate()!==d)return null;
+    return y+'-'+String(mo).padStart(2,'0')+'-'+String(d).padStart(2,'0');
+  }
   // v39: استخراج حقول فاتورة من نص (لصق أو OCR أو PDF) — مسودة للمراجعة لا اعتماد صامت
   function parseInvoiceText(text){
     const src=String(text||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));
@@ -1715,7 +1731,7 @@
       crossedToLoss,recovered,priceForSameMargin,priceForSameProfit,message:parts.join(' ')};
   }
 
-  const api = { TOOLS, buildPrompt, templateResult, pricingMath, buildOpenRouterRequest, parseOpenRouterResponse, pricingCalc, MESSAGE_TEMPLATES, renderMessage, weeklyPlan, proInterestText, normalizeProject, allocateBudget, channelPlan, scoreSuppliers, decisionEngine, searchLinks, buildProjectReport, buildReportPolishRequest, dataConfidence, consistencyWarnings, productEconomics, healthScores, demandForecast, cashflow12, sensitivity, importShopData, validatePolishedReport, compareReportVersions, monteCarlo, productMixOptimization, priceElasticityTest, exponentialSmoothingForecast, reorderServiceLevel, restockPriority, diminishingReturnsAllocation, analyzeWeeklyLog, splitReportSections, seededRng, invNorm, proxyEndpoint, buildProxyRequest, parseProxyResponse, MODEL_PROVIDERS, CLAUDE_MODEL_SUGGESTIONS, OWN_MODEL_SUGGESTIONS, OPENROUTER_MODELS, OPENROUTER_DEFAULT_MODEL, normalizeModelSettings, applyOpenRouterDefault, openrouterModelChain, openrouterErrorHint, ownModelEndpoint, buildOwnModelRequest, parseModelList, modelErrorHint, AI_PROVIDERS, aiProviderById, validateAiBaseUrl, aiEndpoint, normalizeAiProfile, normalizeAiProfiles, activeAiProfile, migrateAiProfiles, reconcileAiPath, buildAiProfileRequest, aiHttpErrorHint, SECTOR_PACKS, sectorPackFor, WIZARD_DEPTHS, wizardDepthPlan, hijriSeasonality, hijriMonthOf, makeVsBuy, encryptBackup, decryptBackup, BACKUP_FORMAT, parseDelimited, mapImportColumns, importFields, importTable, detectImportKind, dedupeImportRecords, parseInvoiceText, recurringExpenseFrom, toCsv, productsCsvRows, weeklyCsvRows, reportCsvRows, tasksFromDecisions, taskAlerts, chartLineSvg, chartBarsSvg, trialSteps, trialExample, frictionSummary, feedbackText, normalizeSearchText, searchPlatform, keyboardShortcuts, cleanChannel, smartTaskAlerts, decisionCardData, dashboardSummary, compareScenarios, breakEvenAlert, SEARCH_DESTINATIONS, REPORT_SEARCH_SECTIONS };
+  const api = { TOOLS, buildPrompt, templateResult, pricingMath, buildOpenRouterRequest, parseOpenRouterResponse, pricingCalc, MESSAGE_TEMPLATES, renderMessage, weeklyPlan, proInterestText, normalizeProject, allocateBudget, channelPlan, scoreSuppliers, decisionEngine, searchLinks, buildProjectReport, buildReportPolishRequest, dataConfidence, consistencyWarnings, productEconomics, healthScores, demandForecast, cashflow12, sensitivity, importShopData, validatePolishedReport, compareReportVersions, monteCarlo, productMixOptimization, priceElasticityTest, exponentialSmoothingForecast, reorderServiceLevel, restockPriority, diminishingReturnsAllocation, analyzeWeeklyLog, splitReportSections, seededRng, invNorm, proxyEndpoint, buildProxyRequest, parseProxyResponse, MODEL_PROVIDERS, CLAUDE_MODEL_SUGGESTIONS, OWN_MODEL_SUGGESTIONS, OPENROUTER_MODELS, OPENROUTER_DEFAULT_MODEL, normalizeModelSettings, applyOpenRouterDefault, openrouterModelChain, openrouterErrorHint, ownModelEndpoint, buildOwnModelRequest, parseModelList, modelErrorHint, AI_PROVIDERS, aiProviderById, validateAiBaseUrl, aiEndpoint, normalizeAiProfile, normalizeAiProfiles, activeAiProfile, migrateAiProfiles, reconcileAiPath, buildAiProfileRequest, aiHttpErrorHint, SECTOR_PACKS, sectorPackFor, WIZARD_DEPTHS, wizardDepthPlan, hijriSeasonality, hijriMonthOf, makeVsBuy, encryptBackup, decryptBackup, BACKUP_FORMAT, parseDelimited, mapImportColumns, importFields, importTable, detectImportKind, dedupeImportRecords, parseInvoiceText, invoiceDateDisplay, parseInvoiceDateInput, recurringExpenseFrom, toCsv, productsCsvRows, weeklyCsvRows, reportCsvRows, tasksFromDecisions, taskAlerts, chartLineSvg, chartBarsSvg, trialSteps, trialExample, frictionSummary, feedbackText, normalizeSearchText, searchPlatform, keyboardShortcuts, cleanChannel, smartTaskAlerts, decisionCardData, dashboardSummary, compareScenarios, breakEvenAlert, SEARCH_DESTINATIONS, REPORT_SEARCH_SECTIONS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.PlatformCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);

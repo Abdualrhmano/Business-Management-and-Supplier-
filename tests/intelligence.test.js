@@ -72,11 +72,11 @@ for (const m of ['# مذكرة قرار — مخبز الحي', '## القرار
 const html = fs.readFileSync('public/index.html', 'utf8');
 for (const m of ['data-view="intelligence"', 'id="intelRunBtn"', 'id="intelSaveScenBtn"', 'id="intelMemoBtn"',
   'id="intelExplain"', 'id="intelTornado"', 'id="intelPlan"', 'id="intelAlerts"', 'id="intelScenarios"',
-  'href="#/intelligence"', 'intelligence.js?v=v39', '>v39<', 'إصدار v39', 'platform.css?v=v39'])
+  'href="#/intelligence"', 'intelligence.js?v=v40', '>v40<', 'إصدار v40', 'platform.css?v=v40'])
   assert.ok(html.includes(m), 'html marker: ' + m);
 assert.ok(fs.readFileSync('public/platform.js', 'utf8').includes("intelligence: 'ذكاء القرار'"), 'route title');
-assert.ok(fs.readFileSync('public/sw.js', 'utf8').includes('tawwar-shell-v39'), 'sw v27');
-assert.ok(fs.readFileSync('public/sw.js', 'utf8').includes('intelligence.js?v=v39'), 'sw shell intelligence');
+assert.ok(fs.readFileSync('public/sw.js', 'utf8').includes('tawwar-shell-v40'), 'sw v27');
+assert.ok(fs.readFileSync('public/sw.js', 'utf8').includes('intelligence.js?v=v40'), 'sw shell intelligence');
 const css = fs.readFileSync('public/platform.css', 'utf8');
 for (const m of ['.empty-state', '.intel-loading', '.intel-error', '.tornado-row', '@media print', 'max-width:560px'])
   assert.ok(css.includes(m), 'css marker: ' + m);

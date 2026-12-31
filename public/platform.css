@@ -1696,3 +1696,14 @@ table th{font-size:.92rem;letter-spacing:0}
 .data-export-actions{margin-top:0}
 .data-export-actions .btn{flex:1 1 150px}
 #invoiceForm .actions .btn{flex:1 1 150px}
+
+/* ===== v40: صغائر فحص جهاز v39 في البيانات =====
+   (أ) زر الاستخراج كان يلتف سطرين (66px) مقابل مثال 52px عند 988.
+   (ب) نص نائب الفاتورة 5 أسطر في حقل 4 فظهر شريط تمرير فارغًا؛
+       صار النائب 4 أسطر على قدر الحقل.
+   (ج) حقل date الأصلي فرض mm/dd/yyyy LTR؛ صار نصيًا يوم/شهر/سنة. */
+#invoiceForm .actions .btn{flex:1 1 0;min-width:0;white-space:nowrap;padding-inline:8px;font-size:.94rem;min-height:52px}
+#invoiceForm .actions #invoiceExtractBtn{flex:1.6 1 0}
+#invoiceText{overflow-y:auto}
+#invDate{direction:ltr;text-align:right;unicode-bidi:isolate}
+@media(max-width:560px){#invoiceForm .actions .btn,#invoiceForm .actions #invoiceExtractBtn{flex:1 1 100%}}

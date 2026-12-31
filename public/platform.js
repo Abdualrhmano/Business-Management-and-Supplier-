@@ -1706,7 +1706,7 @@
         if(!hadController || sessionStorage.getItem('tawwar-sw-reloaded')) return;
         sessionStorage.setItem('tawwar-sw-reloaded','1'); location.reload();
       });
-      navigator.serviceWorker.register('sw.js?v=v39',{updateViaCache:'none'}).then(reg=>{
+      navigator.serviceWorker.register('sw.js?v=v40',{updateViaCache:'none'}).then(reg=>{
         reg.update().catch(()=>{});
         reg.addEventListener('updatefound',()=>{ const sw=reg.installing; if(!sw) return;
           sw.addEventListener('statechange',()=>{ if(sw.state==='installed' && navigator.serviceWorker.controller){
@@ -2137,14 +2137,14 @@
   function loadScriptOnce(src){ if(!lazyLibs[src])lazyLibs[src]=new Promise((res,rej)=>{
     const sc=document.createElement('script'); sc.src=src; sc.onload=()=>res(true); sc.onerror=()=>rej(new Error('تعذر تحميل مكتبة القراءة — تحتاج اتصالًا أول مرة فقط، أو الصق النص/CSV بدلًا من ذلك')); document.head.appendChild(sc); }); return lazyLibs[src]; }
   async function xlsxToCsvText(file){
-    await loadScriptOnce('vendor/xlsx.full.min.js?v=v39');
+    await loadScriptOnce('vendor/xlsx.full.min.js?v=v40');
     const wb=XLSX.read(await file.arrayBuffer(),{type:'array'});
     const ws=wb.Sheets[wb.SheetNames[0]];
     return XLSX.utils.sheet_to_csv(ws);
   }
   async function pdfToText(file){
-    await loadScriptOnce('vendor/pdf.min.js?v=v39');
-    pdfjsLib.GlobalWorkerOptions.workerSrc='vendor/pdf.worker.min.js?v=v39';
+    await loadScriptOnce('vendor/pdf.min.js?v=v40');
+    pdfjsLib.GlobalWorkerOptions.workerSrc='vendor/pdf.worker.min.js?v=v40';
     const doc=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;
     let out='';
     for(let i=1;i<=Math.min(doc.numPages,10);i++){ const page=await doc.getPage(i);
@@ -2183,7 +2183,7 @@
   };
   // فاتورة: استخراج لمراجعة بشرية، والحفظ كمصروف بعد تأكيد المستخدم فقط
   function showInvoiceReview(parsed){
-    $('#invSupplier').value=parsed.supplier||''; $('#invDate').value=parsed.date||'';
+    $('#invSupplier').value=parsed.supplier||''; $('#invDate').value=PlatformCore.invoiceDateDisplay(parsed.date);
     $('#invTotal').value=parsed.total==null?'':parsed.total; $('#invTax').value=parsed.tax==null?'':parsed.tax;
     $('#invoiceConfidence').textContent='ثقة الاستخراج '+Math.round(parsed.confidence*100)+'% — راجع قبل الحفظ';
     $('#invoiceItems').innerHTML=(parsed.items.length?'<ul class="warn-list">'+parsed.items.map(i=>'<li>'+esc(i.label)+': '+i.amount.toLocaleString('ar-EG-u-nu-latn')+'</li>').join('')+'</ul>':'<p class="note">لا بنود مفصلة مستخرجة.</p>')
@@ -2214,7 +2214,9 @@
   if(invSave)invSave.onclick=()=>{
     const label=$('#invSupplier').value.trim(), amount=Number($('#invTotal').value);
     if(!label||!(amount>0)){ $('#invoiceStatus').textContent='أدخل البند والإجمالي الصحيحين قبل الحفظ.'; return; }
-    const rec={label,amount,date:$('#invDate').value||new Date().toISOString().slice(0,10),category:$('#invCategory').value.trim()||'مشتريات'};
+    const isoDate=PlatformCore.parseInvoiceDateInput($('#invDate').value);
+    if(isoDate===null){ $('#invoiceStatus').textContent='التاريخ غير صحيح — اكتبه بصيغة يوم/شهر/سنة مثل 01/12/2026.'; return; }
+    const rec={label,amount,date:isoDate||new Date().toISOString().slice(0,10),category:$('#invCategory').value.trim()||'مشتريات'};
     const ded=PlatformCore.dedupeImportRecords([rec],'expenses',load('platform-expenses',[]));
     if(ded.duplicates.length){ $('#invoiceStatus').textContent='هذه الفاتورة مسجلة أصلًا بنفس البند والمبلغ والتاريخ — لم تُحفظ مرة ثانية.'; return; }
     save('platform-expenses',[...load('platform-expenses',[]),rec]);

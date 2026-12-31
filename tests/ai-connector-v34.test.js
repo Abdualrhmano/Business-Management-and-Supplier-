@@ -98,8 +98,8 @@ check('الواجهة والمسارات: ملفات، جلب نماذج، اخ�
   assert.ok(html.includes('عبر الوسيط الخلفي (Worker)'), 'الإنتاج الآمن عبر Worker');
   assert.ok(platformJs.includes("settings.provider === 'profile'"), 'callAI يستخدم الملف المفعّل');
   assert.ok(shopJs.includes("settings.provider === 'profile'"), 'المحل يستخدم الملف المفعّل');
-  assert.ok(html.includes('>v39<') && html.includes('إصدار v39') && html.includes('platform.css?v=v39'));
-  assert.ok(sw.includes('tawwar-shell-v39'));
+  assert.ok(html.includes('>v40<') && html.includes('إصدار v40') && html.includes('platform.css?v=v40'));
+  assert.ok(sw.includes('tawwar-shell-v40'));
 });
 
 // نقل مزيف: يحاكي مزودًا متوافقًا مع OpenAI لكل نوع مزود دون أي مفتاح حقيقي أو شبكة
