@@ -1130,6 +1130,23 @@
     const activeId = set.provider === 'own' ? ownProfile.id : orProfile.id;
     return { store: { version: 1, activeId, profiles }, keys, migrated: true };
   }
+  // مصدر حقيقة واحد للمسار النشط v35: settings.provider هو الحكم، وactiveId يختار الملف
+  // داخل مسار الملفات فقط. مصالحة مرة واحدة لحالة v34: الترحيل فعّل ملفًا مكافئًا للمسار
+  // القديم دون نقل provider، فظهر «المفعّل الآن» مع راديو قديم محدد. إن كان الملف النشط هو
+  // المكافئ المرحّل نفسه (OpenRouter بلا وسيط، أو النموذج الخاص) يصبح المسار «profile»؛
+  // وأي اختيار صريح لاحق يحمل pathVersion=35 فلا يُفرض عليه شيء بعدها.
+  function reconcileAiPath(settings, store) {
+    const set = normalizeModelSettings(settings || {});
+    const st = normalizeAiProfiles(store);
+    if (set.pathVersion >= 35 || !st.profiles.length) return { settings: set, changed: false };
+    const active = activeAiProfile(st);
+    const equivalent = active && (
+      (set.provider === 'openrouter' && active.id === 'legacy-openrouter' && !set.proxyUrl && set.openrouterMode !== 'proxy') ||
+      (set.provider === 'own' && active.id === 'legacy-own'));
+    if (equivalent) set.provider = 'profile';
+    set.pathVersion = 35;
+    return { settings: set, changed: true };
+  }
   function buildAiProfileRequest({ profile, body }) {
     const p = normalizeAiProfile(profile || {});
     const url = aiEndpoint(p.baseUrl, 'chat');
@@ -1158,6 +1175,7 @@
       proxyUrl: s(i.proxyUrl),
       claudeModel: s(i.claudeModel, CLAUDE_MODEL_SUGGESTIONS[0]),
       openrouterModel: s(i.openrouterModel, OPENROUTER_DEFAULT_MODEL),
+      pathVersion: Number(i.pathVersion) || 0,
     };
   }
   // ترحيل مرة واحدة بأمر المستخدم «استخدم OpenRouter»: إعدادات قديمة بلا علم الترحيل تصبح OpenRouter،
@@ -1625,7 +1643,7 @@
       crossedToLoss,recovered,priceForSameMargin,priceForSameProfit,message:parts.join(' ')};
   }
 
-  const api = { TOOLS, buildPrompt, templateResult, pricingMath, buildOpenRouterRequest, parseOpenRouterResponse, pricingCalc, MESSAGE_TEMPLATES, renderMessage, weeklyPlan, proInterestText, normalizeProject, allocateBudget, channelPlan, scoreSuppliers, decisionEngine, searchLinks, buildProjectReport, buildReportPolishRequest, dataConfidence, consistencyWarnings, productEconomics, healthScores, demandForecast, cashflow12, sensitivity, importShopData, validatePolishedReport, compareReportVersions, monteCarlo, productMixOptimization, priceElasticityTest, exponentialSmoothingForecast, reorderServiceLevel, restockPriority, diminishingReturnsAllocation, analyzeWeeklyLog, splitReportSections, seededRng, invNorm, proxyEndpoint, buildProxyRequest, parseProxyResponse, MODEL_PROVIDERS, CLAUDE_MODEL_SUGGESTIONS, OWN_MODEL_SUGGESTIONS, OPENROUTER_MODELS, OPENROUTER_DEFAULT_MODEL, normalizeModelSettings, applyOpenRouterDefault, openrouterModelChain, openrouterErrorHint, ownModelEndpoint, buildOwnModelRequest, parseModelList, modelErrorHint, AI_PROVIDERS, aiProviderById, validateAiBaseUrl, aiEndpoint, normalizeAiProfile, normalizeAiProfiles, activeAiProfile, migrateAiProfiles, buildAiProfileRequest, aiHttpErrorHint, SECTOR_PACKS, sectorPackFor, WIZARD_DEPTHS, wizardDepthPlan, hijriSeasonality, hijriMonthOf, makeVsBuy, encryptBackup, decryptBackup, BACKUP_FORMAT, parseDelimited, mapImportColumns, importFields, importTable, toCsv, productsCsvRows, weeklyCsvRows, reportCsvRows, tasksFromDecisions, taskAlerts, chartLineSvg, chartBarsSvg, trialSteps, trialExample, frictionSummary, feedbackText, normalizeSearchText, searchPlatform, keyboardShortcuts, cleanChannel, smartTaskAlerts, decisionCardData, dashboardSummary, compareScenarios, breakEvenAlert, SEARCH_DESTINATIONS, REPORT_SEARCH_SECTIONS };
+  const api = { TOOLS, buildPrompt, templateResult, pricingMath, buildOpenRouterRequest, parseOpenRouterResponse, pricingCalc, MESSAGE_TEMPLATES, renderMessage, weeklyPlan, proInterestText, normalizeProject, allocateBudget, channelPlan, scoreSuppliers, decisionEngine, searchLinks, buildProjectReport, buildReportPolishRequest, dataConfidence, consistencyWarnings, productEconomics, healthScores, demandForecast, cashflow12, sensitivity, importShopData, validatePolishedReport, compareReportVersions, monteCarlo, productMixOptimization, priceElasticityTest, exponentialSmoothingForecast, reorderServiceLevel, restockPriority, diminishingReturnsAllocation, analyzeWeeklyLog, splitReportSections, seededRng, invNorm, proxyEndpoint, buildProxyRequest, parseProxyResponse, MODEL_PROVIDERS, CLAUDE_MODEL_SUGGESTIONS, OWN_MODEL_SUGGESTIONS, OPENROUTER_MODELS, OPENROUTER_DEFAULT_MODEL, normalizeModelSettings, applyOpenRouterDefault, openrouterModelChain, openrouterErrorHint, ownModelEndpoint, buildOwnModelRequest, parseModelList, modelErrorHint, AI_PROVIDERS, aiProviderById, validateAiBaseUrl, aiEndpoint, normalizeAiProfile, normalizeAiProfiles, activeAiProfile, migrateAiProfiles, reconcileAiPath, buildAiProfileRequest, aiHttpErrorHint, SECTOR_PACKS, sectorPackFor, WIZARD_DEPTHS, wizardDepthPlan, hijriSeasonality, hijriMonthOf, makeVsBuy, encryptBackup, decryptBackup, BACKUP_FORMAT, parseDelimited, mapImportColumns, importFields, importTable, toCsv, productsCsvRows, weeklyCsvRows, reportCsvRows, tasksFromDecisions, taskAlerts, chartLineSvg, chartBarsSvg, trialSteps, trialExample, frictionSummary, feedbackText, normalizeSearchText, searchPlatform, keyboardShortcuts, cleanChannel, smartTaskAlerts, decisionCardData, dashboardSummary, compareScenarios, breakEvenAlert, SEARCH_DESTINATIONS, REPORT_SEARCH_SECTIONS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.PlatformCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);

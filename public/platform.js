@@ -9,8 +9,13 @@
     let saved = null;
     try { saved = JSON.parse(localStorage.getItem(MODEL_SETTINGS) || 'null'); } catch (_) {}
     // الافتراضي OpenRouter بأمر المستخدم؛ ترحيل مرة واحدة للإعدادات القديمة ثم يُحفظ العلم
-    const clean = PlatformCore.applyOpenRouterDefault(saved || {});
-    if (!saved || !saved.openrouterDefaultApplied) {
+    let clean = PlatformCore.applyOpenRouterDefault(saved || {});
+    // مصالحة v35 مرة واحدة: المسار النشط مصدره provider وحده (انظر reconcileAiPath)
+    let rawStore = null;
+    try { rawStore = JSON.parse(localStorage.getItem('platform-ai-profiles') || 'null'); } catch (_) {}
+    const rec = PlatformCore.reconcileAiPath(clean, rawStore);
+    clean = rec.settings;
+    if (!saved || !saved.openrouterDefaultApplied || rec.changed) {
       try { localStorage.setItem(MODEL_SETTINGS, JSON.stringify(clean)); } catch (_) {}
     }
     return clean;
@@ -33,6 +38,9 @@
       });
       store = mig.store;
       keys = { ...mig.keys, ...keys };
+      // ترحيل جديد: الملف المكافئ المفعّل هو المسار النشط نفسه فلا تناقض من أول فتح
+      const rec = PlatformCore.reconcileAiPath(loadModelSettings(), store);
+      if (rec.changed) { try { localStorage.setItem(MODEL_SETTINGS, JSON.stringify(rec.settings)); } catch (_) {} }
       try {
         localStorage.setItem(PROFILE_STORE, JSON.stringify(store));
         localStorage.setItem(PROFILE_KEYS, JSON.stringify(keys));
@@ -1697,7 +1705,7 @@
         if(!hadController || sessionStorage.getItem('tawwar-sw-reloaded')) return;
         sessionStorage.setItem('tawwar-sw-reloaded','1'); location.reload();
       });
-      navigator.serviceWorker.register('sw.js?v=v34',{updateViaCache:'none'}).then(reg=>{
+      navigator.serviceWorker.register('sw.js?v=v35',{updateViaCache:'none'}).then(reg=>{
         reg.update().catch(()=>{});
         reg.addEventListener('updatefound',()=>{ const sw=reg.installing; if(!sw) return;
           sw.addEventListener('statechange',()=>{ if(sw.state==='installed' && navigator.serviceWorker.controller){
@@ -1731,15 +1739,20 @@
     const provider = (form.querySelector('input[name="modelProvider"]:checked') || {}).value || 'local';
     const openrouterMode = (form.querySelector('input[name="openrouterMode"]:checked') || {}).value || 'auto';
     return PlatformCore.normalizeModelSettings({
-      provider, openrouterMode, openrouterDefaultApplied: true,
+      provider, openrouterMode, openrouterDefaultApplied: true, pathVersion: 35,
       ownBaseUrl: $('#ownBaseUrl').value, ownModel: $('#ownModel').value,
       proxyUrl: $('#proxyUrl').value, claudeModel: $('#claudeModel').value, openrouterModel: $('#openrouterModel').value,
     });
   }
   fill(window.TawwarModelSettings.load());
+  // اختيار أي مسار ينعكس فورًا: يُحفظ provider (مصدر الحقيقة الواحد) وتتحدث كل المؤشرات
   form.querySelectorAll('input[name="modelProvider"]').forEach(r => r.addEventListener('change', () => {
-    if (badge) badge.textContent = labels[collect().provider];
-    status.textContent = 'اخترت «' + labels[collect().provider] + '» — احفظ الإعدادات لتفعيله في كل الأدوات.';
+    const saved = window.TawwarModelSettings.save(collect());
+    fill(saved); renderProfiles();
+    status.className = 'note ok';
+    status.textContent = saved.provider === 'profile' && !PlatformCore.activeAiProfile(window.TawwarModelSettings.loadProfiles().store)
+      ? 'مسار ملفات الربط مفعّل لكن لا ملف بعد — أضف ملفًا فوق وفعّله، والقالب المحلي بديل عند أي توليد.'
+      : 'اتفعّل مسار «' + labels[saved.provider] + '» فورًا في كل الأدوات. عدّل الحقول ثم احفظ الإعدادات لتثبيت تعديلاتها.';
   }));
   const presets = {
     ollama: ['http://localhost:11434/v1', 'qwen2.5:3b'],
@@ -1750,9 +1763,7 @@
     btn.onclick = () => {
       const [url, model] = presets[btn.dataset.ownPreset] || presets.ollama;
       $('#ownBaseUrl').value = url; if (!$('#ownModel').value.trim()) $('#ownModel').value = model;
-      form.querySelector('input[name="modelProvider"][value="own"]').checked = true;
-      if (badge) badge.textContent = labels.own;
-      status.textContent = 'اتعبّى مثال ' + btn.textContent.replace('مثال ', '') + ' — عدّل اسم النموذج لما عندك فعلًا ثم اختبر الاتصال واحفظ.';
+      status.textContent = 'اتعبّى مثال ' + btn.textContent.replace('مثال ', '') + ' — عدّل اسم النموذج لما عندك فعلًا، ثم اختر راديو «نموذجي الخاص» لتفعيل المسار فورًا أو احفظ الإعدادات.';
     };
   });
   form.addEventListener('submit', e => {
@@ -1821,11 +1832,15 @@
     const { store, keys } = window.TawwarModelSettings.loadProfiles();
     const list = $('#aiProfileList'); list.textContent = '';
     if (!store.profiles.length) { list.textContent = 'لا ملفات بعد — اختر مزودًا جاهزًا فوق واحفظ أول ملف.'; return; }
+    const profilePathActive = window.TawwarModelSettings.load().provider === 'profile';
     store.profiles.forEach(p => {
+      const isActive = profilePathActive && p.id === store.activeId;
       const item = document.createElement('div');
-      item.className = 'ai-profile-item' + (p.id === store.activeId ? ' active' : '');
+      item.className = 'ai-profile-item' + (isActive ? ' active' : '');
       const meta = document.createElement('div'); meta.className = 'ai-profile-meta';
-      const title = document.createElement('strong'); title.textContent = p.name + (p.id === store.activeId ? ' — المفعّل الآن' : '');
+      const title = document.createElement('strong');
+      title.textContent = p.name + (isActive ? ' — المفعّل الآن'
+        : (p.id === store.activeId ? ' — المختار عند تفعيل مسار الملفات' : ''));
       const sub = document.createElement('div'); sub.className = 'note';
       sub.textContent = PlatformCore.aiProviderById(p.provider).label + ' · ' + (p.model || 'بلا نموذج') + ' · ' + p.baseUrl + ' · ' + (keys[p.id] ? 'مفتاح محفوظ على الجهاز' : 'بلا مفتاح');
       meta.append(title, sub);
@@ -1859,6 +1874,10 @@
     if (store.activeId === id) store.activeId = store.profiles[0] ? store.profiles[0].id : '';
     window.TawwarModelSettings.saveProfiles(store, keys);
     if (editingId === id) setDraft(null, '');
+    // لا ملفات وبقي مسار الملفات مفعّلًا: ارجع للقالب المحلي حتى لا يشير النشط لفراغ
+    if (!store.profiles.length && window.TawwarModelSettings.load().provider === 'profile') {
+      fill(window.TawwarModelSettings.save({ ...collect(), provider: 'local' }));
+    }
     renderProfiles();
     pStatus.className = 'note ok';
     pStatus.textContent = 'اتحذف ملف «' + (gone ? gone.name : '') + '» ومفتاحه من جهازك.';
@@ -1876,7 +1895,6 @@
       $('#profileBaseUrl').value = preset.baseUrl;
       if (!$('#profileName').value.trim()) $('#profileName').value = preset.label + ' بتاعي';
       if (preset.modelHint && !$('#profileModel').value.trim()) $('#profileModel').value = preset.modelHint;
-      form.querySelector('input[name="modelProvider"][value="profile"]').checked = true;
       providerNote();
       pStatus.className = 'note';
       pStatus.textContent = 'اتعبّى عنوان ' + preset.label + ' الرسمي — الصق مفتاحك بنفسك، اجلب النماذج أو اكتب اسم النموذج، اختبر الاتصال، ثم احفظ وفعّل.';
