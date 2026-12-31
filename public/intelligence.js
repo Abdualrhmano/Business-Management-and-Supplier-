@@ -59,6 +59,7 @@
       lines.push('احتمال شهر خاسر: ' + pct(s.lossProbability) + (s.lossProbability > 0.35 ? ' — مرتفع؛ راجع السعر أو التكلفة قبل التوسع.' : s.lossProbability > 0.15 ? ' — موجود لكنه قابل للإدارة بنقد احتياطي.' : ' — منخفض نسبيًا.'));
     if (s.cashNegativeProbability != null)
       lines.push('احتمال نقد سالب خلال الشهر: ' + pct(s.cashNegativeProbability) + (s.cashNegativeProbability > 0.2 ? ' — خطر سيولة حقيقي؛ خفف المخزون أو أجّل صرفًا.' : s.cashNegativeProbability > 0.05 ? ' — خطر سيولة يستحق احتياطيًا ومراقبة.' : ' — ضمن حدود آمنة غالبًا.'));
+    goalOutlook(summary).rows.slice(0, 2).forEach(r => lines.push(r.label + ': ' + r.value + ' — ' + r.detail));
     const conf = confidenceGrade(s, meta);
     const lossTxt = s.lossProbability != null ? 'احتمال خسارة ' + pct(s.lossProbability) : null;
     const cashTxt = s.cashNegativeProbability != null ? 'احتمال نقد سالب ' + pct(s.cashNegativeProbability) : null;
@@ -72,6 +73,33 @@
           ? 'الحكم: الخطة قابلة للتنفيذ بحذر وباحتياطي نقدي' + (bothTxt ? ' (' + bothTxt + ')' : '') + '.'
           : 'الحكم: الخطة متماسكة إحصائيًا — نفّذ وراقب الفعلي أسبوعيًا' + (bothTxt ? ' (' + bothTxt + ')' : '') + '.';
     return { lines, verdict, confidence: conf };
+  }
+
+  /* هدف المستخدم واسترداد رأس المال وتتابع النقد (v47): أرقام المحرك كما هي،
+     احتمالاتها نسبة مئوية 0-100، والشرح لا يضيف رقمًا من عنده. */
+  function goalOutlook(summary) {
+    const s = summary || {};
+    const rows = [];
+    if (s.goal && s.goal.probabilityPercent != null)
+      rows.push({ id: 'goal', label: 'احتمال بلوغ هدفك الشهري (' + fmt(s.goal.targetMonthlyNet) + ' ج.م)',
+        value: r2(s.goal.probabilityPercent) + '%',
+        detail: 'ومع بقاء النقد عند حدّك أو فوقه في السيناريو نفسه: ' + r2(s.goal.jointWithCashSafePercent) + '% — الفرق بين الرقمين هو ثمن السيولة.' });
+    if (s.jointProfitCashSafePercent != null)
+      rows.push({ id: 'joint', label: 'احتمال ربح وسيولة آمنة معًا', value: r2(s.jointProfitCashSafePercent) + '%',
+        detail: 'متوسط صافي غير سالب وأدنى نقد عند حدّك أو فوقه في السيناريو نفسه — لا يكفي أن ينجح كلٌّ وحده.' });
+    if (s.capitalRecovery)
+      rows.push({ id: 'recovery', label: 'استرداد رأس المال خلال ٦ أشهر', value: r2(s.capitalRecovery.byMonth6Percent) + '%',
+        detail: 'خلال ٣ أشهر ' + r2(s.capitalRecovery.byMonth3Percent) + '%، وخلال ١٢ شهرًا ' + r2(s.capitalRecovery.byMonth12Percent) +
+          '%، ولم يسترد خلال السنة ' + r2(s.capitalRecovery.notRecoveredPercent) + '%' +
+          (s.capitalRecovery.medianMonth ? '، والوسيط شهر ' + s.capitalRecovery.medianMonth + '.' : '، وأقل من النصف يسترد خلال السنة فلا وسيط داخلها.') });
+    if (s.negativeCashStreak)
+      rows.push({ id: 'streak', label: 'احتمال شهرين متتاليين تحت حد النقد', value: r2(s.negativeCashStreak.probAtLeast2Percent) + '%',
+        detail: 'وثلاثة متتالية ' + r2(s.negativeCashStreak.probAtLeast3Percent) + '% — التتابع أخطر من شهر منفرد لأن الالتزامات تتراكم.' });
+    if (s.worstMonthNet && s.worstMonthNet.p50 != null)
+      rows.push({ id: 'worstMonth', label: 'أسوأ شهر منفرد (وسيط الاحتمالات)', value: fmt(s.worstMonthNet.p50) + ' ج.م',
+        detail: 'وفي أسوأ 5% من السنوات ينزل أسوأ شهر إلى ' + fmt(s.worstMonthNet.p5) + ' ج.م — جهّز نقدك لهذا الشهر لا للمتوسط.' });
+    return { rows, hasGoal: !!(s.goal && s.goal.probabilityPercent != null),
+      note: 'كلها من سيناريوهات المحاكاة نفسها وافتراضاتها المعلنة، لا وعد نتيجة.' };
   }
 
   /* ---------- 2) حساسية ماذا-لو (تورنادو) من فروق صافي متوقع ---------- */
@@ -137,6 +165,10 @@
     if (s.lossProbability != null && s.lossProbability > 0.25)
       add('٣٠ يومًا', 'خفّض احتمال الشهر الخاسر تحت 25%', 'الاحتمال الحالي ' + pct(s.lossProbability) + ' — راجع أكبر عامل حساسية وعالجه قبل أي توسع.',
         'إعادة محاكاة باحتمال خسارة أقل');
+    if (i.summary && i.summary.goal && i.summary.goal.probabilityPercent != null && i.summary.goal.probabilityPercent < 50)
+      add('٣٠ يومًا', 'هدفك الشهري أبعد من الاحتمال الأوسط — راجعه أو حرّك رافعة',
+        'احتمال بلوغ ' + fmt(i.summary.goal.targetMonthlyNet) + ' ج.م هو ' + r2(i.summary.goal.probabilityPercent) + '% فقط، ومع سيولة آمنة ' + r2(i.summary.goal.jointWithCashSafePercent) + '% — إما هدف مرحلي أصغر أو تغيير سعر/تكلفة/طلب يرفع الاحتمال.',
+        'إعادة تحليل باحتمال هدف فوق 50% أو هدف مرحلي معتمد');
     add('٣٠ يومًا', 'سجّل فعليّك أسبوعيًا وقارنه بالخطة', 'المعايرة من أسابيع حقيقية ترفع ثقة النموذج وتكشف الانحراف بدري.',
       '٤ تسجيلات أسبوعية مكتملة');
     if (best && best.marketing != null && cur.marketing != null && Math.abs(best.marketing - cur.marketing) > 0.2 * Math.max(1, cur.marketing))
@@ -308,7 +340,7 @@
     return { delta, netEstimate: r2(num(s.netP50) + delta), lossEstimatePercent: loss,
       note: 'تقدير حساسية فوري بإزاحة توزيع آخر تحليل، لا إعادة محاكاة كاملة — اضغط «حلّل قراري الآن» بعد اعتماد تغيير فعلي.' };
   }
-  const api = { reserveTarget, inputGuard, confidenceGrade, explainProbability, tornadoSensitivity, tornadoRange, actionPlan, compareScenarios, riskAlerts, decisionMemo, whatIfEstimate, fmt, fmtSigned, pct };
+  const api = { reserveTarget, inputGuard, confidenceGrade, explainProbability, goalOutlook, tornadoSensitivity, tornadoRange, actionPlan, compareScenarios, riskAlerts, decisionMemo, whatIfEstimate, fmt, fmtSigned, pct };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.DecisionIntelligence = api;
 
@@ -322,11 +354,13 @@
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };
   const SCEN_KEY = 'platform-scenarios-v1';
   let lastSummary = null, lastMeta = null, lastTornado = null;
+  const GOAL_KEY = 'platform-goal-net-v1';
+  function goalValue() { const el = $('#intelGoalInput'); const v = el ? el.value : load(GOAL_KEY, ''); return v === '' || v == null || !Number.isFinite(Number(v)) ? null : Number(v); }
 
   function ensureSim() {
     if (root.SimEngine) return Promise.resolve(true);
     return new Promise(res => {
-      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v46';
+      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v47';
       sc.onload = () => res(!!root.SimEngine); sc.onerror = () => res(false);
       document.head.appendChild(sc);
     });
@@ -375,6 +409,18 @@
     const memoBtn = $('#intelMemoBtn'); if (memoBtn) memoBtn.disabled = false;
     box.dataset.alerts = JSON.stringify(alerts || []);
   }
+  function renderGoal() {
+    const box = $('#intelGoal'); if (!box) return;
+    const out = goalOutlook(lastSummary || {});
+    if (!lastSummary) {
+      box.innerHTML = '<div class="empty-state"><b>لا تحليل بعد</b><p>اكتب هدف صافي شهري (اختياري) ثم حلّل: سنحسب احتمال بلوغه، واحتمال الربح والسيولة الآمنة معًا، واسترداد رأس المال، وتتابع أشهر النقد تحت الحد.</p></div>';
+      return;
+    }
+    box.innerHTML = (out.hasGoal ? '' : '<p class="note">لم تكتب هدفًا شهريًا بعد — اكتبه فوق ثم «حلّل قراري الآن» لحساب احتمال بلوغه. بقية الأرقام من تحليلك الحالي:</p>') +
+      '<div class="intel-goal-stats">' + out.rows.map(r =>
+        '<article class="intel-goal-stat"><span>' + esc(r.label) + '</span><b>' + esc(r.value) + '</b><small>' + esc(r.detail) + '</small></article>').join('') +
+      '</div><p class="note">' + esc(out.note) + '</p>';
+  }
   async function runIntel() {
     const status = $('#intelStatus'), out = $('#intelExplain'), tor = $('#intelTornado');
     if (!status || !out) return;
@@ -388,13 +434,13 @@
         ? 'لا نموذج مشروع بعد: املأ تقرير المشروع أولًا ثم ارجع هنا — الشرح يحتاج أرقامك الحقيقية.'
         : 'تعذّر تحميل محرك المحاكاة — حدّث الصفحة وحاول مجددًا.';
       out.innerHTML = '<div class="empty-state"><b>لا نتيجة بعد</b><p>' + esc(status.textContent) + '</p><a class="btn btn-primary btn-small" href="#/report">افتح تقرير المشروع</a></div>';
-      renderGuard(); renderAlerts(); renderScenarios(); renderPlan([]);
+      renderGuard(); renderAlerts(); renderScenarios(); renderPlan([]); renderGoal();
       return;
     }
     try {
       const E = root.SimEngine;
       const plan = E.currentPlan(p);
-      const adv = E.advancedProbability(p, plan, null, { trials: 100000, weeklyEntries: weekly() });
+      const adv = E.advancedProbability(p, plan, null, { trials: 100000, weeklyEntries: weekly(), goalMonthlyNet: goalValue() });
       lastSummary = adv.summary;
       const known = Object.values(p).filter(v => v !== '' && v != null && v !== 'مش عارف').length;
       lastMeta = { trials: adv.trials, weeklyObservations: (adv.calibration.observations && adv.calibration.observations.weeks) || 0, knownFields: known, totalFields: Math.max(known, 12) };
@@ -442,7 +488,7 @@
         ['price','demand','cost'].forEach(id => { const el = $('#intelWi-' + id); if (el) el.addEventListener('input', wiUpdate); });
         wiUpdate();
       }
-      renderGuard(); const alerts = renderAlerts(); renderScenarios(); renderPlan(alerts);
+      renderGuard(); const alerts = renderAlerts(); renderScenarios(); renderPlan(alerts); renderGoal();
       const saveBtn = $('#intelSaveScenBtn'); if (saveBtn) saveBtn.disabled = false;
     } catch (e) {
       status.className = 'note intel-error';
@@ -484,7 +530,17 @@
       try { await navigator.clipboard.writeText(memo); $('#intelStatus').textContent = 'اتنسخت مذكرة القرار — الصقها في واتساب أو مستند.'; }
       catch (_) { $('#intelStatus').textContent = 'النسخ غير متاح هنا — استخدم زر تنزيل المذكرة.'; }
     });
-    renderGuard(); renderAlerts(); renderScenarios(); renderPlan(renderAlerts());
+    const goalEl = $('#intelGoalInput');
+    if (goalEl) {
+      const savedGoal = load(GOAL_KEY, '');
+      if (savedGoal !== '' && savedGoal != null) goalEl.value = savedGoal;
+      goalEl.addEventListener('change', () => {
+        save(GOAL_KEY, goalEl.value);
+        const st = $('#intelStatus');
+        if (st) st.textContent = goalEl.value === '' ? 'اتمسح الهدف الشهري — حلّل من جديد لتحديث الأرقام.' : 'اتحفظ هدفك الشهري على جهازك — اضغط «حلّل قراري الآن» لحساب احتمال بلوغه.';
+      });
+    }
+    renderGuard(); renderAlerts(); renderScenarios(); renderPlan(renderAlerts()); renderGoal();
     let autoRan = false;
     const maybeAutoRun = () => {
       if (autoRan || location.hash !== '#/intelligence') return;

@@ -267,7 +267,8 @@
       p, d, corr, scale, monthlyFactors, hijriApplied: !!hijri || Array.isArray(o.monthlyFactors),
       hijriEvents: hijri ? hijri.rows.filter(r => r.event).map(r => ({ month: r.month, gregorian: r.gregorian, hijriName: r.hijriName, event: r.event, factor: r.factor })) : [],
       light: !!o.light,
-      light: !!o.light,
+      goalMonthlyNet: (o.goalMonthlyNet != null && o.goalMonthlyNet !== '' && Number.isFinite(Number(o.goalMonthlyNet)))
+        ? clamp(Number(o.goalMonthlyNet), -1e9, 1e9) : null,
       sampler: ['random','halton','sobol'].includes(o.sampler) ? o.sampler : model.advanced.sampler,
       tail: o.tail ? { enabled: o.tail.enabled !== false, strength: clamp(Number(o.tail.strength == null ? model.advanced.tail.strength : o.tail.strength), 0, 1.5), threshold: clamp(Number(o.tail.threshold == null ? model.advanced.tail.threshold : o.tail.threshold), 0.2, 3) } : model.advanced.tail,
       calibration,
@@ -298,6 +299,7 @@
       holdingRate: p.holdingRatePercent / 1200, fxExposure: ctx.model.constraints.fxExposurePercent / 100,
       cashFloor: ctx.model.constraints.cashFloor, feeRate: ctx.feeRate,
       currentStock: p.currentStock, capital: p.capital, competitorOn: S.competitor > 0,
+      goalMonthlyNet: ctx.goalMonthlyNet,
       sDemand: S.demand / 100, sCost: S.cost / 100, sFx: S.fx / 100, sSeason: S.season / 100,
       sComp: S.competitor / 100, sOut: S.outage / 100, sShip: S.shipDelay / 100, sAd: S.ad / 100,
       sRet: S.returns, sDelay: S.delay / 100, sPrice: S.price / 100, sLiq: S.liquidity / 100,
@@ -326,6 +328,11 @@
       halfThreshold: Infinity,
       light: !!ctx.light, trackMonthly: !ctx.light, trackCauses: !ctx.light,
       losingCount: 0, causeCounts: new Float64Array(CAUSE_DEFS.length), causeScoreSums: new Float64Array(CAUSE_DEFS.length),
+      // v47: هدف المستخدم والنجاح المشترك واسترداد رأس المال وتتابع النقد تحت الحد وأسوأ شهر
+      goalHits: 0, goalJointHits: 0, profitCashSafeHits: 0,
+      recoveryCounts: new Float64Array(14), // 1..12 شهر الاسترداد، 13 = لم يسترد خلال 12 شهرًا
+      streakCounts: new Float64Array(13), // أطول تتابع أشهر نقد تحت الحد 0..12
+      worstMonth: createStreamingStats(-8 * scale, 8 * scale, 800),
     };
   }
   // تقييم سيناريو واحد (12 شهرًا) بإشارة صدمة sign=+1 أو −1 (antithetic)
@@ -351,6 +358,7 @@
     const mNet = agg.mNet, mCash = agg.mCash, mSales = agg.mSales, mDemand = agg.mDemand,
       mStockouts = agg.mStockouts, mCashNeg = agg.mCashNeg, mN = agg.mN;
     let salesTot = 0, demandTot = 0, lostTot = 0, stockoutMonths = 0, cashNegMonths = 0;
+    let recoveryMonth = 0, negStreak = 0, maxNegStreak = 0, worstMonthNet = Infinity;
     for (let m = 0; m < 12; m++) {
       const base = 1 + m * 13;
       const zM = sign * z[base];
@@ -425,6 +433,9 @@
       cash += cashIn - purchaseCost - orderFee - marketingSpend - fixedMonthly - sales * unitVar - holding;
       if (cash < minCash) minCash = cash;
       if (cash < 0) cashNegMonths++;
+      if (accrualNet < worstMonthNet) worstMonthNet = accrualNet;
+      if (!recoveryMonth && F.capital > 0 && cash >= F.capital) recoveryMonth = m + 1;
+      if (cash < cashFloor) { negStreak++; if (negStreak > maxNegStreak) maxNegStreak = negStreak; } else negStreak = 0;
       if (trackMonthly) {
         mNet[m] += accrualNet; mCash[m] += cash; mSales[m] += sales; mDemand[m] += demand; mN[m]++;
         if (stockout) mStockouts[m]++;
@@ -438,6 +449,14 @@
       if (F.sampler === 'halton' ? agg.n < agg.halfThreshold : ((agg.n >> 1) & 1) === 0) agg.half1.add(avgNet); else agg.half2.add(avgNet);
     }
     agg.n++; agg.net.add(avgNet); agg.cash.add(cash); agg.minCash.add(minCash);
+    agg.worstMonth.add(worstMonthNet === Infinity ? avgNet : worstMonthNet);
+    agg.recoveryCounts[recoveryMonth || 13]++;
+    agg.streakCounts[maxNegStreak]++;
+    if (avgNet >= 0 && minCash >= cashFloor) agg.profitCashSafeHits++;
+    if (F.goalMonthlyNet != null && avgNet >= F.goalMonthlyNet) {
+      agg.goalHits++;
+      if (minCash >= cashFloor) agg.goalJointHits++;
+    }
     if (avgNet < 0) agg.losses++;
     if (minCash < cashFloor) agg.cashNeg++;
     if (trackCauses && (avgNet < 0 || minCash < cashFloor)) {
@@ -467,6 +486,34 @@
       monthlyCashNegativeRate: agg.months ? r2(agg.cashNegMonths / agg.months * 100) : null,
       expectedNegativeCashMonths: n ? r2(agg.cashNegMonths / n) : null,
       minCashP10: agg.minCash.percentile(0.1), minCashP50: agg.minCash.percentile(0.5),
+      // v47: احتمالات قرار لا مئويات فقط — كلها نسب مئوية 0-100 من نفس السيناريوهات
+      goal: ctx.goalMonthlyNet == null ? null : (() => {
+        const gp = n ? agg.goalHits / n : 0, gj = n ? agg.goalJointHits / n : 0;
+        return { targetMonthlyNet: r2(ctx.goalMonthlyNet),
+          probabilityPercent: r2(gp * 100), ci95: ci(gp),
+          jointWithCashSafePercent: r2(gj * 100), jointCi95: ci(gj),
+          note: 'احتمال أن يبلغ متوسط صافيك الشهري هدفك أو يتجاوزه خلال سنة المحاكاة؛ والمشترك يضيف بقاء أدنى نقد عند حدّك أو فوقه في السيناريو نفسه.' };
+      })(),
+      jointProfitCashSafePercent: n ? r2(agg.profitCashSafeHits / n * 100) : null,
+      capitalRecovery: ctx.p.capital > 0 ? (() => {
+        const cum = m => { let a = 0; for (let i = 1; i <= m; i++) a += agg.recoveryCounts[i]; return n ? r2(a / n * 100) : null; };
+        let medianMonth = null, acc = 0;
+        for (let i = 1; i <= 12; i++) { acc += agg.recoveryCounts[i]; if (n && acc / n >= 0.5) { medianMonth = i; break; } }
+        return { byMonth3Percent: cum(3), byMonth6Percent: cum(6), byMonth12Percent: cum(12),
+          notRecoveredPercent: n ? r2(agg.recoveryCounts[13] / n * 100) : null, medianMonth,
+          distributionPercent: Array.from({ length: 13 }, (_, i) => n ? r2(agg.recoveryCounts[i + 1] / n * 100) : null),
+          note: 'الاسترداد = أول نهاية شهر يعود فيها النقد إلى رأس مالك الابتدائي أو فوقه بعد مشتريات البداية؛ «لم يسترد» يعني لم يحدث خلال 12 شهرًا، لا أنه لن يحدث أبدًا.' };
+      })() : null,
+      negativeCashStreak: (() => {
+        const atLeast = k => { let a = 0; for (let i = k; i <= 12; i++) a += agg.streakCounts[i]; return n ? r2(a / n * 100) : null; };
+        let meanMax = 0, acc = 0, p90 = null;
+        for (let i = 0; i <= 12; i++) { meanMax += i * agg.streakCounts[i]; acc += agg.streakCounts[i]; if (p90 == null && n && acc / n >= 0.9) p90 = i; }
+        return { probAtLeast2Percent: atLeast(2), probAtLeast3Percent: atLeast(3),
+          meanMaxStreakMonths: n ? r2(meanMax / n) : null, p90MaxStreakMonths: p90,
+          note: 'أطول تتابع أشهر متصلة ينتهي نقدها تحت حدّك الصلب داخل السنة الواحدة — التتابع أخطر من شهر منفرد لأن الالتزامات تتراكم.' };
+      })(),
+      worstMonthNet: { p5: agg.worstMonth.percentile(0.05), p50: agg.worstMonth.percentile(0.5),
+        note: 'أسوأ شهر منفرد داخل السنة (صافي استحقاقي)، لا متوسط السنة — يريك حدة أسوأ شهر قد تواجهه.' },
       monthlyFactors: ctx.monthlyFactors.map(x => r2(x)), hijriApplied: ctx.hijriApplied, hijriEvents: ctx.hijriEvents,
       stockoutMonthRate: agg.months ? r2(agg.stockoutMonths / agg.months * 100) : null,
       fillRate: agg.demand > 0 ? r2(agg.sales / agg.demand * 100) : null,
@@ -1250,12 +1297,16 @@
     const o = opts || {};
     const trials = o.trials || 100000, seed = o.seed == null ? 42 : o.seed;
     const calibration = calibrateFromWeekly(p, o.weeklyEntries || [], model);
-    const base = runSimulation(p, plan, { trials, seed, model, sampler: o.sampler, weeklyEntries: o.weeklyEntries });
+    const base = runSimulation(p, plan, { trials, seed, model, sampler: o.sampler, weeklyEntries: o.weeklyEntries, goalMonthlyNet: o.goalMonthlyNet });
     return {
       trials, seed, sampler: base.sampler, convergence: base.convergence,
       summary: { netP5: base.netP5, netP50: base.netP50, netP95: base.netP95, netCvar5: base.netCvar5,
         lossProbability: base.lossProbability, cashNegativeProbability: base.cashNegativeProbability,
-        minCashP10: base.minCashP10, minCashP50: base.minCashP50, cashP5: base.cashP5, cashP10: base.cashP10 },
+        minCashP10: base.minCashP10, minCashP50: base.minCashP50, cashP5: base.cashP5, cashP10: base.cashP10,
+        netP10: base.netP10, netP90: base.netP90, goal: base.goal,
+        jointProfitCashSafePercent: base.jointProfitCashSafePercent,
+        capitalRecovery: base.capitalRecovery, negativeCashStreak: base.negativeCashStreak,
+        worstMonthNet: base.worstMonthNet },
       losingPatterns: base.losingPatterns,
       calibration: { applied: calibration.applied, observations: calibration.observations,
         demand: calibration.demand, cost: calibration.cost, returns: calibration.returns, note: calibration.note },

@@ -1773,3 +1773,12 @@ html[data-theme="light"][data-a11y-contrast="high"]{--tabbar-fade:#fff}
 /* الشريط عنصر شبكة بـz-index:30 فكان التدرّج (z:2) تحته لا يغطي نصًا؛
    فوقه الآن، والسهمان في ممرّين خارج منطقة التدرّج فلا يغطيهما. */
 .tabbar-wrap::before,.tabbar-wrap::after{z-index:31}
+
+/* ===== v47: هدف المستخدم واسترداد رأس المال ===== */
+.intel-grid>.intel-goal-panel{grid-column:1/-1}
+.intel-goal-label{display:block;max-width:360px;margin-bottom:12px}
+.intel-goal-label input{width:100%;min-height:var(--control-h,52px);margin-top:5px}
+.intel-goal-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.intel-goal-stat{display:flex;flex-direction:column;gap:4px;padding:14px;border:1px solid var(--border,rgba(148,163,184,.35));border-radius:14px;min-width:0}
+.intel-goal-stat b{font-size:1.35rem;line-height:1.2}
+.intel-goal-stat small{line-height:1.6}
