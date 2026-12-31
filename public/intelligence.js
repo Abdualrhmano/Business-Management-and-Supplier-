@@ -12,6 +12,18 @@
   // وpct تنسّق كسرًا 0-1 (حصص حساسية ونسب تنبيهات) — لا تخلط بينهما.
   const prob01 = n => { if (n == null || !Number.isFinite(Number(n))) return null; return clamp(Number(n) / 100, 0, 1); };
   const pct = n => { if (n == null || !Number.isFinite(Number(n))) return '—'; return r2(Number(n) * 100) + '%'; };
+  // رقم موقّع بصيغة موحدة: الإشارة ملتصقة بالرقم دائمًا، والصفر بلا إشارة.
+  // لا تفترض أن الطرف الأعلى موجب: التسويق والمخزون عكسيان (+٨٧ عند -10%
+  // و-٨٧ عند +10%) فكانت «+» الثابتة تنتج «+-٨٧» الملتبسة في RTL.
+  const fmtSigned = n => {
+    if (n == null || !Number.isFinite(Number(n))) return '—';
+    const v = Number(n);
+    if (Math.round(v) === 0) return fmt(0);
+    return (v > 0 ? '+' : '') + fmt(v);
+  };
+  // مدى حساسية مرتّب من الأصغر للأكبر مهما كان اتجاه العامل
+  const tornadoRange = r => fmtSigned(Math.min(num(r.lowDelta), num(r.highDelta))) +
+    ' … ' + fmtSigned(Math.max(num(r.lowDelta), num(r.highDelta)));
 
   /* ---------- 1) شرح الاحتمالات بلغة بسيطة + درجة ثقة ---------- */
   function confidenceGrade(summary, meta) {
@@ -259,7 +271,7 @@
     if (i.tornado && i.tornado.rows && i.tornado.rows.length) {
       L.push('');
       L.push('## أقوى عوامل الحساسية');
-      i.tornado.rows.slice(0, 4).forEach(r => L.push('- ' + r.label + ': أثر ±10% بين ' + fmt(r.lowDelta) + ' و' + fmt(r.highDelta) + ' ج.م شهريًا'));
+      i.tornado.rows.slice(0, 4).forEach(r => L.push('- ' + r.label + ': أثر ±10% بين ' + tornadoRange(r) + ' ج.م شهريًا'));
     }
     L.push('');
     L.push('## خطة العمل');
@@ -296,7 +308,7 @@
     return { delta, netEstimate: r2(num(s.netP50) + delta), lossEstimatePercent: loss,
       note: 'تقدير حساسية فوري بإزاحة توزيع آخر تحليل، لا إعادة محاكاة كاملة — اضغط «حلّل قراري الآن» بعد اعتماد تغيير فعلي.' };
   }
-  const api = { reserveTarget, inputGuard, confidenceGrade, explainProbability, tornadoSensitivity, actionPlan, compareScenarios, riskAlerts, decisionMemo, whatIfEstimate, fmt, pct };
+  const api = { reserveTarget, inputGuard, confidenceGrade, explainProbability, tornadoSensitivity, tornadoRange, actionPlan, compareScenarios, riskAlerts, decisionMemo, whatIfEstimate, fmt, fmtSigned, pct };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.DecisionIntelligence = api;
 
@@ -304,6 +316,8 @@
   if (typeof document === 'undefined') return;
   const $ = s => document.querySelector(s);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  // عزل اتجاه الرقم الموقّع حتى لا تنفصل إشارته أو تنعكس في نص RTL
+  const signedHtml = n => '<span class="signed-num" dir="ltr">' + esc(fmtSigned(n)) + '</span>';
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v == null ? d : v; } catch (_) { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };
   const SCEN_KEY = 'platform-scenarios-v1';
@@ -312,7 +326,7 @@
   function ensureSim() {
     if (root.SimEngine) return Promise.resolve(true);
     return new Promise(res => {
-      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v43';
+      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v44';
       sc.onload = () => res(!!root.SimEngine); sc.onerror = () => res(false);
       document.head.appendChild(sc);
     });
@@ -405,7 +419,7 @@
           ? '<figure class="chart-card">' + root.PlatformCore.chartBarsSvg(lastTornado.rows.map(r => ({ label: r.label, value: Math.round(r.swing), color: '#22d3ee' })), { title: 'مدى تأرجح الصافي عند ±10%', unit: 'ج.م', legend: [{ label: 'مدى التأرجح', color: '#22d3ee' }] }) + '</figure>'
           : '';
         tor.innerHTML = '<p class="note">' + esc(lastTornado.note) + '</p>' + swingChart + lastTornado.rows.map(r =>
-          '<div class="tornado-row"><span>' + esc(r.label) + '</span><span class="tornado-bar" aria-hidden="true"><i style="width:' + Math.round(r.swing / max * 100) + '%"></i></span><b>' + fmt(r.lowDelta) + ' … +' + fmt(r.highDelta) + ' ج.م</b></div>').join('') +
+          '<div class="tornado-row"><span>' + esc(r.label) + '</span><span class="tornado-bar" aria-hidden="true"><i style="width:' + Math.round(r.swing / max * 100) + '%"></i></span><b>' + signedHtml(Math.min(r.lowDelta, r.highDelta)) + ' … ' + signedHtml(Math.max(r.lowDelta, r.highDelta)) + ' ج.م</b></div>').join('') +
           '<p class="note">الأثر على الصافي الشهري المتوقع عند تغيير العامل ±10% وحده، بقية العوامل ثابتة.</p>' +
           '<div class="intel-whatif"><h4>جرّب بنفسك — منزلقات ماذا لو</h4>' +
           [['price','السعر %'],['demand','الطلب %'],['cost','التكلفة %']].map(([id,label]) =>
@@ -421,7 +435,7 @@
           const est = whatIfEstimate(lastSummary, base, E.expectedMonthlyNet(p2, plan2));
           const box = $('#intelWiResult');
           if (box) box.innerHTML = 'الصافي الشهري التقديري: <b>' + fmt(est.netEstimate) + ' ج.م</b> (' +
-            (est.delta >= 0 ? '+' : '') + fmt(est.delta) + ' عن الأساس)' +
+            signedHtml(est.delta) + ' عن الأساس)' +
             (est.lossEstimatePercent != null ? ' · احتمال خسارة تقديري ' + est.lossEstimatePercent + '%' : '') +
             '<br><small>' + esc(est.note) + '</small>';
         };

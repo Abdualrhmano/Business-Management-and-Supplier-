@@ -1706,7 +1706,7 @@
         if(!hadController || sessionStorage.getItem('tawwar-sw-reloaded')) return;
         sessionStorage.setItem('tawwar-sw-reloaded','1'); location.reload();
       });
-      navigator.serviceWorker.register('sw.js?v=v43',{updateViaCache:'none'}).then(reg=>{
+      navigator.serviceWorker.register('sw.js?v=v44',{updateViaCache:'none'}).then(reg=>{
         reg.update().catch(()=>{});
         reg.addEventListener('updatefound',()=>{ const sw=reg.installing; if(!sw) return;
           sw.addEventListener('statechange',()=>{ if(sw.state==='installed' && navigator.serviceWorker.controller){
@@ -2085,7 +2085,7 @@
   });
   if($('#importPreviewBtn')){
     $('#importPreviewBtn').onclick=()=>renderImportPreview(); // لا تمرير حدث النقر كربط يدوي
-    // v43 اختصار خطوة: لصق الجدول يعاين فورًا، والتطبيق يبقى بضغطة مراجعة
+    // v44 اختصار خطوة: لصق الجدول يعاين فورًا، والتطبيق يبقى بضغطة مراجعة
     let importPasteTimer=null;
     $('#importText').addEventListener('paste',()=>{ clearTimeout(importPasteTimer);
       importPasteTimer=setTimeout(()=>{ if($('#importText').value.trim())renderImportPreview(); },60); });
@@ -2141,14 +2141,14 @@
   function loadScriptOnce(src){ if(!lazyLibs[src])lazyLibs[src]=new Promise((res,rej)=>{
     const sc=document.createElement('script'); sc.src=src; sc.onload=()=>res(true); sc.onerror=()=>rej(new Error('تعذر تحميل مكتبة القراءة — تحتاج اتصالًا أول مرة فقط، أو الصق النص/CSV بدلًا من ذلك')); document.head.appendChild(sc); }); return lazyLibs[src]; }
   async function xlsxToCsvText(file){
-    await loadScriptOnce('vendor/xlsx.full.min.js?v=v43');
+    await loadScriptOnce('vendor/xlsx.full.min.js?v=v44');
     const wb=XLSX.read(await file.arrayBuffer(),{type:'array'});
     const ws=wb.Sheets[wb.SheetNames[0]];
     return XLSX.utils.sheet_to_csv(ws);
   }
   async function pdfToText(file){
-    await loadScriptOnce('vendor/pdf.min.js?v=v43');
-    pdfjsLib.GlobalWorkerOptions.workerSrc='vendor/pdf.worker.min.js?v=v43';
+    await loadScriptOnce('vendor/pdf.min.js?v=v44');
+    pdfjsLib.GlobalWorkerOptions.workerSrc='vendor/pdf.worker.min.js?v=v44';
     const doc=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;
     let out='';
     for(let i=1;i<=Math.min(doc.numPages,10);i++){ const page=await doc.getPage(i);
@@ -2213,7 +2213,7 @@
     }catch(err){ status.textContent=err.message||'تعذر الاستخراج — الصق نص الفاتورة يدويًا وسيعمل الاستخراج نفسه.'; }
   };
   const invExample=$('#invoiceExampleBtn');
-  // v43 اختصار خطوة: اختيار ملف الفاتورة أو لصق نصها يستخرج فورًا للمراجعة، والحفظ يبقى بضغطة تأكيد
+  // v44 اختصار خطوة: اختيار ملف الفاتورة أو لصق نصها يستخرج فورًا للمراجعة، والحفظ يبقى بضغطة تأكيد
   const invFileEl=$('#invoiceFile');
   if(invFileEl)invFileEl.addEventListener('change',()=>{ if(invFileEl.files[0]&&invExtract)invExtract.click(); });
   const invTextEl=$('#invoiceText');
@@ -2923,7 +2923,7 @@
   markStages();
 })();
 
-// v43 سرعة: ذكاء القرار (36KB) لا يُحمّل مع فتح المنصة، بل عند دخول وجهته فقط
+// v44 سرعة: ذكاء القرار (36KB) لا يُحمّل مع فتح المنصة، بل عند دخول وجهته فقط
 (function () {
   'use strict';
   let loaded = false;
@@ -2931,7 +2931,7 @@
     if (loaded || location.hash !== '#/intelligence') return;
     loaded = true;
     const sc = document.createElement('script');
-    sc.src = 'intelligence.js?v=v43';
+    sc.src = 'intelligence.js?v=v44';
     sc.onerror = () => { loaded = false; const st = document.querySelector('#intelStatus');
       if (st) st.textContent = 'تعذّر تحميل ذكاء القرار — حدّث الصفحة وحاول مجددًا.'; };
     document.head.appendChild(sc);

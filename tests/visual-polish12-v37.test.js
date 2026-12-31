@@ -8,11 +8,11 @@ const sw = fs.readFileSync('public/sw.js', 'utf8');
 let passed = 0;
 function check(name, fn) { fn(); passed++; console.log(name + ': ناجح'); }
 check('ختم v39 وكسر كاش كامل', () => {
-  assert.ok(html.includes('>v43<') && html.includes('إصدار v43') && html.includes('محسّن v43'));
-  assert.ok(html.includes('ملفات ربط أي نموذج (مصلّح v43)'));
+  assert.ok(html.includes('>v44<') && html.includes('إصدار v44') && html.includes('محسّن v44'));
+  assert.ok(html.includes('ملفات ربط أي نموذج (مصلّح v44)'));
   for (const a of ['platform.css','ai-config.js','platform-core.js','platform.js','decision-ops.js','accessibility.js'])
-    assert.ok(html.includes(a + '?v=v43'), a);
-  assert.ok(sw.includes('tawwar-shell-v43') && intel.includes('sim-engine.js?v=v43'));
+    assert.ok(html.includes(a + '?v=v44'), a);
+  assert.ok(sw.includes('tawwar-shell-v44') && intel.includes('sim-engine.js?v=v44'));
   assert.ok(!html.includes('?v=v36') && !sw.includes('v36'));
 });
 check('عناصر تحكم بارتفاع موحد 52/44/56 وحقول 52', () => {
