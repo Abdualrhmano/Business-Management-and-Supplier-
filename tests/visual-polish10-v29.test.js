@@ -9,10 +9,10 @@ let passed = 0;
 function check(name, fn) { fn(); passed++; console.log(name + ': ناجح'); }
 
 check('ختم v39 وكسر كاش كامل', () => {
-  assert.ok(html.includes('>v40<') && html.includes('إصدار v40'));
+  assert.ok(html.includes('>v41<') && html.includes('إصدار v41'));
   for (const a of ['platform.css', 'ai-config.js', 'platform-core.js', 'platform.js', 'decision-ops.js', 'accessibility.js', 'intelligence.js'])
-    assert.ok(html.includes(a + '?v=v40'), a);
-  assert.ok(sw.includes('tawwar-shell-v40') && intel.includes('sim-engine.js?v=v40'));
+    assert.ok(html.includes(a + '?v=v41'), a);
+  assert.ok(sw.includes('tawwar-shell-v41') && intel.includes('sim-engine.js?v=v41'));
   assert.ok(!html.includes('?v=v28') && !sw.includes('v28'));
 });
 check('حارس المدخلات شريط كامل العرض بمقياس تماسك مرئي', () => {

@@ -91,9 +91,9 @@ check('11 معاينة الرسائل على قدر محتواها', () => {
   assert.ok(html.includes('msg-preview-panel'));
 });
 
-check('إصدار v40 أختام وكسر كاش وعامل خدمة', () => {
-  assert.ok(html.includes('>v40<') && html.includes('إصدار v40') && html.includes('محسّن v40'));
-  assert.ok(fs.readFileSync('public/sw.js', 'utf8').includes('tawwar-shell-v40'));
+check('إصدار v41 أختام وكسر كاش وعامل خدمة', () => {
+  assert.ok(html.includes('>v41<') && html.includes('إصدار v41') && html.includes('محسّن v41'));
+  assert.ok(fs.readFileSync('public/sw.js', 'utf8').includes('tawwar-shell-v41'));
   assert.ok(!html.includes('?v=v30'));
 });
 
