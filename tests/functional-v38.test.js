@@ -1,4 +1,4 @@
-// v38: فواتير واستيراد أذكى وفرضيات احتمالات ورسوم أوضح وسرعة كسولة
+// v39: فواتير واستيراد أذكى وفرضيات احتمالات ورسوم أوضح وسرعة كسولة
 const assert = require('assert');
 const fs = require('fs');
 const Core = require('../public/platform-core.js');
@@ -10,11 +10,11 @@ const sw = fs.readFileSync('public/sw.js', 'utf8');
 let passed = 0;
 function check(name, fn) { fn(); passed++; console.log(name + ': ناجح'); }
 
-check('ختم v38 وكسر كاش وعامل خدمة', () => {
-  assert.ok(html.includes('>v38<') && html.includes('إصدار v38'));
+check('ختم v39 وكسر كاش وعامل خدمة', () => {
+  assert.ok(html.includes('>v39<') && html.includes('إصدار v39'));
   for (const a of ['platform.css','platform.js','platform-core.js','intelligence.js','accessibility.js','ai-config.js','decision-ops.js'])
-    assert.ok(html.includes(a + '?v=v38'), a);
-  assert.ok(sw.includes('tawwar-shell-v38') && !sw.includes("'sim-engine.js'"));
+    assert.ok(html.includes(a + '?v=v39'), a);
+  assert.ok(sw.includes('tawwar-shell-v39') && !sw.includes("'sim-engine.js'"));
 });
 check('اكتشاف نوع الاستيراد تلقائيًا من العناوين', () => {
   assert.strictEqual(Core.detectImportKind('المنتج,سعر البيع,التكلفة\nعباية,399,180').kind, 'products');
@@ -106,4 +106,4 @@ check('فرضية: Sobol قريب من العشوائي في الوسيط', () =
   const b = Sim.runSimulation(proj, plan, {trials:50000, seed:42, sampler:'sobol'});
   assert.ok(Math.abs(a.netP50 - b.netP50) / Math.abs(a.netP50) < 0.05, a.netP50 + ' vs ' + b.netP50);
 });
-console.log('functional-v38: ' + passed + '/' + passed);
+console.log('functional-v39: ' + passed + '/' + passed);

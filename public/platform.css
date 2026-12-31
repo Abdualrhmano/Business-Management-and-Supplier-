@@ -1665,5 +1665,34 @@ table th{font-size:.92rem;letter-spacing:0}
   .btn,.task,.tool,.sector-card{transition:none}
   .btn:active,.task:hover,.tool:hover,.sector-card:hover{transform:none}
 }
-/* v38: ختم الإصدار في الفوتر ظاهر على الهاتف للتحقق، وهيدر الهاتف وحده مختصر */
+/* v39: ختم الإصدار في الفوتر ظاهر على الهاتف للتحقق، وهيدر الهاتف وحده مختصر */
 @media(max-width:560px){.footer-brand .version-stamp{display:inline-flex}}
+
+/* ===== v39: إصلاح عيوب جهاز v38 الثلاثة =====
+   (أ) وسيلة إيضاح الرسم كانت داخل منطقة الأعمدة فتداخلت مع عمود
+   «السعر» وقيمته، وخط الرسم الفعلي 6.6px عند 988 و4.1px عند 360
+   (viewBox 640 يُصغّر + CSS يفرض 11px). صار العنوان ووسيلة الإيضاح
+   HTML فوق الرسم بمساحة محجوزة، وviewBox 400 وخط 14.
+   (ب) بطاقة «تسعير وهامش ربح» كانت span 2 بعرض 425 مقابل 205.
+   صارت الشبكة 12 عمودًا: الصف الأول 4×span3 والثاني 3×span4 متساوية.
+   (ج) فراغ 613px أسفل معاينة الاستيراد (نموذج 887 مقابل معاينة 291).
+   نُقل التصدير والمصروف المتكرر لعمود المعاينة وقُصّرت الحقول النصية. */
+.chart-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;margin-bottom:8px}
+.chart-head .chart-title{font-size:1rem;font-weight:900;color:var(--text)}
+.chart-legend{display:inline-flex;flex-wrap:wrap;gap:6px 14px;margin-inline-start:auto}
+.chart-legend-item{display:inline-flex;align-items:center;gap:6px;font-size:.92rem;font-weight:700;color:var(--muted)}
+.chart-legend-item i{width:13px;height:13px;border-radius:4px;flex:none}
+.chart-card{padding:14px}
+.chart-svg text{font-size:14px}
+.chart-svg .chart-value{font-weight:800;fill:var(--text)}
+@media(max-width:560px){.chart-card{padding:10px}}
+@media(min-width:901px){
+  .tool-grid{grid-template-columns:repeat(12,minmax(0,1fr))}
+  .tool-grid>.tool{grid-column:span 3}
+  .tool-grid>.tool:nth-child(n+5):nth-last-child(-n+3){grid-column:span 4}
+}
+@media(max-width:900px){.tool-grid>.tool:last-child{grid-column:span 2}}
+.data-side{display:grid;gap:16px;align-content:start;min-width:0}
+.data-export-actions{margin-top:0}
+.data-export-actions .btn{flex:1 1 150px}
+#invoiceForm .actions .btn{flex:1 1 150px}

@@ -1365,7 +1365,7 @@
     });
     return {kind,records,warnings,mapping,headers:parsed.headers,delimiter:parsed.delimiter,totalRows:parsed.rows.length};
   }
-  // v38: اكتشاف نوع الاستيراد من العناوين فلا يختار المستخدم يدويًا كل مرة
+  // v39: اكتشاف نوع الاستيراد من العناوين فلا يختار المستخدم يدويًا كل مرة
   function detectImportKind(text){
     const parsed=parseDelimited(text); let best=null;
     for(const kind of Object.keys(IMPORT_FIELDS)){
@@ -1376,7 +1376,7 @@
     }
     return best&&best.mapped>=2?best:{kind:null,score:0,mapped:0};
   }
-  // v38: كشف تكرار قبل التطبيق — مكرر داخل الملف أو مقابل المسجل فعلًا
+  // v39: كشف تكرار قبل التطبيق — مكرر داخل الملف أو مقابل المسجل فعلًا
   function dedupeImportRecords(records,kind,existing){
     const keyOf=r=>kind==='products'?normHeader(r.name)+'|'+(Number(r.price)||0)
       :kind==='sales'?normHeader(r.week)+'|'+(Number(r.sales)||0)
@@ -1388,7 +1388,7 @@
       else {seen.set(k,'مكرر داخل الملف');fresh.push(r);} });
     return {fresh,duplicates};
   }
-  // v38: استخراج حقول فاتورة من نص (لصق أو OCR أو PDF) — مسودة للمراجعة لا اعتماد صامت
+  // v39: استخراج حقول فاتورة من نص (لصق أو OCR أو PDF) — مسودة للمراجعة لا اعتماد صامت
   function parseInvoiceText(text){
     const src=String(text||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));
     const lines=src.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
@@ -1421,7 +1421,7 @@
     const confidence=[total!=null,date,supplier,items.length>0].filter(Boolean).length/4;
     return {supplier,date,total,tax,items,warnings,confidence,lines:lines.length};
   }
-  // v38: قالب مصروف متكرر من آخر مصروف مشابه (إيجار/إنترنت) بتاريخ الشهر الحالي
+  // v39: قالب مصروف متكرر من آخر مصروف مشابه (إيجار/إنترنت) بتاريخ الشهر الحالي
   function recurringExpenseFrom(expenses,label,todayIso){
     const list=(expenses||[]).filter(e=>e&&Number(e.amount)>0);
     const src=label?[...list].reverse().find(e=>normHeader(e.label)===normHeader(label)):list[list.length-1];
@@ -1467,38 +1467,41 @@
   // ===== رسوم SVG خفيفة داخل الإطار مع بديل نصي =====
   function escHtml(v){ return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
   function chartScale(values){ let min=Math.min(0,...values),max=Math.max(0,...values); if(min===max){max=min+1;} const pad=(max-min)*0.08; return {min:min<0?min-pad:0,max:max>0?max+pad:0}; }
+  function chartHeadHtml(o){
+    const legend=(o.legend||[]).map(g=>'<span class="chart-legend-item"><i style="background:'+escHtml(g.color)+'"></i>'+escHtml(g.label)+'</span>').join('');
+    return '<div class="chart-head"><span class="chart-title">'+escHtml((o.title||'')+(o.unit?' ('+o.unit+')':''))+'</span>'
+      +(legend?'<span class="chart-legend" aria-label="وسيلة الإيضاح">'+legend+'</span>':'')+'</div>';
+  }
   function chartLineSvg(points,opts){
     const o=opts||{}, pts=(points||[]).map((p,i)=>({label:String(p.label??(i+1)),value:Number(p.value)||0}));
-    const W=640,H=260,L=56,R=16,T=24,B=38, sc=chartScale(pts.map(p=>p.value));
+    const W=400,H=280,L=68,R=14,T=26,B=44, sc=chartScale(pts.map(p=>p.value));
     const x=i=>pts.length<=1?(L+W-R)/2:L+i*(W-L-R)/(pts.length-1), y=v=>T+(sc.max-v)/(sc.max-sc.min)*(H-T-B);
     const line=pts.map((p,i)=>(i?'L':'M')+x(i).toFixed(1)+' '+y(p.value).toFixed(1)).join(' ');
     const zeroY=y(0), fmtV=v=>Number(v).toLocaleString('ar-EG-u-nu-latn',{maximumFractionDigits:0}), desc=pts.map(p=>p.label+': '+fmtV(p.value)+(o.unit?' '+o.unit:'')).join('، ');
-    const grid=[sc.min,(sc.min+sc.max)/2,sc.max].map(v=>'<line x1="'+L+'" y1="'+y(v).toFixed(1)+'" x2="'+(W-R)+'" y2="'+y(v).toFixed(1)+'" stroke="currentColor" opacity=".14"/><text x="'+(L-6)+'" y="'+(y(v)+4).toFixed(1)+'" text-anchor="end" font-size="10.5" fill="currentColor" opacity=".75">'+fmtV(v)+'</text>').join('');
-    const dots=pts.map((p,i)=>'<circle cx="'+x(i).toFixed(1)+'" cy="'+y(p.value).toFixed(1)+'" r="3.5" fill="#22d3ee"><title>'+escHtml(p.label)+': '+escHtml(p.value)+'</title></circle>').join('');
-    const labels=pts.filter((_,i)=>pts.length<=13||i%2===0).map(p=>'<text x="'+x(pts.indexOf(p)).toFixed(1)+'" y="'+(H-12)+'" text-anchor="middle" font-size="11" fill="currentColor">'+escHtml(p.label)+'</text>').join('');
-    return '<svg class="chart-svg" direction="ltr" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+escHtml(o.title||'رسم بياني')+'" preserveAspectRatio="xMidYMid meet"><desc>'+escHtml(desc)+'</desc>'
+    const grid=[sc.min,(sc.min+sc.max)/2,sc.max].map(v=>'<line x1="'+L+'" y1="'+y(v).toFixed(1)+'" x2="'+(W-R)+'" y2="'+y(v).toFixed(1)+'" stroke="currentColor" opacity=".14"/><text x="'+(L-8)+'" y="'+(y(v)+5).toFixed(1)+'" text-anchor="end" font-size="14" fill="currentColor" opacity=".8">'+fmtV(v)+'</text>').join('');
+    const dots=pts.map((p,i)=>'<circle cx="'+x(i).toFixed(1)+'" cy="'+y(p.value).toFixed(1)+'" r="4" fill="#22d3ee"><title>'+escHtml(p.label)+': '+escHtml(p.value)+'</title></circle>').join('');
+    const labels=pts.filter((_,i)=>pts.length<=9||i%2===0).map(p=>'<text x="'+x(pts.indexOf(p)).toFixed(1)+'" y="'+(H-14)+'" text-anchor="middle" font-size="13.5" fill="currentColor">'+escHtml(p.label)+'</text>').join('');
+    return chartHeadHtml(o)+'<svg class="chart-svg" direction="ltr" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+escHtml(o.title||'رسم بياني')+'" preserveAspectRatio="xMidYMid meet"><desc>'+escHtml(desc)+'</desc>'
       +grid+'<line x1="'+L+'" y1="'+zeroY.toFixed(1)+'" x2="'+(W-R)+'" y2="'+zeroY.toFixed(1)+'" stroke="currentColor" opacity=".35"/>'
       +(pts.length?'<path d="'+line+'" fill="none" stroke="#22d3ee" stroke-width="3" stroke-linejoin="round"/>':'')
-      +dots+labels+'<text x="'+(W-R)+'" y="16" text-anchor="end" font-size="12" font-weight="700" fill="currentColor">'+escHtml((o.title||'')+(o.unit?' ('+o.unit+')':''))+'</text></svg>'
+      +dots+labels+'</svg>'
       +'<p class="chart-alt">'+escHtml(desc||'لا بيانات للرسم بعد')+'</p>';
   }
   function chartBarsSvg(items,opts){
     const o=opts||{}, list=(items||[]).map(x=>({label:String(x.label||''),value:Number(x.value)||0,color:x.color}));
-    const W=640,H=260,L=56,R=16,T=24,B=52, sc=chartScale(list.map(x=>x.value)), zeroY=T+(sc.max-0)/(sc.max-sc.min)*(H-T-B);
-    const slot=list.length?(W-L-R)/list.length:0, bw=Math.max(6,Math.min(52,slot*0.62));
+    const W=400,H=300,L=68,R=14,T=30,B=56, sc=chartScale(list.map(x=>x.value)), zeroY=T+(sc.max-0)/(sc.max-sc.min)*(H-T-B);
+    const slot=list.length?(W-L-R)/list.length:0, bw=Math.max(6,Math.min(56,slot*0.6));
     const fmtV=v=>Number(v).toLocaleString('ar-EG-u-nu-latn',{maximumFractionDigits:0});
     const desc=list.map(x=>x.label+': '+fmtV(x.value)+(o.unit?' '+o.unit:'')).join('، ');
     const yv=v=>T+(sc.max-v)/(sc.max-sc.min)*(H-T-B);
-    const grid=[sc.min,(sc.min+sc.max)/2,sc.max].map(v=>'<line x1="'+L+'" y1="'+yv(v).toFixed(1)+'" x2="'+(W-R)+'" y2="'+yv(v).toFixed(1)+'" stroke="currentColor" opacity=".14"/><text x="'+(L-6)+'" y="'+(yv(v)+4).toFixed(1)+'" text-anchor="end" font-size="10.5" fill="currentColor" opacity=".75">'+fmtV(v)+'</text>').join('');
-    const legend=(o.legend||[]).map((g,i)=>'<rect x="'+(L+30)+'" y="'+(30+i*18)+'" width="12" height="12" rx="3" fill="'+escHtml(g.color)+'"/><text x="'+(L+18)+'" y="'+(40+i*18)+'" text-anchor="start" font-size="11.5" fill="currentColor">'+escHtml(g.label)+'</text>').join('');
+    const grid=[sc.min,(sc.min+sc.max)/2,sc.max].map(v=>'<line x1="'+L+'" y1="'+yv(v).toFixed(1)+'" x2="'+(W-R)+'" y2="'+yv(v).toFixed(1)+'" stroke="currentColor" opacity=".14"/><text x="'+(L-8)+'" y="'+(yv(v)+5).toFixed(1)+'" text-anchor="end" font-size="14" fill="currentColor" opacity=".8">'+fmtV(v)+'</text>').join('');
     const bars=list.map((x,i)=>{ const cx=L+slot*i+slot/2, vy=T+(sc.max-x.value)/(sc.max-sc.min)*(H-T-B);
       const top=Math.min(vy,zeroY), h=Math.max(2,Math.abs(zeroY-vy));
       return '<rect x="'+(cx-bw/2).toFixed(1)+'" y="'+top.toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+h.toFixed(1)+'" rx="4" fill="'+(x.color||(x.value<0?'#fb7185':'#a78bfa'))+'"><title>'+escHtml(x.label)+': '+escHtml(x.value)+'</title></rect>'
-        +'<text x="'+cx.toFixed(1)+'" y="'+(H-28)+'" text-anchor="middle" font-size="10.5" fill="currentColor">'+escHtml(x.label.slice(0,18))+'</text>'
-        +'<text x="'+cx.toFixed(1)+'" y="'+(x.value<0?Math.min(H-42,top+h+14):Math.max(14,top-5)).toFixed(1)+'" text-anchor="middle" font-size="10.5" fill="currentColor">'+fmtV(x.value)+'</text>'; }).join('');
-    return '<svg class="chart-svg" direction="ltr" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+escHtml(o.title||'رسم أعمدة')+'" preserveAspectRatio="xMidYMid meet"><desc>'+escHtml(desc)+'</desc>'
-      +'<line x1="'+L+'" y1="'+zeroY.toFixed(1)+'" x2="'+(W-R)+'" y2="'+zeroY.toFixed(1)+'" stroke="currentColor" opacity=".35"/>'+grid+bars+legend
-      +'<text x="'+(W-R)+'" y="16" text-anchor="end" font-size="12" font-weight="700" fill="currentColor">'+escHtml((o.title||'')+(o.unit?' ('+o.unit+')':''))+'</text></svg>'
+        +'<text x="'+cx.toFixed(1)+'" y="'+(H-30)+'" text-anchor="middle" font-size="13.5" fill="currentColor">'+escHtml(x.label.slice(0,18))+'</text>'
+        +'<text class="chart-value" x="'+cx.toFixed(1)+'" y="'+(x.value<0?Math.min(H-44,top+h+17):Math.max(16,top-7)).toFixed(1)+'" text-anchor="middle" font-size="14.5" fill="currentColor">'+fmtV(x.value)+'</text>'; }).join('');
+    return chartHeadHtml(o)+'<svg class="chart-svg" direction="ltr" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+escHtml(o.title||'رسم أعمدة')+'" preserveAspectRatio="xMidYMid meet"><desc>'+escHtml(desc)+'</desc>'
+      +'<line x1="'+L+'" y1="'+zeroY.toFixed(1)+'" x2="'+(W-R)+'" y2="'+zeroY.toFixed(1)+'" stroke="currentColor" opacity=".35"/>'+grid+bars+'</svg>'
       +'<p class="chart-alt">'+escHtml(desc||'لا بيانات للرسم بعد')+'</p>';
   }
   // ===== تجربة بائع موجهة وملاحظات بلا إرسال =====

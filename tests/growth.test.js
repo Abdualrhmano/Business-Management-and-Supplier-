@@ -225,7 +225,7 @@ console.log('taskAlerts: ok');
 
 // ===== رسوم SVG: viewBox ودور ووصف وهروب HTML وحدود =====
 function assertSvg(svg, label) {
-  assert.ok(typeof svg === 'string' && svg.trim().startsWith('<svg'), label + ' is svg string');
+  assert.ok(typeof svg === 'string' && svg.includes('<svg') && svg.indexOf('chart-head') < svg.indexOf('<svg'), label + ' head above svg string');
   assert.ok(/viewBox="[\d.\- ]+"/.test(svg), label + ' has viewBox');
   assert.ok(svg.includes('role="img"'), label + ' role=img for a11y');
   assert.ok(/<desc[ >]/.test(svg) || /<title[ >]/.test(svg), label + ' has desc/title');

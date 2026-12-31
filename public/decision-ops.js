@@ -519,7 +519,7 @@
   }
   root.TawwarDecisionOps = { ...api, refresh: renderOps };
   renderHome();
-  // v38 سرعة: لا تحميل لمحرك المحاكاة إلا عند دخول نموذج المشروع
+  // v39 سرعة: لا تحميل لمحرك المحاكاة إلا عند دخول نموذج المشروع
   if ((location.hash || '').includes('project-model')) ensureSim().then(renderOps);
   root.addEventListener('hashchange', () => { if ((location.hash || '').includes('project-model')) ensureSim().then(renderOps); });
 })(typeof window !== 'undefined' ? window : globalThis);

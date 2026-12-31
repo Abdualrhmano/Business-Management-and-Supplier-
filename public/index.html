@@ -13,7 +13,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <script>try{var __t=localStorage.getItem('platform-theme');if(__t==='light'||__t==='dark')document.documentElement.dataset.theme=__t;var __a=JSON.parse(localStorage.getItem('tawwar-access-v1')||'null');if(__a){var __h=document.documentElement;if([90,100,112,125,150].indexOf(__a.font)>=0)__h.dataset.a11yFont=String(__a.font);__h.dataset.a11yContrast=__a.contrast?'high':'normal';__h.dataset.a11yMotion=__a.motion?'reduced':'full';__h.dataset.a11yEasy=__a.easy?'on':'off';__h.dataset.a11yTouch=__a.touch?'large':'normal';}}catch(e){}</script>
-<link rel="stylesheet" href="platform.css?v=v38">
+<link rel="stylesheet" href="platform.css?v=v39">
 </head>
 <body>
 <a class="skip-link" href="#mainContent" data-skip-main>تخطَّ إلى المحتوى الرئيسي</a>
@@ -43,7 +43,7 @@
       <button class="a11y-header-btn" id="a11yBtn" type="button" aria-haspopup="dialog" aria-label="سهولة الاستخدام" title="إعدادات سهولة الاستخدام: حجم الخط والتباين والوضع السهل"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ic-access"></use></svg><span class="a11y-btn-text">سهولة الاستخدام</span></button>
       <button class="icon-btn" id="helpBtn" type="button" aria-label="مساعدة وجولة تعريفية قصيرة" title="مساعدة وجولة تعريفية"><span aria-hidden="true" style="font-weight:900;font-size:1.05rem">؟</span></button>
       <button class="icon-btn" id="themeToggleBtn" type="button" aria-label="تبديل الوضع الفاتح والداكن" title="الوضع الفاتح/الداكن (Alt+T)"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ic-sun"></use></svg><span class="sr-only" id="themeToggleLabel">فاتح</span></button>
-      <span class="version-stamp" title="إصدار المنصة الحالي — لو شفت رقمًا أقدم حدّث الصفحة">v38</span>
+      <span class="version-stamp" title="إصدار المنصة الحالي — لو شفت رقمًا أقدم حدّث الصفحة">v39</span>
       <span class="save-state" id="saveState" role="status" aria-live="polite" hidden>تم الحفظ</span>
     </div>
     <a class="btn btn-primary btn-header" href="#/pricing">ابدأ الحساب</a>
@@ -776,19 +776,14 @@
             <option value="sales">مبيعات أسبوعية (أسبوع، مبيعات، طلبات، نقد، إنفاق)</option>
             <option value="expenses">مصروفات (بند، مبلغ، تاريخ، تصنيف)</option></select></label>
           <label>ملف حسابات CSV/TSV/XLSX<span class="file-picker"><input id="importFile" type="file" accept=".csv,.tsv,.txt,.xlsx,.xls,text/csv,text/tab-separated-values" aria-label="اختر ملف حسابات للاستيراد"><span class="file-btn" aria-hidden="true">اختر ملفًا</span><span class="file-name" data-file-name>لم يُختر ملف</span></span></label>
-          <label>أو الصق الجدول هنا<textarea id="importText" rows="8" placeholder="المنتج,سعر البيع,التكلفة,وحدات شهرية,مخزون&#10;عباية,399,180,120,80"></textarea></label>
+          <label>أو الصق الجدول هنا<textarea id="importText" rows="5" placeholder="المنتج,سعر البيع,التكلفة,وحدات شهرية,مخزون&#10;عباية,399,180,120,80"></textarea></label>
           <div class="actions">
             <button class="btn btn-primary" id="importPreviewBtn" type="button">معاينة وربط الأعمدة</button>
             <button class="btn btn-ghost" id="importExampleBtn" type="button">مثال جاهز</button>
           </div>
           <p class="note" id="importStatus" role="status"></p>
-          <div class="actions">
-            <button class="btn btn-ghost" id="exportProductsBtn" type="button">تصدير المنتجات CSV</button>
-            <button class="btn btn-ghost" id="exportWeeklyBtn2" type="button">تصدير الأسبوعي CSV</button>
-            <button class="btn btn-ghost" id="exportExpensesBtn" type="button">تصدير المصروفات CSV</button>
-            <button class="btn btn-ghost" id="recurringExpenseBtn" type="button">كرّر آخر مصروف ثابت</button>
-          </div>
         </form>
+        <div class="data-side">
         <article class="panel result-panel" aria-labelledby="importPreviewTitle">
           <div class="result-head"><h3 id="importPreviewTitle">المعاينة قبل التطبيق</h3><span class="badge badge-soft">لا تطبيق تلقائي</span></div>
           <div id="importPreview" class="calc-result" aria-live="polite"><p class="note">الصق جدولًا واضغط معاينة؛ ستظهر الأعمدة المرتبطة والصفوف الصالحة والتحذيرات.</p></div>
@@ -797,13 +792,23 @@
             <button class="btn btn-ghost" id="importUndoBtn" type="button" disabled>تراجع عن آخر استيراد</button>
           </div>
         </article>
+        <article class="panel result-panel" aria-labelledby="exportTitle">
+          <div class="result-head"><h3 id="exportTitle">تصدير ومصروف متكرر</h3><span class="badge badge-soft">CSV</span></div>
+          <div class="actions data-export-actions">
+            <button class="btn btn-ghost" id="exportProductsBtn" type="button">تصدير المنتجات CSV</button>
+            <button class="btn btn-ghost" id="exportWeeklyBtn2" type="button">تصدير الأسبوعي CSV</button>
+            <button class="btn btn-ghost" id="exportExpensesBtn" type="button">تصدير المصروفات CSV</button>
+            <button class="btn btn-ghost" id="recurringExpenseBtn" type="button">كرّر آخر مصروف ثابت</button>
+          </div>
+        </article>
+        </div>
       </div>
       <div class="workspace" style="margin-top:16px">
         <form id="invoiceForm" class="panel form-panel">
           <h3>فاتورة: صورة أو PDF أو نص</h3>
           <p class="note">الملف يُقرأ على جهازك فقط. مكتبة القراءة (XLSX/PDF/OCR) تُحمّل مرة واحدة عند أول استخدام فقط، والنتيجة مسودة تراجعها وتعدّلها قبل أي حفظ — لا اعتماد صامت.</p>
           <label>ملف فاتورة (صورة/PDF)<span class="file-picker"><input id="invoiceFile" type="file" accept="image/*,.pdf,application/pdf" aria-label="اختر صورة فاتورة أو PDF"><span class="file-btn" aria-hidden="true">اختر ملفًا</span><span class="file-name" data-file-name>لم يُختر ملف</span></span></label>
-          <label>أو الصق نص الفاتورة<textarea id="invoiceText" rows="6" placeholder="المورد: شركة النور&#10;التاريخ: 2026-12-01&#10;قماش 1200&#10;ضريبة: 168&#10;الإجمالي: 1368"></textarea></label>
+          <label>أو الصق نص الفاتورة<textarea id="invoiceText" rows="4" placeholder="المورد: شركة النور&#10;التاريخ: 2026-12-01&#10;قماش 1200&#10;ضريبة: 168&#10;الإجمالي: 1368"></textarea></label>
           <div class="actions">
             <button class="btn btn-primary" id="invoiceExtractBtn" type="button">استخرج الحقول للمراجعة</button>
             <button class="btn btn-ghost" id="invoiceExampleBtn" type="button">مثال فاتورة</button>
@@ -862,7 +867,7 @@
       <div class="section-head"><span class="section-ic" aria-hidden="true"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ic-spark"></use></svg></span>
         <div><h2 id="intelligenceTitle">ذكاء القرار — من الاحتمالات إلى التنفيذ</h2>
         <p class="sub">شرح بسيط لنتيجة المحاكاة ودرجة ثقتها، حساسية «ماذا لو»، خطة عمل مولّدة من أرقامك، سيناريوهات محفوظة للمقارنة، تنبيهات مخاطرة من سجلك الأسبوعي، ومذكرة قرار تنزّلها أو تنسخها. كل الحساب على جهازك.</p></div>
-        <span class="badge badge-gold">محسّن v38</span></div>
+        <span class="badge badge-gold">محسّن v39</span></div>
       <div class="actions intel-actions">
         <button class="btn btn-primary btn-lg" id="intelRunBtn" type="button">حلّل قراري الآن</button>
         <label class="intel-scen-label">اسم السيناريو<input id="intelScenName" placeholder="مثال: السعر الحالي" autocomplete="off"></label>
@@ -966,7 +971,7 @@
       </div>
       <form id="modelForm" class="model-grid">
         <fieldset class="panel model-card model-profiles">
-          <legend><label class="model-choice"><input type="radio" name="modelProvider" value="profile"> <strong>ملفات ربط أي نموذج (مصلّح v38)</strong></label></legend>
+          <legend><label class="model-choice"><input type="radio" name="modelProvider" value="profile"> <strong>ملفات ربط أي نموذج (مصلّح v39)</strong></label></legend>
           <p class="note" data-active-model>النموذج النشط: OpenRouter (الافتراضي)</p>
           <p class="note">اختر مزودًا جاهزًا بضغطة فيتعبّى عنوانه الرسمي، أو «مزود مخصص» لأي خادم متوافق مع OpenAI. الصق مفتاحك بنفسك هنا فقط — لا ترسله في أي شات. الملف المفعّل يُستخدم فعليًا في الأدوات السبع وصياغة التقرير وأداة المحل.</p>
           <div class="ai-preset-row" id="aiPresetRow" role="group" aria-label="مزودون جاهزون"></div>
@@ -1114,7 +1119,7 @@
   <div class="footer-inner">
     <div class="footer-brand">
       <a class="brand" href="#/"><span class="logo" aria-hidden="true"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ic-spark"></use></svg></span><span class="brand-text"><strong>طوّر شغلك</strong><small>احسب سعرك، ابعت رسالتك، خطط أسبوعك</small></span></a>
-      <p class="note"><span class="version-stamp">إصدار v38</span> <span class="footer-sep" aria-hidden="true">·</span> <span>الأرقام تقديرية على مدخلاتك، والمخرجات مساعدة عملية ليست نصيحة قانونية أو ضريبية أو استثمارية.</span></p>
+      <p class="note"><span class="version-stamp">إصدار v39</span> <span class="footer-sep" aria-hidden="true">·</span> <span>الأرقام تقديرية على مدخلاتك، والمخرجات مساعدة عملية ليست نصيحة قانونية أو ضريبية أو استثمارية.</span></p>
     </div>
     <nav class="footer-nav" aria-label="روابط المنصة">
       <h3>المنصة</h3>
@@ -1227,11 +1232,11 @@
 <div class="sr-only" id="a11yLive" role="status" aria-live="polite"></div>
 <div class="sr-only" id="a11yAlert" role="alert"></div>
 
-<script defer src="ai-config.js?v=v38"></script>
-<script defer src="platform-core.js?v=v38"></script>
-<script defer src="platform.js?v=v38"></script>
-<script defer src="decision-ops.js?v=v38"></script>
-<script defer src="accessibility.js?v=v38"></script>
-<script defer src="intelligence.js?v=v38"></script>
+<script defer src="ai-config.js?v=v39"></script>
+<script defer src="platform-core.js?v=v39"></script>
+<script defer src="platform.js?v=v39"></script>
+<script defer src="decision-ops.js?v=v39"></script>
+<script defer src="accessibility.js?v=v39"></script>
+<script defer src="intelligence.js?v=v39"></script>
 </body>
 </html>

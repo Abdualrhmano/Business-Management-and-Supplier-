@@ -83,8 +83,8 @@ const html = read('public/index.html'), js = read('public/platform.js'), sw = re
 for (const id of ['homeDashboard', 'homeDashboardBody', 'scenarioPanel', 'scenarioCompare', 'calcPriceAlert', 'reportPriceAlert'])
   assert.ok(html.includes('id="' + id + '"'), id + ' in html');
 assert.ok((html.match(/<script defer /g) || []).length === 6, 'six deferred scripts incl decision-ops + accessibility + intelligence v27');
-assert.ok(html.includes('platform.css?v=v38') && html.includes('platform.js?v=v38'), 'cache bust dash2');
-assert.ok(sw.includes('tawwar-shell-v38'), 'sw v6');
+assert.ok(html.includes('platform.css?v=v39') && html.includes('platform.js?v=v39'), 'cache bust dash2');
+assert.ok(sw.includes('tawwar-shell-v39'), 'sw v6');
 assert.ok(js.includes('dashboardSummary') && js.includes('compareScenarios') && js.includes('breakEvenAlert'), 'ui wired');
 assert.ok(js.includes("sc.src = 'sim-engine.js'"), 'sim engine still lazy');
 assert.ok(!html.includes('<script src="sim-engine.js"'), 'sim engine not in initial html');
@@ -98,9 +98,9 @@ assert.strictEqual((50000).toLocaleString('ar-EG-u-nu-latn'), '50,000', 'western
 for (const f of ['public/platform.js', 'public/platform-core.js', 'public/shop.js'])
   assert.ok(!read(f).includes("'ar-EG'"), f + ' no bare ar-EG (arabic-indic digits)');
 const chart = P.chartBarsSvg([{ label: 'P50', value: 16276 }], { title: 'توزيع الصافي الشهري', unit: 'ج.م' });
-assert.ok(chart.includes('<text x="624" y="16" text-anchor="end"'), 'RTL chart title inside frame');
+assert.ok(chart.includes('chart-title') && chart.indexOf('chart-head') < chart.indexOf('<svg'), 'RTL chart title above frame');
 const chart2 = P.chartLineSvg([{ label: 'شهر 1', value: 5 }], { title: 'النقد', unit: 'ج.م' });
-assert.ok(chart2.includes('<text x="624" y="16" text-anchor="end"'), 'line chart title inside frame');
+assert.ok(chart2.includes('chart-title') && chart2.indexOf('chart-head') < chart2.indexOf('<svg'), 'line chart title above frame');
 const css = read('public/platform.css');
 assert.ok(css.includes('.save-state{position:fixed;bottom:calc(84px'), 'save toast bottom, not over tabs');
 assert.ok(css.includes('pointer-events:none}'), 'save toast never blocks touch');
