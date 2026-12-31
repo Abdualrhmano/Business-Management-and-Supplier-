@@ -6,12 +6,12 @@ const read = p => fs.readFileSync(p, 'utf8');
 let passed = 0;
 function check(name, fn) { fn(); passed++; console.log('  ✓ ' + name); }
 
-check('ختم v47 وكسر كاش وعامل خدمة', () => {
+check('ختم v48 وكسر كاش وعامل خدمة', () => {
   const html = read('public/index.html'), sw = read('public/sw.js');
-  assert.ok(html.includes('>v47<') && html.includes('إصدار v47') && html.includes('محسّن v47'));
+  assert.ok(html.includes('>v48<') && html.includes('إصدار v48') && html.includes('محسّن v48'));
   for (const a of ['platform.css', 'platform.js', 'platform-core.js', 'decision-ops.js', 'accessibility.js', 'ai-config.js'])
-    assert.ok(html.includes(a + '?v=v47'), a);
-  assert.ok(sw.includes('tawwar-shell-v47'));
+    assert.ok(html.includes(a + '?v=v48'), a);
+  assert.ok(sw.includes('tawwar-shell-v48'));
 });
 
 check('بحث فوري يجد ميزات v38 وما بعدها أول نتيجة', () => {
@@ -36,16 +36,16 @@ check('نتيجة سهولة الاستخدام تفتح لوحتها فعلًا
   assert.ok(js.includes("r.route === '#a11y'") && js.includes("$('#a11yBtn')"));
 });
 
-check('كل تحميل ديناميكي مكسور الكاش بإصدار v47', () => {
+check('كل تحميل ديناميكي مكسور الكاش بإصدار v48', () => {
   const js = read('public/platform.js'), ops = read('public/decision-ops.js'),
     intel = read('public/intelligence.js'), worker = read('public/sim-worker.js'), shop = read('public/shop.html');
-  assert.ok(!js.includes("'sim-engine.js'") && (js.match(/sim-engine\.js\?v=v47/g) || []).length >= 2, 'platform sim loads');
-  assert.ok(js.includes("new Worker('sim-worker.js?v=v47')"), 'worker versioned');
-  assert.ok(ops.includes("sc.src = 'sim-engine.js?v=v47'"), 'ops sim load');
-  assert.ok(intel.includes('sim-engine.js?v=v47'), 'intel sim load');
-  assert.ok(worker.includes("importScripts('platform-core.js?v=v47', 'sim-engine.js?v=v47')"), 'worker imports');
+  assert.ok(!js.includes("'sim-engine.js'") && (js.match(/sim-engine\.js\?v=v48/g) || []).length >= 2, 'platform sim loads');
+  assert.ok(js.includes("new Worker('sim-worker.js?v=v48')"), 'worker versioned');
+  assert.ok(ops.includes("sc.src = 'sim-engine.js?v=v48'"), 'ops sim load');
+  assert.ok(intel.includes('sim-engine.js?v=v48'), 'intel sim load');
+  assert.ok(worker.includes("importScripts('platform-core.js?v=v48', 'sim-engine.js?v=v48')"), 'worker imports');
   for (const a of ['shop.css', 'ai-config.js', 'platform-core.js', 'shop-core.js', 'shop.js'])
-    assert.ok(shop.includes(a + '?v=v47'), 'shop ' + a);
+    assert.ok(shop.includes(a + '?v=v48'), 'shop ' + a);
 });
 
 check('شيفرون وسهم بحث بلا انضغاط وأزرار ترويسة 44 عند 360', () => {

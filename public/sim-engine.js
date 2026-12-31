@@ -328,7 +328,7 @@
       halfThreshold: Infinity,
       light: !!ctx.light, trackMonthly: !ctx.light, trackCauses: !ctx.light,
       losingCount: 0, causeCounts: new Float64Array(CAUSE_DEFS.length), causeScoreSums: new Float64Array(CAUSE_DEFS.length),
-      // v47: هدف المستخدم والنجاح المشترك واسترداد رأس المال وتتابع النقد تحت الحد وأسوأ شهر
+      // v48: هدف المستخدم والنجاح المشترك واسترداد رأس المال وتتابع النقد تحت الحد وأسوأ شهر
       goalHits: 0, goalJointHits: 0, profitCashSafeHits: 0,
       recoveryCounts: new Float64Array(14), // 1..12 شهر الاسترداد، 13 = لم يسترد خلال 12 شهرًا
       streakCounts: new Float64Array(13), // أطول تتابع أشهر نقد تحت الحد 0..12
@@ -486,7 +486,7 @@
       monthlyCashNegativeRate: agg.months ? r2(agg.cashNegMonths / agg.months * 100) : null,
       expectedNegativeCashMonths: n ? r2(agg.cashNegMonths / n) : null,
       minCashP10: agg.minCash.percentile(0.1), minCashP50: agg.minCash.percentile(0.5),
-      // v47: احتمالات قرار لا مئويات فقط — كلها نسب مئوية 0-100 من نفس السيناريوهات
+      // v48: احتمالات قرار لا مئويات فقط — كلها نسب مئوية 0-100 من نفس السيناريوهات
       goal: ctx.goalMonthlyNet == null ? null : (() => {
         const gp = n ? agg.goalHits / n : 0, gj = n ? agg.goalJointHits / n : 0;
         return { targetMonthlyNet: r2(ctx.goalMonthlyNet),

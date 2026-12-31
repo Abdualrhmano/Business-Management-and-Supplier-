@@ -7,11 +7,11 @@ const sw = fs.readFileSync('public/sw.js', 'utf8');
 let passed = 0;
 function check(name, fn) { fn(); passed++; console.log(name + ': ناجح'); }
 
-check('ختم v47 وكسر كاش وعامل خدمة', () => {
-  assert.ok(html.includes('>v47<') && html.includes('إصدار v47') && html.includes('محسّن v47'));
+check('ختم v48 وكسر كاش وعامل خدمة', () => {
+  assert.ok(html.includes('>v48<') && html.includes('إصدار v48') && html.includes('محسّن v48'));
   for (const a of ['platform.css','platform.js','platform-core.js','accessibility.js','ai-config.js','decision-ops.js'])
-    assert.ok(html.includes(a + '?v=v47'), a);
-  assert.ok(sw.includes('tawwar-shell-v47'));
+    assert.ok(html.includes(a + '?v=v48'), a);
+  assert.ok(sw.includes('tawwar-shell-v48'));
 });
 check('الأزرار الأربعة موجودة بنصوصها', () => {
   for (const [id, text] of [['exportProductsBtn','تصدير المنتجات CSV'],['exportWeeklyBtn2','تصدير الأسبوعي CSV'],['exportExpensesBtn','تصدير المصروفات CSV'],['recurringExpenseBtn','كرّر آخر مصروف ثابت']])

@@ -1549,28 +1549,32 @@
   }
   const SEARCH_DESTINATIONS=[
     {type:'وجهة',title:'الرئيسية',route:'#/',keywords:'بداية كل الأدوات وجهات'},
-    {type:'وجهة',title:'تسعير — احسب سعرك وهامشك',route:'#/pricing',priority:40,keywords:'تسعير حاسبة سعر تعادل هامش ربح خسارة تكلفة منتج'},
-    {type:'وجهة',title:'رسائل واتساب',route:'#/messages',keywords:'رسالة عميل مورد تفاوض تذكير دفع اعتذار'},
-    {type:'وجهة',title:'خطة الأسبوع',route:'#/week',keywords:'خطة سبعة أيام أسبوع تسويق'},
-    {type:'وجهة',title:'نموذج المشروع — قيود وأهداف وصدمات',route:'#/project-model',keywords:'نموذج مشروع قيود أهداف صدمات ارتباط خط أنابيب قرار قيمة معلومات مكوك'},
-    {type:'وجهة',title:'تقرير المشروع الكامل',route:'#/report',keywords:'تقرير 23 قسم قرارات محاكاة ملايين أفضل خطة موردون موزعون وكلاء'},
-    {type:'وجهة',title:'التسجيل الأسبوعي — خطة مقابل فعلي',route:'#/weekly',keywords:'مبيعات طلبات نقد انحراف أسبوعي'},
-    {type:'وجهة',title:'أدوات التطوير',route:'#/tools',keywords:'خطة عمل swot تسويق منافسون مساعد'},
-    {type:'وجهة',title:'ملف نشاطي',route:'#/profile',keywords:'بيانات نشاط مدينة قناة عملة ملفي هاتف واتساب رقم تواصل'},
+    {type:'وجهة',title:'تسعير — احسب سعرك وهامشك',route:'#/pricing',priority:40,keywords:'تسعير حاسبة سعر تعادل هامش ربح خسارة تكلفة منتج خصم كوبون شحن مرتجعات توصيل'},
+    {type:'وجهة',title:'رسائل واتساب',route:'#/messages',keywords:'رسالة عميل عملاء مورد تفاوض تذكير دفع اعتذار قالب قوالب فيسبوك انستجرام عرض متابعة'},
+    {type:'وجهة',title:'خطة الأسبوع',route:'#/week',keywords:'خطة سبعة أيام أسبوع تسويق اعلان إعلان موسم رمضان محتوى مهام'},
+    {type:'وجهة',title:'نموذج المشروع — قيود وأهداف وصدمات',route:'#/project-model',keywords:'نموذج مشروع قيود أهداف صدمات صدمة ارتباط خط أنابيب قرار قيمة معلومات مكوك ميزانية موسم رمضان'},
+    {type:'وجهة',title:'تقرير المشروع الكامل',route:'#/report',keywords:'تقرير 23 قسم قرارات محاكاة ملايين أفضل خطة مورد موردون موزع موزعون وكيل وكلاء جملة قطاعي توزيع قناة قنوات طباعة pdf'},
+    {type:'وجهة',title:'التسجيل الأسبوعي — خطة مقابل فعلي',route:'#/weekly',keywords:'مبيعات طلبات نقد كاش تحصيل انحراف أسبوعي فعلي'},
+    {type:'وجهة',title:'أدوات التطوير',route:'#/tools',keywords:'خطة عمل swot تسويق منافسون مساعد أدوات فكرة'},
+    {type:'وجهة',title:'ملف نشاطي',route:'#/profile',keywords:'بيانات نشاط مدينة عملة ملفي هاتف واتساب رقم تواصل اسم'},
     {type:'وجهة',title:'نموذجي وOpenRouter',route:'#/model',keywords:'ذكاء نموذج openrouter claude مفتاح وسيط ollama ربط مزود مزودين gemini groq deepseek mistral openai lm studio ملفات ربط'},
     {type:'وجهة',title:'بياناتي — استيراد وتصدير',route:'#/data',keywords:'csv excel اكسل استيراد تصدير منتجات مصروفات ربط أعمدة فاتورة فواتير صورة pdf استخراج حسابات ملفات جدول لصق مصروف ثابت تكرار ocr tsv xlsx'},
-    {type:'وجهة',title:'لوحة قراراتي ومهامي',route:'#/decisions',keywords:'مهام قرارات أولوية موعد مسؤول تنبيه بطاقة قرار'},
-    {type:'وجهة',title:'ذكاء القرار',route:'#/intelligence',priority:40,keywords:'ذكاء قرار احتمالات ثقة ماذا لو حساسية خطة عمل سيناريوهات مذكرة حارس مدخلات سيولة احتياطي نقد سالب خطر'},
-    {type:'وجهة',title:'تجربة 5 دقائق',route:'#/trial',keywords:'تجربة بائع مثال ملاحظات'},
-    {type:'وجهة',title:'متقدم وPro والنسخ الاحتياطي',route:'#/advanced',keywords:'نسخة احتياطية مشفرة تثبيت pwa pro إعدادات'},
+    {type:'وجهة',title:'لوحة قراراتي ومهامي',route:'#/decisions',keywords:'مهمة مهام قرارات أولوية موعد مسؤول تنبيه بطاقة قرار تراجع'},
+    {type:'وجهة',title:'ذكاء القرار',route:'#/intelligence',priority:40,keywords:'ذكاء قرار احتمالات ثقة ماذا لو حساسية خطة عمل سيناريوهات مذكرة حارس مدخلات سيولة احتياطي نقد سالب خطر هدف استرداد رأس مال تتابع أسوأ شهر'},
+    {type:'وجهة',title:'تجربة 5 دقائق',route:'#/trial',keywords:'تجربة بائع مثال ملاحظات مجاني مجانا بداية'},
+    {type:'وجهة',title:'متقدم وPro والنسخ الاحتياطي',route:'#/advanced',keywords:'نسخة احتياطية مشفرة تشفير تثبيت pwa pro اشتراك إعدادات طباعة تراجع حذف بيانات'},
     {type:'إعدادات',title:'سهولة الاستخدام — خط وتباين ووضع سهل',route:'#a11y',keywords:'سهولة استخدام خط تباين حركة أهداف لمس وضع سهل إتاحة'},
-    {type:'وجهة',title:'إدارة المحل',route:'shop.html',keywords:'محل مخزون فواتير موردون عملاء خزينة'}
+    {type:'وجهة',title:'إدارة المحل',route:'shop.html',keywords:'محل متجر اونلاين مخزون فواتير موردون عملاء خزينة كاش بيع شراء جملة قطاعي'},
+    {type:'صفحة',title:'الدليل والمساعدة',route:'guide.html',keywords:'مساعدة دليل شرح كيف ابدأ أسئلة'},
+    {type:'صفحة',title:'سياسة الخصوصية',route:'privacy.html',keywords:'خصوصية بياناتي أمان'},
+    {type:'صفحة',title:'الشروط والأحكام',route:'terms.html',keywords:'شروط أحكام استخدام'}
   ];
+  const TOOL_SEARCH_KEYWORDS={plan:'ميزانية هدف استراتيجية',swot:'فكرة تحليل',marketing:'قناة قنوات اعلان إعلان فيسبوك انستجرام تيك توك محتوى موسم رمضان',competitors:'عميل عملاء منافس منافسون تميز',pricing:'خصم كوبون سعر هامش تعادل',messages:'قالب قوالب عميل مورد رسالة',ask:'مساعدة سؤال أسئلة مساعد'};
   const REPORT_SEARCH_SECTIONS=['صفحة القرارات أولًا','ثقة البيانات والافتراضات','درجات الصحة','لقطة النشاط','اقتصاديات الوحدة ومحفظة المنتجات','التسعير والهامش','توقع الطلب والمبيعات 12 شهرًا','العملاء: من وأين وكيف','القنوات وربحيتها','خطة التسويق 90 يومًا','المبيعات والمتابعة','العمليات والطاقة','المخزون وإعادة الطلب','الموردون: أين وكيف تختار','الموزعون والوكلاء','اللوجستيات والتوصيل','المالية والتدفق النقدي 12 شهرًا','الفريق والمسؤوليات','السيناريوهات والحساسية واختبار الضغط','سجل المخاطر','مؤشرات بأهداف من خط أساسك','خطة تنفيذ 7/30/60/90 و12 شهرًا','تحقق قبل أن تدفع لأي أحد'];
   function searchPlatform(query,context){
     const q=normalizeSearchText(query), ctx=context||{};
     const items=[...SEARCH_DESTINATIONS,
-      ...TOOLS.map(tool=>({type:'أداة',title:tool.title,route:'#/tool/'+tool.id,keywords:tool.desc+' '+tool.id})),
+      ...TOOLS.map(tool=>({type:'أداة',title:tool.title,route:'#/tool/'+tool.id,keywords:tool.desc+' '+tool.id+' '+(TOOL_SEARCH_KEYWORDS[tool.id]||'')})),
       ...REPORT_SEARCH_SECTIONS.map((title,i)=>({type:'قسم تقرير',title:(i+1)+') '+title,route:'#/report/'+(i+1),sectionIndex:i+1,keywords:'تقرير مشروع '+title})),
       ...(Array.isArray(ctx.tasks)?ctx.tasks:[]).map(task=>({type:'مهمة',title:String(task.title||'مهمة'),route:'#/decisions',taskId:task.id,keywords:[task.why,task.priority,task.owner,task.due,task.status].filter(Boolean).join(' ')}))
     ];

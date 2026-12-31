@@ -855,7 +855,7 @@
     function ensureSim() {
       if (simReady) return Promise.resolve(true);
       if (!simLoading) simLoading = new Promise(resolve => {
-        const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v47';
+        const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v48';
         sc.onload = () => { simReady = typeof SimEngine !== 'undefined'; resolve(simReady); };
         sc.onerror = () => { simLoading = null; resolve(false); };
         document.head.appendChild(sc);
@@ -1030,7 +1030,7 @@
         }
       };
       try {
-        if (!worker) worker = new Worker('sim-worker.js?v=v47');
+        if (!worker) worker = new Worker('sim-worker.js?v=v48');
         worker.onmessage = e => {
           const msg = e.data || {};
           if (msg.type === 'progress') onProgress(msg);
@@ -1795,7 +1795,7 @@
         if(!hadController || sessionStorage.getItem('tawwar-sw-reloaded')) return;
         sessionStorage.setItem('tawwar-sw-reloaded','1'); location.reload();
       });
-      navigator.serviceWorker.register('sw.js?v=v47',{updateViaCache:'none'}).then(reg=>{
+      navigator.serviceWorker.register('sw.js?v=v48',{updateViaCache:'none'}).then(reg=>{
         reg.update().catch(()=>{});
         reg.addEventListener('updatefound',()=>{ const sw=reg.installing; if(!sw) return;
           sw.addEventListener('statechange',()=>{ if(sw.state==='installed' && navigator.serviceWorker.controller){
@@ -2230,14 +2230,14 @@
   function loadScriptOnce(src){ if(!lazyLibs[src])lazyLibs[src]=new Promise((res,rej)=>{
     const sc=document.createElement('script'); sc.src=src; sc.onload=()=>res(true); sc.onerror=()=>rej(new Error('تعذر تحميل مكتبة القراءة — تحتاج اتصالًا أول مرة فقط، أو الصق النص/CSV بدلًا من ذلك')); document.head.appendChild(sc); }); return lazyLibs[src]; }
   async function xlsxToCsvText(file){
-    await loadScriptOnce('vendor/xlsx.full.min.js?v=v47');
+    await loadScriptOnce('vendor/xlsx.full.min.js?v=v48');
     const wb=XLSX.read(await file.arrayBuffer(),{type:'array'});
     const ws=wb.Sheets[wb.SheetNames[0]];
     return XLSX.utils.sheet_to_csv(ws);
   }
   async function pdfToText(file){
-    await loadScriptOnce('vendor/pdf.min.js?v=v47');
-    pdfjsLib.GlobalWorkerOptions.workerSrc='vendor/pdf.worker.min.js?v=v47';
+    await loadScriptOnce('vendor/pdf.min.js?v=v48');
+    pdfjsLib.GlobalWorkerOptions.workerSrc='vendor/pdf.worker.min.js?v=v48';
     const doc=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;
     let out='';
     for(let i=1;i<=Math.min(doc.numPages,10);i++){ const page=await doc.getPage(i);
@@ -2540,7 +2540,7 @@
   function openSearchResult(i) {
     const r = searchResults[i]; if (!r) return;
     if (dialog && dialog.open) dialog.close();
-    if (r.route === 'shop.html') { location.href = r.route; return; }
+    if (/\.html$/.test(r.route)) { location.href = r.route; return; }
     if (r.route === '#a11y') { const b = $('#a11yBtn'); if (b) b.click(); return; }
     location.hash = r.route;
     if (r.taskId) {
@@ -2778,7 +2778,7 @@
   function ensureSim() {
     if (simReady) return Promise.resolve(true);
     return new Promise(resolve => {
-      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v47';
+      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v48';
       sc.onload = () => { simReady = typeof SimEngine !== 'undefined'; resolve(simReady); };
       sc.onerror = () => resolve(false);
       document.head.appendChild(sc);
@@ -2800,10 +2800,10 @@
   function render() {
     if (!simReady) { host.innerHTML = '<p class="note">جارٍ تحميل محرك النموذج…</p>'; return; }
     const m = SimEngine.normalizeProjectModel(project(), load());
-    const numIn = (name, val, step) => '<input type="number" inputmode="decimal" step="' + (step || 'any') + '" data-pm="' + name + '" value="' + esc(val) + '">';
+    const numIn = (name, val, step, label) => '<input type="number" inputmode="decimal" step="' + (step || 'any') + '" data-pm="' + name + '" value="' + esc(val) + '"' + (label ? ' aria-label="' + esc(label) + '"' : '') + '>';
     host.innerHTML =
       '<h3>متغيرات القرار وحدودها</h3><div class="row">' + VARS.map(([k, label]) =>
-        '<label>' + label + '<span class="row">' + numIn('var.' + k + '.0', m.variables[k][0]) + numIn('var.' + k + '.1', m.variables[k][1]) + '</span></label>').join('') + '</div>'
+        '<label>' + label + '<span class="row">' + numIn('var.' + k + '.0', m.variables[k][0], null, 'الحد الأدنى — ' + label) + numIn('var.' + k + '.1', m.variables[k][1], null, 'الحد الأعلى — ' + label) + '</span></label>').join('') + '</div>'
       + '<label>قنواتك (تفاصيل المشروع)<input type="text" data-pm="var.channels" value="' + esc(m.variables.channels) + '" placeholder="واتساب، متجر، موزعون…"></label>'
       + '<h3>القيود الصلبة والناعمة</h3><div class="row">' + CONS.map(([k, label]) =>
         '<label>' + label + numIn('cons.' + k, m.constraints[k]) + '</label>').join('') + '</div>'
@@ -2812,7 +2812,7 @@
         '<label>وزن ' + label + numIn('obj.' + k, m.objective[k], '1') + '</label>').join('') + '</div>'
       + '<h3>الصدمات وارتباطاتها — كلها قابلة للإيقاف والضبط</h3>'
       + '<div class="sim-table-wrap" role="region" aria-label="جدول الصدمات" tabindex="0"><table class="sim-table"><thead><tr><th>مفعلة</th><th>الصدمة</th><th>شدة ±</th><th>ارتباط بالسوق</th><th>افتراض معلن</th></tr></thead><tbody>'
-      + SimEngine.SHOCK_CATALOG.map(sh => { const v = m.shocks[sh.id]; return '<tr><td><input type="checkbox" data-pm="shock.' + sh.id + '.enabled"' + (v.enabled ? ' checked' : '') + ' aria-label="تفعيل ' + sh.label + '"></td><td>' + sh.label + '</td><td>' + numIn('shock.' + sh.id + '.sigma', v.sigma) + ' ' + sh.unit + '</td><td>' + numIn('shock.' + sh.id + '.correlation', v.correlation, '0.05') + '</td><td>' + sh.note + '</td></tr>'; }).join('')
+      + SimEngine.SHOCK_CATALOG.map(sh => { const v = m.shocks[sh.id]; return '<tr><td><input type="checkbox" data-pm="shock.' + sh.id + '.enabled"' + (v.enabled ? ' checked' : '') + ' aria-label="تفعيل ' + sh.label + '"></td><td>' + sh.label + '</td><td>' + numIn('shock.' + sh.id + '.sigma', v.sigma, null, 'شدة صدمة ' + sh.label) + ' ' + sh.unit + '</td><td>' + numIn('shock.' + sh.id + '.correlation', v.correlation, '0.05', 'ارتباط صدمة ' + sh.label + ' بالسوق') + '</td><td>' + sh.note + '</td></tr>'; }).join('')
       + '</tbody></table></div>'
       + '<p class="note shock-note"><b>الصدمات لا تغيّر خريطة القرار الحتمية ولا خط الأنابيب</b> — هي توزيع حول المتوقع: تؤثر في المحاكاة واحتمالات الخسارة والنقد والذيل فقط، فتغيير شدتها يظهر في «حلّل قراري الآن» والمحاكاة لا في أرقام الخريطة الثابتة.</p>'
       + '<p class="note" id="shockImpact" aria-live="polite"></p>'
@@ -3021,7 +3021,7 @@
     if (loaded || location.hash !== '#/intelligence') return;
     loaded = true;
     const sc = document.createElement('script');
-    sc.src = 'intelligence.js?v=v47';
+    sc.src = 'intelligence.js?v=v48';
     sc.onerror = () => { loaded = false; const st = document.querySelector('#intelStatus');
       if (st) st.textContent = 'تعذّر تحميل ذكاء القرار — حدّث الصفحة وحاول مجددًا.'; };
     document.head.appendChild(sc);

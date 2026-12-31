@@ -75,7 +75,7 @@
     return { lines, verdict, confidence: conf };
   }
 
-  /* هدف المستخدم واسترداد رأس المال وتتابع النقد (v47): أرقام المحرك كما هي،
+  /* هدف المستخدم واسترداد رأس المال وتتابع النقد (v48): أرقام المحرك كما هي،
      احتمالاتها نسبة مئوية 0-100، والشرح لا يضيف رقمًا من عنده. */
   function goalOutlook(summary) {
     const s = summary || {};
@@ -360,7 +360,7 @@
   function ensureSim() {
     if (root.SimEngine) return Promise.resolve(true);
     return new Promise(res => {
-      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v47';
+      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v48';
       sc.onload = () => res(!!root.SimEngine); sc.onerror = () => res(false);
       document.head.appendChild(sc);
     });
