@@ -272,7 +272,7 @@
   function ensureSim() {
     if (root.SimEngine) return Promise.resolve(true);
     return new Promise(res => {
-      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v37';
+      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v38';
       sc.onload = () => res(!!root.SimEngine); sc.onerror = () => res(false);
       document.head.appendChild(sc);
     });
@@ -361,7 +361,10 @@
       lastTornado = tornadoSensitivity(base, variants);
       if (tor) {
         const max = Math.max(1, ...lastTornado.rows.map(r => r.swing));
-        tor.innerHTML = '<p class="note">' + esc(lastTornado.note) + '</p>' + lastTornado.rows.map(r =>
+        const swingChart = root.PlatformCore && root.PlatformCore.chartBarsSvg
+          ? '<figure class="chart-card">' + root.PlatformCore.chartBarsSvg(lastTornado.rows.map(r => ({ label: r.label, value: Math.round(r.swing), color: '#22d3ee' })), { title: 'مدى تأرجح الصافي عند ±10%', unit: 'ج.م', legend: [{ label: 'مدى التأرجح', color: '#22d3ee' }] }) + '</figure>'
+          : '';
+        tor.innerHTML = '<p class="note">' + esc(lastTornado.note) + '</p>' + swingChart + lastTornado.rows.map(r =>
           '<div class="tornado-row"><span>' + esc(r.label) + '</span><span class="tornado-bar" aria-hidden="true"><i style="width:' + Math.round(r.swing / max * 100) + '%"></i></span><b>' + fmt(r.lowDelta) + ' … +' + fmt(r.highDelta) + ' ج.م</b></div>').join('') +
           '<p class="note">الأثر على الصافي الشهري المتوقع عند تغيير العامل ±10% وحده، بقية العوامل ثابتة.</p>' +
           '<div class="intel-whatif"><h4>جرّب بنفسك — منزلقات ماذا لو</h4>' +

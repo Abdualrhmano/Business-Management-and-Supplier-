@@ -1,5 +1,5 @@
 'use strict';
-// انحدار v37: مصدر حقيقة واحد للمسار النشط + بطاقات قديمة بارتفاع طبيعي.
+// انحدار v38: مصدر حقيقة واحد للمسار النشط + بطاقات قديمة بارتفاع طبيعي.
 // عيب v34 على جهاز المستخدم: راديو OpenRouter محدد وملف OpenRouter موسوم «المفعّل الآن»
 // لأن الترحيل فعّل activeId دون نقل provider.
 const assert = require('assert');
@@ -32,7 +32,7 @@ check('مصالحة النموذج الخاص المكافئ، ولا مصالح
     { provider: 'openrouter', openrouterMode: 'proxy', proxyUrl: 'https://w.example' }, migratedStore);
   assert.strictEqual(proxy.settings.provider, 'openrouter');
   assert.strictEqual(proxy.settings.pathVersion, 35);
-  // اختيار صريح بعد v37 لا يُفرض عليه شيء
+  // اختيار صريح بعد v38 لا يُفرض عليه شيء
   const explicit = P.reconcileAiPath(
     { provider: 'openrouter', pathVersion: 35 }, migratedStore);
   assert.ok(!explicit.changed);
@@ -78,13 +78,13 @@ check('بطاقات قديمة بارتفاع طبيعي في عمودين صر�
   }
 });
 
-check('أختام v37 وكسر كاش وعامل خدمة', () => {
-  assert.ok(html.includes('>v37<') && html.includes('إصدار v37') && html.includes('مصلّح v37'));
+check('أختام v38 وكسر كاش وعامل خدمة', () => {
+  assert.ok(html.includes('>v38<') && html.includes('إصدار v38') && html.includes('مصلّح v38'));
   for (const a of ['platform.css', 'platform.js', 'platform-core.js', 'intelligence.js', 'accessibility.js']) {
-    assert.ok(html.includes(a + '?v=v37'), a);
+    assert.ok(html.includes(a + '?v=v38'), a);
   }
-  assert.ok(sw.includes('tawwar-shell-v37'));
-  assert.ok(platformJs.includes("register('sw.js?v=v37'"));
+  assert.ok(sw.includes('tawwar-shell-v38'));
+  assert.ok(platformJs.includes("register('sw.js?v=v38'"));
 });
 
-console.log('model-consistency-v37: ' + passed + '/' + passed);
+console.log('model-consistency-v38: ' + passed + '/' + passed);

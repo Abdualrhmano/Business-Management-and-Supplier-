@@ -1665,3 +1665,5 @@ table th{font-size:.92rem;letter-spacing:0}
   .btn,.task,.tool,.sector-card{transition:none}
   .btn:active,.task:hover,.tool:hover,.sector-card:hover{transform:none}
 }
+/* v38: ختم الإصدار في الفوتر ظاهر على الهاتف للتحقق، وهيدر الهاتف وحده مختصر */
+@media(max-width:560px){.footer-brand .version-stamp{display:inline-flex}}

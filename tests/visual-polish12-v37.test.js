@@ -1,4 +1,4 @@
-// v37: جولة شكل أعمق — إيقاع تحكم موحد وحدود أهدأ وتسلسل عناوين واحد
+// v38: جولة شكل أعمق — إيقاع تحكم موحد وحدود أهدأ وتسلسل عناوين واحد
 const assert = require('assert');
 const fs = require('fs');
 const html = fs.readFileSync('public/index.html', 'utf8');
@@ -7,12 +7,12 @@ const intel = fs.readFileSync('public/intelligence.js', 'utf8');
 const sw = fs.readFileSync('public/sw.js', 'utf8');
 let passed = 0;
 function check(name, fn) { fn(); passed++; console.log(name + ': ناجح'); }
-check('ختم v37 وكسر كاش كامل', () => {
-  assert.ok(html.includes('>v37<') && html.includes('إصدار v37') && html.includes('محسّن v37'));
-  assert.ok(html.includes('ملفات ربط أي نموذج (مصلّح v37)'));
+check('ختم v38 وكسر كاش كامل', () => {
+  assert.ok(html.includes('>v38<') && html.includes('إصدار v38') && html.includes('محسّن v38'));
+  assert.ok(html.includes('ملفات ربط أي نموذج (مصلّح v38)'));
   for (const a of ['platform.css','ai-config.js','platform-core.js','platform.js','decision-ops.js','accessibility.js','intelligence.js'])
-    assert.ok(html.includes(a + '?v=v37'), a);
-  assert.ok(sw.includes('tawwar-shell-v37') && intel.includes('sim-engine.js?v=v37'));
+    assert.ok(html.includes(a + '?v=v38'), a);
+  assert.ok(sw.includes('tawwar-shell-v38') && intel.includes('sim-engine.js?v=v38'));
   assert.ok(!html.includes('?v=v36') && !sw.includes('v36'));
 });
 check('عناصر تحكم بارتفاع موحد 52/44/56 وحقول 52', () => {
@@ -43,4 +43,4 @@ check('حركة محروسة ومكاسب سابقة لم تُكسر', () => {
   assert.ok(css.includes('.model-legacy{grid-column:1/-1;display:flex;gap:14px'));
   assert.ok(css.includes('#ownBaseUrl{direction:ltr;text-align:left;unicode-bidi:isolate}'));
 });
-console.log('visual-polish12-v37: ' + passed + '/' + passed);
+console.log('visual-polish12-v38: ' + passed + '/' + passed);

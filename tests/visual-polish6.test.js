@@ -9,9 +9,9 @@ let passed = 0;
 function check(name, fn) { const d = fn(); passed++; console.log(name + ': ناجح' + (d ? ' (' + d + ')' : '')); }
 const tail = css.slice(css.indexOf('جولة شكل خامسة v22'));
 check('1 زر ملف عربي مخصص بلا إنجليزي أصلي ظاهر', () => {
-  assert.strictEqual((html.match(/class="file-picker"/g) || []).length, 2);
-  assert.strictEqual((html.match(/اختر ملفًا/g) || []).length, 2);
-  assert.strictEqual((html.match(/لم يُختر ملف/g) || []).length, 2);
+  assert.strictEqual((html.match(/class="file-picker"/g) || []).length, 3);
+  assert.strictEqual((html.match(/اختر ملفًا/g) || []).length, 3);
+  assert.strictEqual((html.match(/لم يُختر ملف/g) || []).length, 3);
   assert.ok(html.includes('id="importFile"') && html.includes('id="backupFile"'));
   assert.ok(tail.includes('.file-picker input[type="file"]{position:absolute;inset:0'));
   assert.ok(tail.includes('opacity:0'));
@@ -23,7 +23,7 @@ check('1 زر ملف عربي مخصص بلا إنجليزي أصلي ظاهر',
   return 'ملفان عربيان + اسم بعد الاختيار';
 });
 check('2 فاصل تذييل بعد ختم الإصدار', () => {
-  assert.ok(html.includes('إصدار v37</span> <span class="footer-sep"'));
+  assert.ok(html.includes('إصدار v38</span> <span class="footer-sep"'));
   assert.ok(tail.includes('.footer-sep{margin-inline-end:10px'));
   assert.ok(tail.includes('.footer-brand .note .version-stamp{margin-inline-end:10px'));
   return 'فاصل · + هامش';
@@ -39,9 +39,9 @@ check('4 سهم اختيار أكبر وأوضح', () => {
   return '9px بدل 6px';
 });
 check('ختم v23 وكسر كاش', () => {
-  assert.ok(html.includes('>v37<') && html.includes('إصدار v37') && html.includes('platform.css?v=v37') && html.includes('platform.js?v=v37'));
-  assert.ok(sw.includes('tawwar-shell-v37'));
-  assert.ok(js.includes("register('sw.js?v=v37'"));
+  assert.ok(html.includes('>v38<') && html.includes('إصدار v38') && html.includes('platform.css?v=v38') && html.includes('platform.js?v=v38'));
+  assert.ok(sw.includes('tawwar-shell-v38'));
+  assert.ok(js.includes("register('sw.js?v=v38'"));
   assert.ok(!html.includes('v21') && !sw.includes('v21'));
   return 'v23';
 });

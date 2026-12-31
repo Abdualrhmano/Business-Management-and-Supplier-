@@ -1365,6 +1365,70 @@
     });
     return {kind,records,warnings,mapping,headers:parsed.headers,delimiter:parsed.delimiter,totalRows:parsed.rows.length};
   }
+  // v38: اكتشاف نوع الاستيراد من العناوين فلا يختار المستخدم يدويًا كل مرة
+  function detectImportKind(text){
+    const parsed=parseDelimited(text); let best=null;
+    for(const kind of Object.keys(IMPORT_FIELDS)){
+      const m=mapImportColumns(parsed.headers,kind);
+      const required={products:['name','price'],sales:['week','sales'],expenses:['label','amount']}[kind];
+      const score=Object.keys(m).length+(required.every(f=>m[f]!=null)?3:0);
+      if(!best||score>best.score)best={kind,score,mapped:Object.keys(m).length};
+    }
+    return best&&best.mapped>=2?best:{kind:null,score:0,mapped:0};
+  }
+  // v38: كشف تكرار قبل التطبيق — مكرر داخل الملف أو مقابل المسجل فعلًا
+  function dedupeImportRecords(records,kind,existing){
+    const keyOf=r=>kind==='products'?normHeader(r.name)+'|'+(Number(r.price)||0)
+      :kind==='sales'?normHeader(r.week)+'|'+(Number(r.sales)||0)
+      :normHeader(r.label)+'|'+(Number(r.amount)||0)+'|'+String(r.date||'');
+    const seen=new Map((existing||[]).map(r=>[keyOf(r),'مسجل سابقًا']));
+    const fresh=[],duplicates=[];
+    (records||[]).forEach((r,i)=>{ const k=keyOf(r);
+      if(seen.has(k))duplicates.push({index:i,reason:seen.get(k),record:r});
+      else {seen.set(k,'مكرر داخل الملف');fresh.push(r);} });
+    return {fresh,duplicates};
+  }
+  // v38: استخراج حقول فاتورة من نص (لصق أو OCR أو PDF) — مسودة للمراجعة لا اعتماد صامت
+  function parseInvoiceText(text){
+    const src=String(text||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+    const lines=src.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
+    const num=s=>{ const m=String(s||'').replace(/[٬,\s]/g,'').match(/-?\d+(?:\.\d+)?/); return m?Number(m[0]):null; };
+    const findLine=re=>lines.find(l=>re.test(l))||'';
+    const afterLabel=(line,re)=>{ const m=line.match(re); return m?line.slice(m.index+m[0].length).replace(/^[:：\-\s]+/,'').trim():''; };
+    const totalLine=findLine(/(الإجمالي|الاجمالي|المجموع الكلي|المبلغ المستحق|total|grand total|amount due)/i);
+    const taxLine=findLine(/(ضريبة|vat|tax)/i);
+    const dateLine=findLine(/(التاريخ|date)/i);
+    const supplierLine=findLine(/(المورد|الشركة|البائع|supplier|vendor|from)/i);
+    const dateMatch=(dateLine||src).match(/(\d{4})[-/](\d{1,2})[-/](\d{1,2})|(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);
+    let date='';
+    if(dateMatch){ date=dateMatch[1]?dateMatch[1]+'-'+String(dateMatch[2]).padStart(2,'0')+'-'+String(dateMatch[3]).padStart(2,'0')
+      :dateMatch[6]+'-'+String(dateMatch[5]).padStart(2,'0')+'-'+String(dateMatch[4]).padStart(2,'0'); }
+    const items=[];
+    for(const l of lines){
+      if(/(الإجمالي|الاجمالي|المجموع|ضريبة|التاريخ|المورد|total|vat|tax|date|supplier)/i.test(l))continue;
+      const m=l.match(/^(.{2,60}?)[\s:：]+(\d+(?:\.\d+)?)\s*(?:ج\.?م|egp|ر\.?س)?$/i);
+      if(m&&Number(m[2])>0)items.push({label:m[1].trim(),amount:Number(m[2])});
+    }
+    const total=num(afterLabel(totalLine,/(الإجمالي|الاجمالي|المجموع الكلي|المبلغ المستحق|total|grand total|amount due)/i))??num(totalLine);
+    const tax=num(afterLabel(taxLine,/(ضريبة(?: القيمة المضافة)?|vat|tax)/i))??num(taxLine);
+    const supplier=afterLabel(supplierLine,/(المورد|الشركة|البائع|supplier|vendor|from)/i);
+    const warnings=[];
+    if(total==null)warnings.push('لم يُعثر على إجمالي واضح — أدخله يدويًا في المراجعة');
+    if(!date)warnings.push('لم يُعثر على تاريخ واضح');
+    if(!supplier)warnings.push('لم يُعثر على اسم مورد/شركة واضح');
+    if(total!=null&&items.length&&Math.abs(items.reduce((a,i)=>a+i.amount,0)+(tax||0)-total)>Math.max(1,total*0.02)&&Math.abs(items.reduce((a,i)=>a+i.amount,0)-total)>Math.max(1,total*0.02))
+      warnings.push('مجموع البنود المستخرجة لا يطابق الإجمالي — راجع الأرقام قبل الاعتماد');
+    const confidence=[total!=null,date,supplier,items.length>0].filter(Boolean).length/4;
+    return {supplier,date,total,tax,items,warnings,confidence,lines:lines.length};
+  }
+  // v38: قالب مصروف متكرر من آخر مصروف مشابه (إيجار/إنترنت) بتاريخ الشهر الحالي
+  function recurringExpenseFrom(expenses,label,todayIso){
+    const list=(expenses||[]).filter(e=>e&&Number(e.amount)>0);
+    const src=label?[...list].reverse().find(e=>normHeader(e.label)===normHeader(label)):list[list.length-1];
+    if(!src)return null;
+    const today=todayIso||new Date().toISOString().slice(0,10);
+    return {label:src.label,amount:Number(src.amount),date:today,category:src.category||'ثابت',recurringFrom:src.date||''};
+  }
   function csvEscape(v){ const t=v==null?'':String(v); return /[",\n\r]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t; }
   function toCsv(rows){ return (rows||[]).map(r=>(Array.isArray(r)?r:Object.values(r)).map(csvEscape).join(',')).join('\n'); }
   function productsCsvRows(products){ return [['name','price','cost','units','stock'],...(products||[]).map(p=>[p.name||'',p.price??'',p.cost??'',p.units??'',p.stock??''])]; }
@@ -1402,34 +1466,39 @@
   }
   // ===== رسوم SVG خفيفة داخل الإطار مع بديل نصي =====
   function escHtml(v){ return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
-  function chartScale(values){ let min=Math.min(0,...values),max=Math.max(0,...values); if(min===max){max=min+1;} const pad=(max-min)*0.08; return {min:min-pad,max:max+pad}; }
+  function chartScale(values){ let min=Math.min(0,...values),max=Math.max(0,...values); if(min===max){max=min+1;} const pad=(max-min)*0.08; return {min:min<0?min-pad:0,max:max>0?max+pad:0}; }
   function chartLineSvg(points,opts){
     const o=opts||{}, pts=(points||[]).map((p,i)=>({label:String(p.label??(i+1)),value:Number(p.value)||0}));
     const W=640,H=260,L=56,R=16,T=24,B=38, sc=chartScale(pts.map(p=>p.value));
     const x=i=>pts.length<=1?(L+W-R)/2:L+i*(W-L-R)/(pts.length-1), y=v=>T+(sc.max-v)/(sc.max-sc.min)*(H-T-B);
     const line=pts.map((p,i)=>(i?'L':'M')+x(i).toFixed(1)+' '+y(p.value).toFixed(1)).join(' ');
-    const zeroY=y(0), desc=pts.map(p=>p.label+': '+p.value+(o.unit?' '+o.unit:'')).join('، ');
+    const zeroY=y(0), fmtV=v=>Number(v).toLocaleString('ar-EG-u-nu-latn',{maximumFractionDigits:0}), desc=pts.map(p=>p.label+': '+fmtV(p.value)+(o.unit?' '+o.unit:'')).join('، ');
+    const grid=[sc.min,(sc.min+sc.max)/2,sc.max].map(v=>'<line x1="'+L+'" y1="'+y(v).toFixed(1)+'" x2="'+(W-R)+'" y2="'+y(v).toFixed(1)+'" stroke="currentColor" opacity=".14"/><text x="'+(L-6)+'" y="'+(y(v)+4).toFixed(1)+'" text-anchor="end" font-size="10.5" fill="currentColor" opacity=".75">'+fmtV(v)+'</text>').join('');
     const dots=pts.map((p,i)=>'<circle cx="'+x(i).toFixed(1)+'" cy="'+y(p.value).toFixed(1)+'" r="3.5" fill="#22d3ee"><title>'+escHtml(p.label)+': '+escHtml(p.value)+'</title></circle>').join('');
     const labels=pts.filter((_,i)=>pts.length<=13||i%2===0).map(p=>'<text x="'+x(pts.indexOf(p)).toFixed(1)+'" y="'+(H-12)+'" text-anchor="middle" font-size="11" fill="currentColor">'+escHtml(p.label)+'</text>').join('');
-    return '<svg class="chart-svg" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+escHtml(o.title||'رسم بياني')+'" preserveAspectRatio="xMidYMid meet"><desc>'+escHtml(desc)+'</desc>'
-      +'<line x1="'+L+'" y1="'+zeroY.toFixed(1)+'" x2="'+(W-R)+'" y2="'+zeroY.toFixed(1)+'" stroke="currentColor" opacity=".35"/>'
+    return '<svg class="chart-svg" direction="ltr" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+escHtml(o.title||'رسم بياني')+'" preserveAspectRatio="xMidYMid meet"><desc>'+escHtml(desc)+'</desc>'
+      +grid+'<line x1="'+L+'" y1="'+zeroY.toFixed(1)+'" x2="'+(W-R)+'" y2="'+zeroY.toFixed(1)+'" stroke="currentColor" opacity=".35"/>'
       +(pts.length?'<path d="'+line+'" fill="none" stroke="#22d3ee" stroke-width="3" stroke-linejoin="round"/>':'')
-      +dots+labels+'<text x="'+(W-R)+'" y="16" text-anchor="start" font-size="12" font-weight="700" fill="currentColor">'+escHtml((o.title||'')+(o.unit?' ('+o.unit+')':''))+'</text></svg>'
+      +dots+labels+'<text x="'+(W-R)+'" y="16" text-anchor="end" font-size="12" font-weight="700" fill="currentColor">'+escHtml((o.title||'')+(o.unit?' ('+o.unit+')':''))+'</text></svg>'
       +'<p class="chart-alt">'+escHtml(desc||'لا بيانات للرسم بعد')+'</p>';
   }
   function chartBarsSvg(items,opts){
-    const o=opts||{}, list=(items||[]).map(x=>({label:String(x.label||''),value:Number(x.value)||0}));
+    const o=opts||{}, list=(items||[]).map(x=>({label:String(x.label||''),value:Number(x.value)||0,color:x.color}));
     const W=640,H=260,L=56,R=16,T=24,B=52, sc=chartScale(list.map(x=>x.value)), zeroY=T+(sc.max-0)/(sc.max-sc.min)*(H-T-B);
     const slot=list.length?(W-L-R)/list.length:0, bw=Math.max(6,Math.min(52,slot*0.62));
-    const desc=list.map(x=>x.label+': '+x.value+(o.unit?' '+o.unit:'')).join('، ');
+    const fmtV=v=>Number(v).toLocaleString('ar-EG-u-nu-latn',{maximumFractionDigits:0});
+    const desc=list.map(x=>x.label+': '+fmtV(x.value)+(o.unit?' '+o.unit:'')).join('، ');
+    const yv=v=>T+(sc.max-v)/(sc.max-sc.min)*(H-T-B);
+    const grid=[sc.min,(sc.min+sc.max)/2,sc.max].map(v=>'<line x1="'+L+'" y1="'+yv(v).toFixed(1)+'" x2="'+(W-R)+'" y2="'+yv(v).toFixed(1)+'" stroke="currentColor" opacity=".14"/><text x="'+(L-6)+'" y="'+(yv(v)+4).toFixed(1)+'" text-anchor="end" font-size="10.5" fill="currentColor" opacity=".75">'+fmtV(v)+'</text>').join('');
+    const legend=(o.legend||[]).map((g,i)=>'<rect x="'+(L+30)+'" y="'+(30+i*18)+'" width="12" height="12" rx="3" fill="'+escHtml(g.color)+'"/><text x="'+(L+18)+'" y="'+(40+i*18)+'" text-anchor="start" font-size="11.5" fill="currentColor">'+escHtml(g.label)+'</text>').join('');
     const bars=list.map((x,i)=>{ const cx=L+slot*i+slot/2, vy=T+(sc.max-x.value)/(sc.max-sc.min)*(H-T-B);
       const top=Math.min(vy,zeroY), h=Math.max(2,Math.abs(zeroY-vy));
-      return '<rect x="'+(cx-bw/2).toFixed(1)+'" y="'+top.toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+h.toFixed(1)+'" rx="4" fill="'+(x.value<0?'#fb7185':'#a78bfa')+'"><title>'+escHtml(x.label)+': '+escHtml(x.value)+'</title></rect>'
+      return '<rect x="'+(cx-bw/2).toFixed(1)+'" y="'+top.toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+h.toFixed(1)+'" rx="4" fill="'+(x.color||(x.value<0?'#fb7185':'#a78bfa'))+'"><title>'+escHtml(x.label)+': '+escHtml(x.value)+'</title></rect>'
         +'<text x="'+cx.toFixed(1)+'" y="'+(H-28)+'" text-anchor="middle" font-size="10.5" fill="currentColor">'+escHtml(x.label.slice(0,18))+'</text>'
-        +'<text x="'+cx.toFixed(1)+'" y="'+Math.max(14,top-5).toFixed(1)+'" text-anchor="middle" font-size="10.5" fill="currentColor">'+escHtml(x.value)+'</text>'; }).join('');
-    return '<svg class="chart-svg" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+escHtml(o.title||'رسم أعمدة')+'" preserveAspectRatio="xMidYMid meet"><desc>'+escHtml(desc)+'</desc>'
-      +'<line x1="'+L+'" y1="'+zeroY.toFixed(1)+'" x2="'+(W-R)+'" y2="'+zeroY.toFixed(1)+'" stroke="currentColor" opacity=".35"/>'+bars
-      +'<text x="'+(W-R)+'" y="16" text-anchor="start" font-size="12" font-weight="700" fill="currentColor">'+escHtml((o.title||'')+(o.unit?' ('+o.unit+')':''))+'</text></svg>'
+        +'<text x="'+cx.toFixed(1)+'" y="'+(x.value<0?Math.min(H-42,top+h+14):Math.max(14,top-5)).toFixed(1)+'" text-anchor="middle" font-size="10.5" fill="currentColor">'+fmtV(x.value)+'</text>'; }).join('');
+    return '<svg class="chart-svg" direction="ltr" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+escHtml(o.title||'رسم أعمدة')+'" preserveAspectRatio="xMidYMid meet"><desc>'+escHtml(desc)+'</desc>'
+      +'<line x1="'+L+'" y1="'+zeroY.toFixed(1)+'" x2="'+(W-R)+'" y2="'+zeroY.toFixed(1)+'" stroke="currentColor" opacity=".35"/>'+grid+bars+legend
+      +'<text x="'+(W-R)+'" y="16" text-anchor="end" font-size="12" font-weight="700" fill="currentColor">'+escHtml((o.title||'')+(o.unit?' ('+o.unit+')':''))+'</text></svg>'
       +'<p class="chart-alt">'+escHtml(desc||'لا بيانات للرسم بعد')+'</p>';
   }
   // ===== تجربة بائع موجهة وملاحظات بلا إرسال =====
@@ -1643,7 +1712,7 @@
       crossedToLoss,recovered,priceForSameMargin,priceForSameProfit,message:parts.join(' ')};
   }
 
-  const api = { TOOLS, buildPrompt, templateResult, pricingMath, buildOpenRouterRequest, parseOpenRouterResponse, pricingCalc, MESSAGE_TEMPLATES, renderMessage, weeklyPlan, proInterestText, normalizeProject, allocateBudget, channelPlan, scoreSuppliers, decisionEngine, searchLinks, buildProjectReport, buildReportPolishRequest, dataConfidence, consistencyWarnings, productEconomics, healthScores, demandForecast, cashflow12, sensitivity, importShopData, validatePolishedReport, compareReportVersions, monteCarlo, productMixOptimization, priceElasticityTest, exponentialSmoothingForecast, reorderServiceLevel, restockPriority, diminishingReturnsAllocation, analyzeWeeklyLog, splitReportSections, seededRng, invNorm, proxyEndpoint, buildProxyRequest, parseProxyResponse, MODEL_PROVIDERS, CLAUDE_MODEL_SUGGESTIONS, OWN_MODEL_SUGGESTIONS, OPENROUTER_MODELS, OPENROUTER_DEFAULT_MODEL, normalizeModelSettings, applyOpenRouterDefault, openrouterModelChain, openrouterErrorHint, ownModelEndpoint, buildOwnModelRequest, parseModelList, modelErrorHint, AI_PROVIDERS, aiProviderById, validateAiBaseUrl, aiEndpoint, normalizeAiProfile, normalizeAiProfiles, activeAiProfile, migrateAiProfiles, reconcileAiPath, buildAiProfileRequest, aiHttpErrorHint, SECTOR_PACKS, sectorPackFor, WIZARD_DEPTHS, wizardDepthPlan, hijriSeasonality, hijriMonthOf, makeVsBuy, encryptBackup, decryptBackup, BACKUP_FORMAT, parseDelimited, mapImportColumns, importFields, importTable, toCsv, productsCsvRows, weeklyCsvRows, reportCsvRows, tasksFromDecisions, taskAlerts, chartLineSvg, chartBarsSvg, trialSteps, trialExample, frictionSummary, feedbackText, normalizeSearchText, searchPlatform, keyboardShortcuts, cleanChannel, smartTaskAlerts, decisionCardData, dashboardSummary, compareScenarios, breakEvenAlert, SEARCH_DESTINATIONS, REPORT_SEARCH_SECTIONS };
+  const api = { TOOLS, buildPrompt, templateResult, pricingMath, buildOpenRouterRequest, parseOpenRouterResponse, pricingCalc, MESSAGE_TEMPLATES, renderMessage, weeklyPlan, proInterestText, normalizeProject, allocateBudget, channelPlan, scoreSuppliers, decisionEngine, searchLinks, buildProjectReport, buildReportPolishRequest, dataConfidence, consistencyWarnings, productEconomics, healthScores, demandForecast, cashflow12, sensitivity, importShopData, validatePolishedReport, compareReportVersions, monteCarlo, productMixOptimization, priceElasticityTest, exponentialSmoothingForecast, reorderServiceLevel, restockPriority, diminishingReturnsAllocation, analyzeWeeklyLog, splitReportSections, seededRng, invNorm, proxyEndpoint, buildProxyRequest, parseProxyResponse, MODEL_PROVIDERS, CLAUDE_MODEL_SUGGESTIONS, OWN_MODEL_SUGGESTIONS, OPENROUTER_MODELS, OPENROUTER_DEFAULT_MODEL, normalizeModelSettings, applyOpenRouterDefault, openrouterModelChain, openrouterErrorHint, ownModelEndpoint, buildOwnModelRequest, parseModelList, modelErrorHint, AI_PROVIDERS, aiProviderById, validateAiBaseUrl, aiEndpoint, normalizeAiProfile, normalizeAiProfiles, activeAiProfile, migrateAiProfiles, reconcileAiPath, buildAiProfileRequest, aiHttpErrorHint, SECTOR_PACKS, sectorPackFor, WIZARD_DEPTHS, wizardDepthPlan, hijriSeasonality, hijriMonthOf, makeVsBuy, encryptBackup, decryptBackup, BACKUP_FORMAT, parseDelimited, mapImportColumns, importFields, importTable, detectImportKind, dedupeImportRecords, parseInvoiceText, recurringExpenseFrom, toCsv, productsCsvRows, weeklyCsvRows, reportCsvRows, tasksFromDecisions, taskAlerts, chartLineSvg, chartBarsSvg, trialSteps, trialExample, frictionSummary, feedbackText, normalizeSearchText, searchPlatform, keyboardShortcuts, cleanChannel, smartTaskAlerts, decisionCardData, dashboardSummary, compareScenarios, breakEvenAlert, SEARCH_DESTINATIONS, REPORT_SEARCH_SECTIONS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.PlatformCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);

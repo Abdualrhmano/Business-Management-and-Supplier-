@@ -254,7 +254,7 @@
     const d = derivePlan(p, plan, model);
     const corr = clamp(o.correlationStrength == null ? 1 : Number(o.correlationStrength), 0, 1.5);
     const shockScale = o.shockScale || {};
-    const sig = id => { const sh = model.shocks[id]; return sh && sh.enabled ? sh.sigma * clamp(Number(shockScale[id]) || 1, 0, 2) : 0; };
+    const sig = id => { const sh = model.shocks[id]; const raw = shockScale[id]; return sh && sh.enabled ? sh.sigma * clamp(raw == null || raw === '' || !Number.isFinite(Number(raw)) ? 1 : Number(raw), 0, 2) : 0; };
     const loadOf = id => { const sh = model.shocks[id]; return sh && sh.enabled ? clamp(sh.correlation * corr, -0.95, 0.95) : 0; };
     const scale = Math.max(1000, d.expectedDemand * d.sellPrice + d.marketingBudget + p.fixedMonthly + p.capital / 12);
     // موسمية هجرية داخل المحاكاة نفسها: عوامل شهرية من نسب المستخدم (رمضان/عيدان) تدخل طلب كل شهر

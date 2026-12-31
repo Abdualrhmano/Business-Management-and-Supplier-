@@ -1124,6 +1124,7 @@
     render();
   });
   $('#weeklyClearBtn').onclick = () => { if (confirm('مسح سجل الأسابيع كله من متصفحك؟')) { save([]); render(); } };
+  window.TawwarRenderWeekly = render;
   render();
 })();
 
@@ -1705,7 +1706,7 @@
         if(!hadController || sessionStorage.getItem('tawwar-sw-reloaded')) return;
         sessionStorage.setItem('tawwar-sw-reloaded','1'); location.reload();
       });
-      navigator.serviceWorker.register('sw.js?v=v37',{updateViaCache:'none'}).then(reg=>{
+      navigator.serviceWorker.register('sw.js?v=v38',{updateViaCache:'none'}).then(reg=>{
         reg.update().catch(()=>{});
         reg.addEventListener('updatefound',()=>{ const sw=reg.installing; if(!sw) return;
           sw.addEventListener('statechange',()=>{ if(sw.state==='installed' && navigator.serviceWorker.controller){
@@ -2012,16 +2013,20 @@
   }
   function onWeekly(entries,plan){
     const box=$('#weeklyChart');
+    const hasPlan=plan&&Number(plan.weeklyOrders)>0;
     if(box) box.innerHTML = entries && entries.length
-      ? '<figure class="chart-card">'+PlatformCore.chartBarsSvg(entries.slice(-8).flatMap(e=>[
-          {label:(e.week||'أسبوع')+' فعلي',value:Number(e.orders)||0},
-          {label:(e.week||'أسبوع')+' خطة',value:Math.round(plan.weeklyOrders||0)}]),{title:'طلبات: خطة مقابل فعلي',unit:'طلب'})+'</figure>'
+      ? '<figure class="chart-card">'+PlatformCore.chartBarsSvg(entries.slice(-8).flatMap(e=>hasPlan?[
+          {label:(e.week||'أسبوع')+' فعلي',value:Number(e.orders)||0,color:'#22d3ee'},
+          {label:(e.week||'أسبوع')+' خطة',value:Math.round(plan.weeklyOrders||0),color:'#f59e0b'}]
+          :[{label:(e.week||'أسبوع')+' فعلي',value:Number(e.orders)||0,color:'#22d3ee'}]),
+          {title:hasPlan?'طلبات: خطة مقابل فعلي':'طلبات فعلية أسبوعيًا',unit:'طلب',legend:hasPlan?[{label:'فعلي',color:'#22d3ee'},{label:'خطة',color:'#f59e0b'}]:[{label:'فعلي',color:'#22d3ee'}]})+'</figure>'
       : '';
     const sum=$('#weeklyTaskSummary');
     if(sum){ const a=PlatformCore.smartTaskAlerts(load('platform-tasks',[]));
       sum.textContent = a.total ? ('مهام القرارات: أنجزت '+a.done+' من '+a.total+' ('+a.completionPercent+'%)'+(a.overdue.length?' — متأخر '+a.overdue.length:'')+'.') : ''; }
   }
   window.TawwarGrowth={onReport,onSim,onWeekly};
+  if(window.TawwarRenderWeekly)window.TawwarRenderWeekly(); // رسم أسبوعي عند الفتح لا بعد أول تعديل فقط
 
   // --- استيراد ---
   let pendingImport=null;
@@ -2031,7 +2036,13 @@
     expenses:'البند,المبلغ,التاريخ,التصنيف\nإيجار مخزن,2500,2026-12-01,ثابت\nإنترنت,400,2026-12-01,ثابت'
   };
   function renderImportPreview(manualMapping){
-    const kind=$('#importKind').value, text=$('#importText').value;
+    const text=$('#importText').value;
+    if(!manualMapping&&text.trim()){ const det=PlatformCore.detectImportKind(text);
+      if(det.kind&&det.kind!==$('#importKind').value){ $('#importKind').value=det.kind;
+        $('#importStatus').textContent='اكتُشف نوع البيانات تلقائيًا من العناوين — راجع المعاينة قبل التطبيق.'; }
+      const savedMap=load('platform-import-mapping-'+$('#importKind').value,null);
+      if(savedMap)manualMapping=savedMap; }
+    const kind=$('#importKind').value;
     if(!text.trim()){ $('#importStatus').textContent='الصق جدولًا أو ارفع ملفًا أولًا.'; return; }
     pendingImport=PlatformCore.importTable(text,kind,manualMapping);
     const fields=PlatformCore.importFields(kind);
@@ -2044,7 +2055,11 @@
     const map=Object.entries(pendingImport.mapping).map(([f,i])=>f+' ← «'+esc(pendingImport.headers[i]||'')+'»').join(' · ')||'لا أعمدة مرتبطة';
     const rows=pendingImport.records.slice(0,8).map(r=>'<tr>'+Object.values(r).map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>').join('');
     const heads=pendingImport.records[0]?Object.keys(pendingImport.records[0]).map(h=>'<th>'+esc(h)+'</th>').join(''):'';
+    const existingForDedupe=kind==='products'?(load('platform-project',{}).products||[]):kind==='sales'?load('platform-weekly-log',[]):load('platform-expenses',[]);
+    const ded=PlatformCore.dedupeImportRecords(pendingImport.records,kind,existingForDedupe);
+    pendingImport.freshRecords=ded.fresh; pendingImport.duplicates=ded.duplicates;
     $('#importPreview').innerHTML='<p class="note">ربط الأعمدة الحالي: '+map+'</p>'+mappingControls
+      +(ded.duplicates.length?'<p class="note">'+ded.duplicates.length+' صف مكرر ('+esc(ded.duplicates[0].reason)+') سيُستبعد عند التطبيق فلا يتضاعف حسابك.</p>':'')
       +'<p class="note">صفوف صالحة: <b>'+pendingImport.records.length+'</b> من '+pendingImport.totalRows+' — فاصل مكتشف: '+(pendingImport.delimiter==='\t'?'Tab (Excel)':esc(pendingImport.delimiter))+'</p>'
       +(pendingImport.warnings.length?'<ul class="warn-list">'+pendingImport.warnings.slice(0,12).map(w=>'<li>صف '+w.row+': '+esc(w.message)+'</li>').join('')+'</ul>':'<p class="note ok">لا تحذيرات.</p>')
       +(rows?'<div class="sim-table-wrap" role="region" aria-label="معاينة الصفوف المستوردة" tabindex="0"><table class="sim-table"><thead><tr>'+heads+'</tr></thead><tbody>'+rows+'</tbody></table></div>':'');
@@ -2053,6 +2068,7 @@
     document.querySelectorAll('[data-import-map]').forEach(sel=>sel.onchange=()=>{
       const manual={};
       document.querySelectorAll('[data-import-map]').forEach(s=>{ manual[s.dataset.importMap]=Number(s.value); });
+      save('platform-import-mapping-'+kind,manual);
       renderImportPreview(manual);
     });
   }
@@ -2076,7 +2092,7 @@
       $('#importText').value=await f.text(); renderImportPreview(); };
     $('#importApplyBtn').onclick=()=>{
       if(!pendingImport||!pendingImport.records.length)return;
-      const kind=pendingImport.kind, recs=pendingImport.records;
+      const kind=pendingImport.kind, recs=pendingImport.freshRecords||pendingImport.records;
       const undo={kind,at:new Date().toISOString()};
       if(kind==='products'){
         undo.project=localStorage.getItem('platform-project');
@@ -2115,6 +2131,96 @@
     $('#exportWeeklyBtn2').onclick=()=>downloadCsv('weekly-log.csv',PlatformCore.weeklyCsvRows(load('platform-weekly-log',[])));
     $('#exportExpensesBtn').onclick=()=>downloadCsv('expenses.csv',[['label','amount','date','category'],...load('platform-expenses',[]).map(r=>[r.label,r.amount,r.date,r.category])]);
   }
+
+  // v38: مكتبات قراءة كسولة عند الطلب فقط (لا تُحمّل مع فتح المنصة)
+  const lazyLibs={};
+  function loadScriptOnce(src){ if(!lazyLibs[src])lazyLibs[src]=new Promise((res,rej)=>{
+    const sc=document.createElement('script'); sc.src=src; sc.onload=()=>res(true); sc.onerror=()=>rej(new Error('تعذر تحميل مكتبة القراءة — تحتاج اتصالًا أول مرة فقط، أو الصق النص/CSV بدلًا من ذلك')); document.head.appendChild(sc); }); return lazyLibs[src]; }
+  async function xlsxToCsvText(file){
+    await loadScriptOnce('vendor/xlsx.full.min.js?v=v38');
+    const wb=XLSX.read(await file.arrayBuffer(),{type:'array'});
+    const ws=wb.Sheets[wb.SheetNames[0]];
+    return XLSX.utils.sheet_to_csv(ws);
+  }
+  async function pdfToText(file){
+    await loadScriptOnce('vendor/pdf.min.js?v=v38');
+    pdfjsLib.GlobalWorkerOptions.workerSrc='vendor/pdf.worker.min.js?v=v38';
+    const doc=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;
+    let out='';
+    for(let i=1;i<=Math.min(doc.numPages,10);i++){ const page=await doc.getPage(i);
+      const tc=await page.getTextContent();
+      let lineY=null;
+      for(const it of tc.items){ const y=it.transform?Math.round(it.transform[5]):null;
+        if(lineY!==null&&y!==null&&Math.abs(y-lineY)>2)out+='\n';
+        else if(out&&!out.endsWith('\n')&&!out.endsWith(' '))out+=' ';
+        out+=it.str; if(it.hasEOL)out+='\n'; lineY=y; }
+      out+='\n'; }
+    return out;
+  }
+  async function imageOcrText(file,onProgress){
+    await loadScriptOnce('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js');
+    const r=await Tesseract.recognize(file,'ara+eng',{logger:m=>{ if(onProgress&&m.status==='recognizing text')onProgress(Math.round((m.progress||0)*100)); }});
+    return r.data.text||'';
+  }
+  // ملف حسابات XLSX يدخل نفس معاينة الربط
+  const importFileEl=$('#importFile');
+  if(importFileEl){ const prevOnChange=importFileEl.onchange;
+    importFileEl.onchange=async e=>{ const f=e.target.files[0]; if(!f)return;
+      if(/\.(xlsx|xls)$/i.test(f.name)){
+        if(f.size>5*1024*1024){ $('#importStatus').textContent='الملف أكبر من 5MB — قسّمه أو صدّر الورقة المهمة CSV.'; return; }
+        $('#importStatus').textContent='جارٍ قراءة ملف Excel على جهازك…';
+        try{ $('#importText').value=await xlsxToCsvText(f); renderImportPreview(); }
+        catch(err){ $('#importStatus').textContent=err.message; }
+        return; }
+      if(prevOnChange)prevOnChange(e); }; }
+  // تكرار آخر مصروف ثابت بضغطة، بمراجعة في حالة الاستيراد قبل الحفظ الفعلي
+  const recBtn=$('#recurringExpenseBtn');
+  if(recBtn)recBtn.onclick=()=>{
+    const rec=PlatformCore.recurringExpenseFrom(load('platform-expenses',[]));
+    if(!rec){ $('#importStatus').textContent='لا مصروفات مسجلة بعد لتكرارها — استورد أو احفظ فاتورة أولًا.'; return; }
+    const all=[...load('platform-expenses',[]),rec]; save('platform-expenses',all);
+    $('#importStatus').textContent='اتكرر «'+rec.label+'» بمبلغ '+rec.amount.toLocaleString('ar-EG-u-nu-latn')+' بتاريخ اليوم. عدّله من تصدير المصروفات إن تغير.';
+  };
+  // فاتورة: استخراج لمراجعة بشرية، والحفظ كمصروف بعد تأكيد المستخدم فقط
+  function showInvoiceReview(parsed){
+    $('#invSupplier').value=parsed.supplier||''; $('#invDate').value=parsed.date||'';
+    $('#invTotal').value=parsed.total==null?'':parsed.total; $('#invTax').value=parsed.tax==null?'':parsed.tax;
+    $('#invoiceConfidence').textContent='ثقة الاستخراج '+Math.round(parsed.confidence*100)+'% — راجع قبل الحفظ';
+    $('#invoiceItems').innerHTML=(parsed.items.length?'<ul class="warn-list">'+parsed.items.map(i=>'<li>'+esc(i.label)+': '+i.amount.toLocaleString('ar-EG-u-nu-latn')+'</li>').join('')+'</ul>':'<p class="note">لا بنود مفصلة مستخرجة.</p>')
+      +(parsed.warnings.length?'<ul class="warn-list">'+parsed.warnings.map(w=>'<li>'+esc(w)+'</li>').join('')+'</ul>':'<p class="note ok">لا تحذيرات — راجع الأرقام بعينك قبل الحفظ.</p>');
+    $('#invoiceSaveBtn').disabled=false;
+  }
+  const invExtract=$('#invoiceExtractBtn');
+  if(invExtract)invExtract.onclick=async()=>{
+    const f=$('#invoiceFile').files[0]; const status=$('#invoiceStatus');
+    try{
+      let text=$('#invoiceText').value.trim();
+      if(f){
+        if(f.size>10*1024*1024){ status.textContent='الملف أكبر من 10MB — صغّر الصورة أو الصق النص.'; return; }
+        if(/\.pdf$/i.test(f.name)||f.type==='application/pdf'){ status.textContent='جارٍ استخراج نص PDF على جهازك…'; text=await pdfToText(f); }
+        else { status.textContent='جارٍ قراءة الصورة OCR على جهازك… 0%';
+          text=await imageOcrText(f,pct=>{ status.textContent='جارٍ قراءة الصورة OCR على جهازك… '+pct+'%'; }); }
+        $('#invoiceText').value=text;
+      }
+      if(!text.trim()){ status.textContent='اختر صورة/PDF أو الصق نص الفاتورة أولًا.'; return; }
+      const parsed=PlatformCore.parseInvoiceText(text);
+      showInvoiceReview(parsed);
+      status.textContent='استُخرجت الحقول كمسودة — راجعها وعدّلها ثم احفظ. لم يُحفظ شيء بعد.';
+    }catch(err){ status.textContent=err.message||'تعذر الاستخراج — الصق نص الفاتورة يدويًا وسيعمل الاستخراج نفسه.'; }
+  };
+  const invExample=$('#invoiceExampleBtn');
+  if(invExample)invExample.onclick=()=>{ $('#invoiceText').value='المورد: شركة النور للخامات\nالتاريخ: 2026-12-01\nقماش قطن 1200\nخيوط وأزرار 300\nضريبة: 210\nالإجمالي: 1710'; invExtract.click(); };
+  const invSave=$('#invoiceSaveBtn');
+  if(invSave)invSave.onclick=()=>{
+    const label=$('#invSupplier').value.trim(), amount=Number($('#invTotal').value);
+    if(!label||!(amount>0)){ $('#invoiceStatus').textContent='أدخل البند والإجمالي الصحيحين قبل الحفظ.'; return; }
+    const rec={label,amount,date:$('#invDate').value||new Date().toISOString().slice(0,10),category:$('#invCategory').value.trim()||'مشتريات'};
+    const ded=PlatformCore.dedupeImportRecords([rec],'expenses',load('platform-expenses',[]));
+    if(ded.duplicates.length){ $('#invoiceStatus').textContent='هذه الفاتورة مسجلة أصلًا بنفس البند والمبلغ والتاريخ — لم تُحفظ مرة ثانية.'; return; }
+    save('platform-expenses',[...load('platform-expenses',[]),rec]);
+    $('#invoiceStatus').textContent='اتحفظت الفاتورة كمصروف «'+label+'» بمبلغ '+amount.toLocaleString('ar-EG-u-nu-latn')+'.';
+    invSave.disabled=true;
+  };
   const weeklyCsv=$('#weeklyCsvBtn'); if(weeklyCsv)weeklyCsv.onclick=()=>downloadCsv('weekly-log.csv',PlatformCore.weeklyCsvRows(load('platform-weekly-log',[])));
   const reportCsv=$('#reportCsvBtn'); if(reportCsv)reportCsv.onclick=()=>{
     const versions=load('platform-report-versions',[]);
@@ -2746,10 +2852,15 @@
       }
     }, 30);
   };
-  ensureSim().then(() => { render();
-    const imp = $('#shockImpact');
-    if (imp && simReady) imp.textContent = shockImpactText(SimEngine.normalizeProjectModel(project(), load()));
-  });
+  // v38 سرعة: محرك المحاكاة (93KB) لا يُحمّل مع فتح المنصة، بل عند دخول نموذج المشروع فقط
+  let pmRendered=false;
+  function renderProjectModelOnce(){ if(pmRendered)return; pmRendered=true;
+    ensureSim().then(() => { render();
+      const imp = $('#shockImpact');
+      if (imp && simReady) imp.textContent = shockImpactText(SimEngine.normalizeProjectModel(project(), load()));
+    }); }
+  if(location.hash.startsWith('#/project-model'))renderProjectModelOnce();
+  window.addEventListener('hashchange',()=>{ if(location.hash.startsWith('#/project-model'))renderProjectModelOnce(); });
 })();
 
 // ===== مسار القرار: حزم قطاعية كأسئلة، مراحل خمس، وملخص افتراضات ظاهر =====
