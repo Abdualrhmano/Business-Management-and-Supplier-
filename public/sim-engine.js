@@ -1254,7 +1254,8 @@
     return {
       trials, seed, sampler: base.sampler, convergence: base.convergence,
       summary: { netP5: base.netP5, netP50: base.netP50, netP95: base.netP95, netCvar5: base.netCvar5,
-        lossProbability: base.lossProbability, cashNegativeProbability: base.cashNegativeProbability },
+        lossProbability: base.lossProbability, cashNegativeProbability: base.cashNegativeProbability,
+        minCashP10: base.minCashP10, minCashP50: base.minCashP50, cashP5: base.cashP5, cashP10: base.cashP10 },
       losingPatterns: base.losingPatterns,
       calibration: { applied: calibration.applied, observations: calibration.observations,
         demand: calibration.demand, cost: calibration.cost, returns: calibration.returns, note: calibration.note },

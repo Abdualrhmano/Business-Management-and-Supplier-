@@ -46,13 +46,19 @@
     if (s.lossProbability != null)
       lines.push('احتمال شهر خاسر: ' + pct(s.lossProbability) + (s.lossProbability > 0.35 ? ' — مرتفع؛ راجع السعر أو التكلفة قبل التوسع.' : s.lossProbability > 0.15 ? ' — موجود لكنه قابل للإدارة بنقد احتياطي.' : ' — منخفض نسبيًا.'));
     if (s.cashNegativeProbability != null)
-      lines.push('احتمال نقد سالب خلال الشهر: ' + pct(s.cashNegativeProbability) + (s.cashNegativeProbability > 0.2 ? ' — خطر سيولة حقيقي؛ خفف المخزون أو أجّل صرفًا.' : ' — ضمن حدود آمنة غالبًا.'));
+      lines.push('احتمال نقد سالب خلال الشهر: ' + pct(s.cashNegativeProbability) + (s.cashNegativeProbability > 0.2 ? ' — خطر سيولة حقيقي؛ خفف المخزون أو أجّل صرفًا.' : s.cashNegativeProbability > 0.05 ? ' — خطر سيولة يستحق احتياطيًا ومراقبة.' : ' — ضمن حدود آمنة غالبًا.'));
     const conf = confidenceGrade(s, meta);
+    const lossTxt = s.lossProbability != null ? 'احتمال خسارة ' + pct(s.lossProbability) : null;
+    const cashTxt = s.cashNegativeProbability != null ? 'احتمال نقد سالب ' + pct(s.cashNegativeProbability) : null;
+    const bothTxt = [lossTxt, cashTxt].filter(Boolean).join(' و');
+    // عتبة سيولة معلنة: فوق 20% لا يجوز أن يقول الحكم «متماسكة» وحده
     const verdict = (s.lossProbability != null && s.lossProbability > 0.4) || (s.netP50 != null && s.netP50 < 0)
-      ? 'الحكم: الخطة الحالية خطرة — عدّل قبل التنفيذ.'
-      : (s.lossProbability != null && s.lossProbability > 0.2)
-        ? 'الحكم: الخطة قابلة للتنفيذ بحذر وباحتياطي نقدي.'
-        : 'الحكم: الخطة متماسكة إحصائيًا — نفّذ وراقب الفعلي أسبوعيًا.';
+      ? 'الحكم: الخطة الحالية خطرة — عدّل قبل التنفيذ' + (bothTxt ? ' (' + bothTxt + ')' : '') + '.'
+      : (s.cashNegativeProbability != null && s.cashNegativeProbability > 0.2)
+        ? 'الحكم: الربحية قد تكون متماسكة لكن السيولة خطرة — ' + bothTxt + '؛ ابنِ الاحتياطي وخفف المخزون أو الصرف قبل أي توسع.'
+        : ((s.lossProbability != null && s.lossProbability > 0.2) || (s.cashNegativeProbability != null && s.cashNegativeProbability > 0.1))
+          ? 'الحكم: الخطة قابلة للتنفيذ بحذر وباحتياطي نقدي' + (bothTxt ? ' (' + bothTxt + ')' : '') + '.'
+          : 'الحكم: الخطة متماسكة إحصائيًا — نفّذ وراقب الفعلي أسبوعيًا' + (bothTxt ? ' (' + bothTxt + ')' : '') + '.';
     return { lines, verdict, confidence: conf };
   }
 
@@ -70,6 +76,28 @@
       note: rows[0] ? 'أقوى عامل يحرّك صافيك: ' + rows[0].label + ' (' + pct(rows[0].share) + ' من إجمالي الحساسية) — ركّز رقابتك عليه أولًا.' : 'لا بيانات حساسية بعد.' };
   }
 
+  /* احتياطي نقدي مشتق من التحليل نفسه لا صفرًا: الأكبر بين عجز أسوأ نقد
+     متوقع (النسبة المئوية العاشرة لأدنى نقد)، وفجوة صافي أسوأ 5% عن الوسيط
+     (شهر صعب مقابل شهر معتاد)، وأسبوع من الالتزامات الثابتة والتسويق.
+     يُقرَّب لأعلى 100 ج.م ليكون هدفًا عمليًا قابلًا للقياس. */
+  function reserveTarget(summary, current) {
+    const s = summary || {}, cur = current || {};
+    const cashDip = s.minCashP10 != null && Number.isFinite(Number(s.minCashP10))
+      ? Math.max(0, -Number(s.minCashP10)) : 0;
+    const downsideGap = (s.netP50 != null && s.netCvar5 != null)
+      ? Math.max(0, num(s.netP50) - num(s.netCvar5))
+      : Math.max(0, -num(s.netCvar5));
+    const commitmentsFloor = (Math.max(0, num(cur.fixedMonthly)) + Math.max(0, num(cur.marketing))) / 4;
+    const raw = Math.max(cashDip, downsideGap, commitmentsFloor);
+    const amount = raw > 0 ? Math.ceil(raw / 100) * 100 : 0;
+    const basis = amount === 0 ? 'لا بيانات كافية لحساب احتياطي'
+      : cashDip >= downsideGap && cashDip >= commitmentsFloor ? 'عجز أسوأ نقد متوقع في المحاكاة'
+      : downsideGap >= commitmentsFloor ? 'فجوة صافي أسوأ 5% عن الوسيط'
+      : 'أسبوع من الالتزامات الثابتة والتسويق';
+    return { amount, cashDip: r2(cashDip), downsideGap: r2(downsideGap),
+      commitmentsFloor: r2(commitmentsFloor), basis };
+  }
+
   /* ---------- 3) مولّد خطة عمل من نتيجة المحاكاة (جديد) ---------- */
   function actionPlan(input) {
     const i = input || {};
@@ -82,9 +110,18 @@
         'الخطة الأفضل في المحاكاة عند هذا السعر مقابل ' + fmt(cur.price) + ' حاليًا — جرّب على جزء من المنتجات أولًا وراقب الطلب.',
         'طلبات يومية لا تنخفض أكثر من 15%');
     }
-    if (s.cashNegativeProbability != null && s.cashNegativeProbability > 0.15)
-      add('٧ أيام', 'ابنِ احتياطي نقدي يغطي أسوأ حالة', 'احتمال نقد سالب ' + pct(s.cashNegativeProbability) + ' ومتوسط أسوأ الحالات ' + fmt(s.netCvar5) + ' ج.م.',
-        'احتياطي ≥ ' + fmt(Math.abs(Math.min(0, num(s.netCvar5)))) + ' ج.م');
+    const hasSummary = !!(i.summary && (i.summary.netP50 != null || i.summary.netCvar5 != null || i.summary.cashNegativeProbability != null));
+    if (hasSummary) {
+      const reserve = reserveTarget(i.summary, cur);
+      if (reserve.amount > 0) {
+        const cashP = s.cashNegativeProbability;
+        const riskyCash = cashP != null && cashP > 0.15;
+        add('٧ أيام', riskyCash ? 'ابنِ احتياطي نقدي يغطي أسوأ حالة' : 'حافظ على احتياطي نقدي محافظ',
+          (cashP != null ? 'احتمال نقد سالب ' + pct(cashP) + ' و' : '') +
+          'متوسط أسوأ الحالات ' + fmt(s.netCvar5) + ' ج.م؛ الاحتياطي محسوب من ' + reserve.basis + '.',
+          'احتياطي نقدي جاهز ≥ ' + fmt(reserve.amount) + ' ج.م قبل أي توسع');
+      }
+    }
     if (s.lossProbability != null && s.lossProbability > 0.25)
       add('٣٠ يومًا', 'خفّض احتمال الشهر الخاسر تحت 25%', 'الاحتمال الحالي ' + pct(s.lossProbability) + ' — راجع أكبر عامل حساسية وعالجه قبل أي توسع.',
         'إعادة محاكاة باحتمال خسارة أقل');
@@ -259,7 +296,7 @@
     return { delta, netEstimate: r2(num(s.netP50) + delta), lossEstimatePercent: loss,
       note: 'تقدير حساسية فوري بإزاحة توزيع آخر تحليل، لا إعادة محاكاة كاملة — اضغط «حلّل قراري الآن» بعد اعتماد تغيير فعلي.' };
   }
-  const api = { inputGuard, confidenceGrade, explainProbability, tornadoSensitivity, actionPlan, compareScenarios, riskAlerts, decisionMemo, whatIfEstimate, fmt, pct };
+  const api = { reserveTarget, inputGuard, confidenceGrade, explainProbability, tornadoSensitivity, actionPlan, compareScenarios, riskAlerts, decisionMemo, whatIfEstimate, fmt, pct };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.DecisionIntelligence = api;
 
@@ -275,7 +312,7 @@
   function ensureSim() {
     if (root.SimEngine) return Promise.resolve(true);
     return new Promise(res => {
-      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v42';
+      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v43';
       sc.onload = () => res(!!root.SimEngine); sc.onerror = () => res(false);
       document.head.appendChild(sc);
     });
@@ -318,7 +355,7 @@
   function renderPlan(alerts) {
     const box = $('#intelPlan'); if (!box) return;
     const p = project();
-    const plan = actionPlan({ current: { price: num(p.sellPrice || p.price) || null, marketing: num(p.marketingBudget || p.marketing) || null }, summary: lastSummary || {} });
+    const plan = actionPlan({ current: { price: num(p.sellPrice || p.price) || null, marketing: num(p.marketingBudget || p.marketing) || null, fixedMonthly: num(p.fixedMonthly) || null }, summary: lastSummary || {} });
     box.innerHTML = plan.tasks.map(t =>
       '<article class="intel-task"><span class="badge badge-gold">' + esc(t.horizon) + '</span><b>' + esc(t.title) + '</b><p>' + esc(t.why) + '</p><small>مقياس نجاح: ' + esc(t.metric) + '</small></article>').join('');
     const memoBtn = $('#intelMemoBtn'); if (memoBtn) memoBtn.disabled = false;
@@ -417,7 +454,7 @@
     if (memoBtn) memoBtn.addEventListener('click', () => {
       const p = project();
       const memo = decisionMemo({ business: p.business || p.name || 'مشروعي', summary: lastSummary, meta: lastMeta,
-        tornado: lastTornado, current: { price: num(p.sellPrice || p.price) || null, marketing: num(p.marketingBudget || p.marketing) || null },
+        tornado: lastTornado, current: { price: num(p.sellPrice || p.price) || null, marketing: num(p.marketingBudget || p.marketing) || null, fixedMonthly: num(p.fixedMonthly) || null },
         guard: inputGuard(p), alerts: JSON.parse(($('#intelPlan') || {}).dataset?.alerts || '[]') });
       const blob = new Blob([memo], { type: 'text/markdown;charset=utf-8' });
       const a = document.createElement('a');
@@ -429,7 +466,7 @@
     if (copyBtn) copyBtn.addEventListener('click', async () => {
       const p = project();
       const memo = decisionMemo({ business: p.business || p.name || 'مشروعي', summary: lastSummary, meta: lastMeta, tornado: lastTornado,
-        current: { price: num(p.sellPrice || p.price) || null, marketing: num(p.marketingBudget || p.marketing) || null }, alerts: [] });
+        current: { price: num(p.sellPrice || p.price) || null, marketing: num(p.marketingBudget || p.marketing) || null, fixedMonthly: num(p.fixedMonthly) || null }, alerts: [] });
       try { await navigator.clipboard.writeText(memo); $('#intelStatus').textContent = 'اتنسخت مذكرة القرار — الصقها في واتساب أو مستند.'; }
       catch (_) { $('#intelStatus').textContent = 'النسخ غير متاح هنا — استخدم زر تنزيل المذكرة.'; }
     });

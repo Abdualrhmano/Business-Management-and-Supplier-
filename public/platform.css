@@ -1708,7 +1708,7 @@ table th{font-size:.92rem;letter-spacing:0}
 #invDate{direction:ltr;text-align:right;unicode-bidi:isolate}
 @media(max-width:560px){#invoiceForm .actions .btn,#invoiceForm .actions #invoiceExtractBtn{flex:1 1 100%}}
 
-/* ===== v42: توحيد أزرار بطاقة التصدير والمصروف المتكرر =====
+/* ===== v43: توحيد أزرار بطاقة التصدير والمصروف المتكرر =====
    عند 988 كانت الأزرار الأربعة 204×68 بسطرين (حشوة جانبية 24px
    تضيّق المحتوى)، وعلى جهاز المستخدم التفّ ثلاثة وبقي واحد سطرًا.
    صارت شبكة عمودين متساويين بسطر واحد وحشوة جانبية صغيرة وخط
@@ -1718,7 +1718,7 @@ table th{font-size:.92rem;letter-spacing:0}
 @media(max-width:560px){.data-export-actions{grid-template-columns:minmax(0,1fr)}}
 html[data-a11y-font="125"] .data-export-actions,html[data-a11y-font="150"] .data-export-actions{grid-template-columns:minmax(0,1fr)}
 
-/* ===== v42: مسح شامل مقاس =====
+/* ===== v43: مسح شامل مقاس =====
    عند 360 كانت بطاقات الأدوات 123px عرضًا و254-279px طولًا بنص
    مكدّس؛ صارت عمودًا واحدًا مدمجًا أيقونة بجانب النص.
    رقائق الرسائل كانت تلتف سطرين (65-77px) عند 768/360؛ صارت
