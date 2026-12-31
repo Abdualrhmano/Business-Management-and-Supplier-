@@ -1,7 +1,7 @@
 'use strict';
 const KEY = 'shop-manager-v1';
 const $ = (s) => document.querySelector(s);
-const money = (v) => { try { return new Intl.NumberFormat('ar-EG-u-nu-latn', { style:'currency', currency: state.settings.currency }).format(Number(v)||0); }
+const money = (v) => { try { return new Intl.NumberFormat('ar-EG-u-nu-latn', { style:'currency', currency: state.settings.currency }).format((Number(v)||0) === 0 ? 0 : Number(v)); }
   catch (_) { return (Number(v)||0).toLocaleString('ar-EG-u-nu-latn') + ' ' + ShopCore.currencySymbol(state.settings); } };
 const invLabel = (n) => ShopCore.invoiceLabel(state.settings, n);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

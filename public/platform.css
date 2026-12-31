@@ -1774,7 +1774,7 @@ html[data-theme="light"][data-a11y-contrast="high"]{--tabbar-fade:#fff}
    فوقه الآن، والسهمان في ممرّين خارج منطقة التدرّج فلا يغطيهما. */
 .tabbar-wrap::before,.tabbar-wrap::after{z-index:31}
 
-/* ===== v48: هدف المستخدم واسترداد رأس المال ===== */
+/* ===== v49: هدف المستخدم واسترداد رأس المال ===== */
 .intel-grid>.intel-goal-panel{grid-column:1/-1}
 .intel-goal-label{display:block;max-width:360px;margin-bottom:12px}
 .intel-goal-label input{width:100%;min-height:var(--control-h,52px);margin-top:5px}
@@ -1783,7 +1783,7 @@ html[data-theme="light"][data-a11y-contrast="high"]{--tabbar-fade:#fff}
 .intel-goal-stat b{font-size:1.35rem;line-height:1.2}
 .intel-goal-stat small{line-height:1.6}
 
-/* ===== v48: أجزاء أضعف مقاسة =====
+/* ===== v49: أجزاء أضعف مقاسة =====
    رابط العلامة (ترويسة وفوتر) كان 36px ارتفاعًا عند 360 في كل الوجهات
    دون هدف لمس 44؛ وعنوان شريط الوجهة «بياناتي — استيراد وتصدير» كان
    مقصوصًا 199>177px عند 360 (nowrap+ellipsis). */

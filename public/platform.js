@@ -432,7 +432,7 @@
 
   // حاسبة التسعير
   const calcForm = $('#calcForm');
-  const fmt = n => (Math.round(n * 100) / 100).toLocaleString('ar-EG-u-nu-latn') + ' ' + currency();
+  const fmt = n => { const v = Math.round(n * 100) / 100; return (v === 0 ? 0 : v).toLocaleString('ar-EG-u-nu-latn') + ' ' + currency(); };
   function calcInputs() {
     const o = {};
     for (const [k, v] of new FormData(calcForm).entries()) o[k] = k === 'productName' ? v : Number(v) || 0;
@@ -855,14 +855,14 @@
     function ensureSim() {
       if (simReady) return Promise.resolve(true);
       if (!simLoading) simLoading = new Promise(resolve => {
-        const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v48';
+        const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v49';
         sc.onload = () => { simReady = typeof SimEngine !== 'undefined'; resolve(simReady); };
         sc.onerror = () => { simLoading = null; resolve(false); };
         document.head.appendChild(sc);
       });
       return simLoading;
     }
-    const fmt = n => n == null ? '—' : Number(n).toLocaleString('ar-EG-u-nu-latn');
+    const fmt = n => { if (n == null) return '—'; const v = Number(n); return (v === 0 ? 0 : v).toLocaleString('ar-EG-u-nu-latn'); };
     const cores = navigator.hardwareConcurrency || 0, mem = navigator.deviceMemory || 0;
     const weak = (cores && cores <= 4) || (mem && mem <= 4);
     levelSel.value = weak ? 'fast' : 'deep';
@@ -1030,7 +1030,7 @@
         }
       };
       try {
-        if (!worker) worker = new Worker('sim-worker.js?v=v48');
+        if (!worker) worker = new Worker('sim-worker.js?v=v49');
         worker.onmessage = e => {
           const msg = e.data || {};
           if (msg.type === 'progress') onProgress(msg);
@@ -1728,7 +1728,7 @@
 (function () {
   'use strict';
   const $ = s => document.querySelector(s);
-  const BACKUP_KEYS = ['platform-profile','platform-products','platform-events','platform-results','platform-form','platform-project','platform-report-versions','platform-weekly-log','shop-manager-v1','shop-openrouter-model','platform-model-settings','platform-ai-profiles','platform-tasks','platform-expenses','platform-trial','platform-last-decisions','platform-project-model','platform-tab-order','platform-decision-log','platform-provenance','platform-week-execution','platform-exec-messages'];
+  const BACKUP_KEYS = ['platform-profile','platform-products','platform-events','platform-results','platform-form','platform-project','platform-report-versions','platform-weekly-log','shop-manager-v1','shop-openrouter-model','platform-model-settings','platform-ai-profiles','platform-tasks','platform-expenses','platform-trial','platform-last-decisions','platform-project-model','platform-tab-order','platform-decision-log','platform-provenance','platform-week-execution','platform-exec-messages','platform-goal-net-v1','platform-scenarios-v1','tawwar-access-v1','platform-theme'];
   function collectBackup() {
     const entries = {};
     BACKUP_KEYS.forEach(k => { const v = localStorage.getItem(k); if (v != null) entries[k] = v; });
@@ -1795,7 +1795,7 @@
         if(!hadController || sessionStorage.getItem('tawwar-sw-reloaded')) return;
         sessionStorage.setItem('tawwar-sw-reloaded','1'); location.reload();
       });
-      navigator.serviceWorker.register('sw.js?v=v48',{updateViaCache:'none'}).then(reg=>{
+      navigator.serviceWorker.register('sw.js?v=v49',{updateViaCache:'none'}).then(reg=>{
         reg.update().catch(()=>{});
         reg.addEventListener('updatefound',()=>{ const sw=reg.installing; if(!sw) return;
           sw.addEventListener('statechange',()=>{ if(sw.state==='installed' && navigator.serviceWorker.controller){
@@ -2230,14 +2230,14 @@
   function loadScriptOnce(src){ if(!lazyLibs[src])lazyLibs[src]=new Promise((res,rej)=>{
     const sc=document.createElement('script'); sc.src=src; sc.onload=()=>res(true); sc.onerror=()=>rej(new Error('تعذر تحميل مكتبة القراءة — تحتاج اتصالًا أول مرة فقط، أو الصق النص/CSV بدلًا من ذلك')); document.head.appendChild(sc); }); return lazyLibs[src]; }
   async function xlsxToCsvText(file){
-    await loadScriptOnce('vendor/xlsx.full.min.js?v=v48');
+    await loadScriptOnce('vendor/xlsx.full.min.js?v=v49');
     const wb=XLSX.read(await file.arrayBuffer(),{type:'array'});
     const ws=wb.Sheets[wb.SheetNames[0]];
     return XLSX.utils.sheet_to_csv(ws);
   }
   async function pdfToText(file){
-    await loadScriptOnce('vendor/pdf.min.js?v=v48');
-    pdfjsLib.GlobalWorkerOptions.workerSrc='vendor/pdf.worker.min.js?v=v48';
+    await loadScriptOnce('vendor/pdf.min.js?v=v49');
+    pdfjsLib.GlobalWorkerOptions.workerSrc='vendor/pdf.worker.min.js?v=v49';
     const doc=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;
     let out='';
     for(let i=1;i<=Math.min(doc.numPages,10);i++){ const page=await doc.getPage(i);
@@ -2670,7 +2670,7 @@
   const $ = s => document.querySelector(s);
   const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || 'null') ?? d; } catch (_) { return d; } };
   const esc = v => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-  const fmtVal = c => c.value == null ? '—' : (Number(c.value).toLocaleString('ar-EG-u-nu-latn') + (c.unit ? ' ' + c.unit : ''));
+  const fmtVal = c => c.value == null ? '—' : ((Number(c.value) === 0 ? 0 : Number(c.value)).toLocaleString('ar-EG-u-nu-latn') + (c.unit ? ' ' + c.unit : ''));
 
   function renderDashboard() {
     const body = $('#homeDashboardBody'); if (!body) return;
@@ -2773,12 +2773,12 @@
   window.TawwarProjectModel = { load };
   const host = $('#projectModelForm'); if (!host) return;
   const esc = x => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const fmt = n => n == null ? '—' : Number(n).toLocaleString('ar-EG-u-nu-latn');
+  const fmt = n => { if (n == null) return '—'; const v = Number(n); return (v === 0 ? 0 : v).toLocaleString('ar-EG-u-nu-latn'); };
   let simReady = typeof SimEngine !== 'undefined';
   function ensureSim() {
     if (simReady) return Promise.resolve(true);
     return new Promise(resolve => {
-      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v48';
+      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v49';
       sc.onload = () => { simReady = typeof SimEngine !== 'undefined'; resolve(simReady); };
       sc.onerror = () => resolve(false);
       document.head.appendChild(sc);
@@ -3021,7 +3021,7 @@
     if (loaded || location.hash !== '#/intelligence') return;
     loaded = true;
     const sc = document.createElement('script');
-    sc.src = 'intelligence.js?v=v48';
+    sc.src = 'intelligence.js?v=v49';
     sc.onerror = () => { loaded = false; const st = document.querySelector('#intelStatus');
       if (st) st.textContent = 'تعذّر تحميل ذكاء القرار — حدّث الصفحة وحاول مجددًا.'; };
     document.head.appendChild(sc);

@@ -1,8 +1,8 @@
 // عامل خدمة «طوّر شغلك»: هيكل فقط — شبكة أولًا حتى تظهر الدفعات الجديدة، وكاش بديل دون اتصال
-const CACHE = 'tawwar-shell-v48';
+const CACHE = 'tawwar-shell-v49';
 const SHELL = [
-  'index.html', 'platform.css?v=v48', 'platform-core.js?v=v48', 'ai-config.js?v=v48', // محرك المحاكاة كسول: لا يدخل هيكل الفتح الأول
-  'platform.js?v=v48', 'decision-ops.js?v=v48', 'accessibility.js?v=v48', // ذكاء القرار كسول عند وجهته فقط
+  'index.html', 'platform.css?v=v49', 'platform-core.js?v=v49', 'ai-config.js?v=v49', // محرك المحاكاة كسول: لا يدخل هيكل الفتح الأول
+  'platform.js?v=v49', 'decision-ops.js?v=v49', 'accessibility.js?v=v49', // ذكاء القرار كسول عند وجهته فقط
   'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png',
   'guide.html', 'privacy.html', 'terms.html', 'landing.html',
   'pricing-guide.html', 'project-report-guide.html', 'whatsapp-messages-guide.html'

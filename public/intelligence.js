@@ -6,7 +6,7 @@
   const num = (v, d) => { const n = Number(v); return Number.isFinite(n) ? n : (d || 0); };
   const r2 = n => Math.round(n * 100) / 100;
   const fmt = n => n == null || !Number.isFinite(Number(n)) ? '—'
-    : Number(n).toLocaleString('ar-EG', { maximumFractionDigits: 0 });
+    : (Number(n) === 0 ? 0 : Number(n)).toLocaleString('ar-EG', { maximumFractionDigits: 0 });
   // وحدة الاحتمالات في المحرك والسيناريوهات المحفوظة: نسبة مئوية 0-100 دائمًا
   // (lossProbability: 0.5 تعني 0.5% لا 50%). prob01 يحوّلها لكسر داخلي،
   // وpct تنسّق كسرًا 0-1 (حصص حساسية ونسب تنبيهات) — لا تخلط بينهما.
@@ -75,7 +75,7 @@
     return { lines, verdict, confidence: conf };
   }
 
-  /* هدف المستخدم واسترداد رأس المال وتتابع النقد (v48): أرقام المحرك كما هي،
+  /* هدف المستخدم واسترداد رأس المال وتتابع النقد (v49): أرقام المحرك كما هي،
      احتمالاتها نسبة مئوية 0-100، والشرح لا يضيف رقمًا من عنده. */
   function goalOutlook(summary) {
     const s = summary || {};
@@ -360,7 +360,7 @@
   function ensureSim() {
     if (root.SimEngine) return Promise.resolve(true);
     return new Promise(res => {
-      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v48';
+      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v49';
       sc.onload = () => res(!!root.SimEngine); sc.onerror = () => res(false);
       document.head.appendChild(sc);
     });
@@ -534,10 +534,13 @@
     if (goalEl) {
       const savedGoal = load(GOAL_KEY, '');
       if (savedGoal !== '' && savedGoal != null) goalEl.value = savedGoal;
+      let goalTimer = null;
       goalEl.addEventListener('change', () => {
         save(GOAL_KEY, goalEl.value);
         const st = $('#intelStatus');
-        if (st) st.textContent = goalEl.value === '' ? 'اتمسح الهدف الشهري — حلّل من جديد لتحديث الأرقام.' : 'اتحفظ هدفك الشهري على جهازك — اضغط «حلّل قراري الآن» لحساب احتمال بلوغه.';
+        if (st) st.textContent = goalEl.value === '' ? 'اتمسح الهدف الشهري — جارٍ تحديث الأرقام…' : 'اتحفظ هدفك الشهري على جهازك — جارٍ حساب احتمال بلوغه…';
+        clearTimeout(goalTimer);
+        goalTimer = setTimeout(() => { const p = project(); if (num(p.sellPrice || p.price) > 0) runIntel(); }, 400);
       });
     }
     renderGuard(); renderAlerts(); renderScenarios(); renderPlan(renderAlerts()); renderGoal();

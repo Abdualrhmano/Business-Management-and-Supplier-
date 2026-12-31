@@ -606,7 +606,7 @@
   }
   function buildProjectReport(input) {
     const d = decisionEngine(input), p = d.project, cur = p.currency;
-    const money = n => n == null ? 'غير محسوب (بيانات ناقصة)' : `${Number(n).toLocaleString('ar-EG-u-nu-latn')} ${cur}`;
+    const money = n => n == null ? 'غير محسوب (بيانات ناقصة)' : `${(Number(n) === 0 ? 0 : Number(n)).toLocaleString('ar-EG-u-nu-latn')} ${cur}`;
     const links = searchLinks(p);
     const linkLines = type => links.filter(x => x.type === type).flatMap(x => x.links.map(l => `- [${l.label}](${l.url})`));
     const weeks = ['تثبيت العرض والسعر فوق خط التعادل وكتابة وعد قيمة واحد','بناء قائمة 30 عميلًا محتملًا والتواصل الشخصي معهم','محتوى قصير يومي: مشكلة/حل/دليل وسعر واضح','طلب عينات من 3 موردين ومقارنة موزونة','عرض افتتاحي محدود وقياس تحويل الاستفسار لبيع','شراكتان مكملتان وتبادل ترشيحات','مراجعة أرقام: هامش ومرتجعات وتكلفة عميل وتعديل قناة ضعيفة','تواصل مع 5 موزعين/وكلاء مرشحين بنموذج التواصل','حملة إعادة استهداف لزوار/سائلين لم يشتروا','تحسين صفحة/كتالوج واتساب وسرعة الرد','عرض للعملاء الحاليين وطلب ترشيحات وشهادات','تفاوض مورد على أجل دفع أو سعر كمية','مراجعة 90 يومًا: ما نجح يضاعف، ما فشل يوقف، وتحديث التقرير'];
@@ -1493,7 +1493,7 @@
     const W=400,H=280,L=68,R=14,T=26,B=44, sc=chartScale(pts.map(p=>p.value));
     const x=i=>pts.length<=1?(L+W-R)/2:L+i*(W-L-R)/(pts.length-1), y=v=>T+(sc.max-v)/(sc.max-sc.min)*(H-T-B);
     const line=pts.map((p,i)=>(i?'L':'M')+x(i).toFixed(1)+' '+y(p.value).toFixed(1)).join(' ');
-    const zeroY=y(0), fmtV=v=>Number(v).toLocaleString('ar-EG-u-nu-latn',{maximumFractionDigits:0}), desc=pts.map(p=>p.label+': '+fmtV(p.value)+(o.unit?' '+o.unit:'')).join('، ');
+    const zeroY=y(0), fmtV=v=>(Number(v)===0?0:Number(v)).toLocaleString('ar-EG-u-nu-latn',{maximumFractionDigits:0}), desc=pts.map(p=>p.label+': '+fmtV(p.value)+(o.unit?' '+o.unit:'')).join('، ');
     const grid=[sc.min,(sc.min+sc.max)/2,sc.max].map(v=>'<line x1="'+L+'" y1="'+y(v).toFixed(1)+'" x2="'+(W-R)+'" y2="'+y(v).toFixed(1)+'" stroke="currentColor" opacity=".14"/><text x="'+(L-8)+'" y="'+(y(v)+5).toFixed(1)+'" text-anchor="end" font-size="14" fill="currentColor" opacity=".8">'+fmtV(v)+'</text>').join('');
     const dots=pts.map((p,i)=>'<circle cx="'+x(i).toFixed(1)+'" cy="'+y(p.value).toFixed(1)+'" r="4" fill="#22d3ee"><title>'+escHtml(p.label)+': '+escHtml(p.value)+'</title></circle>').join('');
     const labels=pts.filter((_,i)=>pts.length<=9||i%2===0).map(p=>'<text x="'+x(pts.indexOf(p)).toFixed(1)+'" y="'+(H-14)+'" text-anchor="middle" font-size="13.5" fill="currentColor">'+escHtml(p.label)+'</text>').join('');
@@ -1507,7 +1507,7 @@
     const o=opts||{}, list=(items||[]).map(x=>({label:String(x.label||''),value:Number(x.value)||0,color:x.color}));
     const W=400,H=300,L=68,R=14,T=30,B=56, sc=chartScale(list.map(x=>x.value)), zeroY=T+(sc.max-0)/(sc.max-sc.min)*(H-T-B);
     const slot=list.length?(W-L-R)/list.length:0, bw=Math.max(6,Math.min(56,slot*0.6));
-    const fmtV=v=>Number(v).toLocaleString('ar-EG-u-nu-latn',{maximumFractionDigits:0});
+    const fmtV=v=>(Number(v)===0?0:Number(v)).toLocaleString('ar-EG-u-nu-latn',{maximumFractionDigits:0});
     const desc=list.map(x=>x.label+': '+fmtV(x.value)+(o.unit?' '+o.unit:'')).join('، ');
     const yv=v=>T+(sc.max-v)/(sc.max-sc.min)*(H-T-B);
     const grid=[sc.min,(sc.min+sc.max)/2,sc.max].map(v=>'<line x1="'+L+'" y1="'+yv(v).toFixed(1)+'" x2="'+(W-R)+'" y2="'+yv(v).toFixed(1)+'" stroke="currentColor" opacity=".14"/><text x="'+(L-8)+'" y="'+(yv(v)+5).toFixed(1)+'" text-anchor="end" font-size="14" fill="currentColor" opacity=".8">'+fmtV(v)+'</text>').join('');

@@ -10,7 +10,7 @@
   const fmtNum = n => {
     const v = typeof n === 'string' && n.trim() !== '' ? Number(n) : n;
     return typeof v === 'number' && Number.isFinite(v)
-      ? v.toLocaleString('ar-EG-u-nu-latn', { maximumFractionDigits: 2 }) : n;
+      ? (v === 0 ? 0 : v).toLocaleString('ar-EG-u-nu-latn', { maximumFractionDigits: 2 }) : n;
   };
   const esc = x => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -332,7 +332,7 @@
   function ensureSim() {
     if (simReady) return Promise.resolve(true);
     return new Promise(resolve => {
-      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v48';
+      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v49';
       sc.onload = () => { simReady = typeof root.SimEngine !== 'undefined'; resolve(simReady); };
       sc.onerror = () => resolve(false);
       document.head.appendChild(sc);
