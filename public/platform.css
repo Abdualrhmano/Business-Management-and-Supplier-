@@ -390,6 +390,14 @@ footer{overflow:hidden}
 .model-choice input{width:22px;height:22px;min-height:22px;flex:0 0 auto}
 .model-card:has(input[name="modelProvider"]:checked){border-color:rgba(34,211,238,.75);box-shadow:0 0 0 1px rgba(34,211,238,.35),var(--shadow-sm)}
 .model-proxy,.model-actions{grid-column:1/-1}
+.model-profiles{grid-column:1/-1;min-width:0}
+.ai-preset-row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0;max-width:100%}
+.ai-preset-row .btn{flex:0 1 auto;min-width:0}
+.ai-profile-list{display:grid;gap:10px;max-width:100%}
+.ai-profile-item{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:var(--r-md);padding:10px 12px;min-width:0;max-width:100%}
+.ai-profile-item.active{border-color:rgba(34,211,238,.75);box-shadow:0 0 0 1px rgba(34,211,238,.35)}
+.ai-profile-meta{min-width:0;flex:1 1 220px;overflow-wrap:anywhere}
+.ai-profile-actions{display:flex;flex-wrap:wrap;gap:8px;min-width:0}
 .morris-list{margin:6px 0;padding-inline-start:22px;line-height:1.9}
 .pareto-note,.morris-note{background:rgba(0,0,0,.24);border:1px solid var(--line);border-radius:var(--r-md);padding:14px 16px;margin:12px 0;max-width:100%}
 .pareto-note h4,.morris-note h4{margin:0 0 6px}
@@ -1567,7 +1575,7 @@ input[type=tel]{direction:ltr;text-align:left;unicode-bidi:isolate}
 .profile-grid label{min-width:0}
 .profile-phone-label>span{display:block;max-width:100%;overflow-wrap:anywhere}
 
-/* ===== v33: تداخل فوتر فحص جهاز المستخدم =====
+/* ===== v34: تداخل فوتر فحص جهاز المستخدم =====
    الصندوق المنقّط لإخلاء المسؤولية محتوى داخل عمود العلامة حتمًا
    (لا يتجاوز حدوده مهما كان العرض أو الخط)، وفجوة أعمدة أوسع،
    وروابط الفوتر في طبقة فوقه فلا يغطي أي رابط أبدًا. */

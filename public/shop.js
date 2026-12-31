@@ -611,7 +611,23 @@ $('#aiRun').addEventListener('click', async () => {
   const timer = setTimeout(() => controller.abort(new Error('مهلة الاتصال انتهت')), 90000);
   try {
     let text;
-    if (settings.provider === 'own') {
+    if (settings.provider === 'profile') {
+      let store = null, keys = {};
+      try { store = JSON.parse(localStorage.getItem('platform-ai-profiles') || 'null'); } catch (_) {}
+      try { keys = JSON.parse(localStorage.getItem('platform-ai-profile-keys') || '{}') || {}; } catch (_) {}
+      const profile = PlatformCore.activeAiProfile(store);
+      if (!profile) throw new Error('لا ملف ربط مفعّل بعد — أضف ملفًا وفعّله في وجهة «نموذجي» بالمنصة الرئيسية.');
+      const built = PlatformCore.buildAiProfileRequest({ profile, body: req.body });
+      if (!built) throw new Error('ملف الربط «' + profile.name + '» ناقص: راجع العنوان واسم النموذج في وجهة «نموذجي».');
+      const headers = { 'Content-Type': 'application/json' };
+      if (keys[profile.id]) headers.Authorization = 'Bearer ' + keys[profile.id];
+      let res;
+      try { res = await fetch(built.url, { method: 'POST', headers, body: JSON.stringify(built.body), signal: controller.signal }); }
+      catch (e) { throw new Error(PlatformCore.modelErrorHint(e, profile.baseUrl, location.protocol)); }
+      if (!res.ok) throw new Error(PlatformCore.aiHttpErrorHint(res.status, PlatformCore.aiProviderById(profile.provider).label));
+      text = PlatformCore.parseOpenRouterResponse(await res.json());
+      status.textContent = 'تم بنموذج «' + profile.name + '» (' + profile.model + ').';
+    } else if (settings.provider === 'own') {
       const own = PlatformCore.buildOwnModelRequest({ baseUrl: settings.ownBaseUrl, model: settings.ownModel, body: req.body });
       if (!own) throw new Error('رابط نموذجك الخاص غير صالح — راجعه في إعدادات النموذج.');
       const headers = { 'Content-Type': 'application/json' };
@@ -647,7 +663,7 @@ $('#aiRun').addEventListener('click', async () => {
       text = PlatformCore.parseProxyResponse(data);
     }
     if (!text) throw new Error('رد فارغ من النموذج');
-    result.textContent = text; result.hidden = false; status.textContent = 'تم.';
+    result.textContent = text; result.hidden = false; if (!/^تم بنموذج/.test(status.textContent)) status.textContent = 'تم.';
   } catch (err) {
     status.textContent = `تعذّر الاتصال بالمساعد: ${err.message}. باقي النظام يعمل كاملًا.`;
   } finally { clearTimeout(timer); btn.disabled = false; }

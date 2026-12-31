@@ -1043,12 +1043,109 @@
   const OPENROUTER_DEFAULT_MODEL = OPENROUTER_MODELS[0];
   const MODEL_PROVIDERS = [
     { id: 'openrouter', label: 'OpenRouter (الافتراضي)', desc: 'الافتراضي: عبر الوسيط الخلفي المشفر للإنتاج، أو بمفتاحك المحلي للتجربة الفورية.' },
+    { id: 'profile', label: 'ملف ربط نموذج (أي مزود)', desc: 'أي نموذج عبر واجهة متوافقة مع OpenAI: مزود جاهز بضغطة أو عنوان مخصص، بملفات متعددة محفوظة على جهازك.' },
     { id: 'own', label: 'نموذجي الخاص', desc: 'أي خادم متوافق OpenAI: Ollama أو LM Studio أو vLLM أو خادمك.' },
     { id: 'claude', label: 'Claude عبر الوسيط الخلفي', desc: 'المفتاح سر على خادم الوسيط فقط، لا في متصفحك.' },
     { id: 'local', label: 'قالب محلي بلا نموذج', desc: 'يعمل فورًا دون اتصال أو مفتاح، وهو البديل عند أي فشل.' },
   ];
   const CLAUDE_MODEL_SUGGESTIONS = ['claude-sonnet-4-5', 'claude-haiku-4-5', 'claude-opus-4-5'];
   const OWN_MODEL_SUGGESTIONS = ['qwen2.5:3b', 'qwen2.5-coder:1.5b'];
+  // ===== موصّل أي نموذج v34: مزودون جاهزون بنقاط رسمية متحقق منها 2026-12-31 + مخصص =====
+  // كلها واجهة متوافقة مع OpenAI: POST {base}/chat/completions وGET {base}/models غالبًا.
+  // Claude/Anthropic يبقى عبر الوسيط الخلفي فقط (طبقة توافقه الرسمية للاختبار لا للإنتاج،
+  // والمباشر من المتصفح يحتاج هيدرًا خطيرًا صريحًا) فلا يُعرض هنا كربط مباشر.
+  const AI_PROVIDERS = [
+    { id: 'openrouter', label: 'OpenRouter', baseUrl: 'https://openrouter.ai/api/v1', needsKey: true, modelHint: 'meta-llama/llama-3.3-70b-instruct:free' },
+    { id: 'openai', label: 'OpenAI', baseUrl: 'https://api.openai.com/v1', needsKey: true, modelHint: '' },
+    { id: 'gemini', label: 'Google Gemini', baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai', needsKey: true, modelHint: '', note: 'نقطة التوافق مع OpenAI عند Google ما تزال beta.' },
+    { id: 'groq', label: 'Groq', baseUrl: 'https://api.groq.com/openai/v1', needsKey: true, modelHint: '' },
+    { id: 'deepseek', label: 'DeepSeek', baseUrl: 'https://api.deepseek.com', needsKey: true, modelHint: 'deepseek-chat', note: 'عنوانه الرسمي بلا /v1.' },
+    { id: 'mistral', label: 'Mistral', baseUrl: 'https://api.mistral.ai/openai/v1', needsKey: true, modelHint: '', note: 'نقطة التوافق الصارم مع OpenAI عند Mistral معاينة عامة؛ إن لم ترجع قائمة نماذج اكتب الاسم يدويًا.' },
+    { id: 'together', label: 'Together AI', baseUrl: 'https://api.together.ai/v1', needsKey: true, modelHint: '' },
+    { id: 'xai', label: 'xAI (Grok)', baseUrl: 'https://api.x.ai/v1', needsKey: true, modelHint: '' },
+    { id: 'ollama', label: 'Ollama (محلي)', baseUrl: 'http://localhost:11434/v1', needsKey: false, modelHint: 'qwen2.5:3b', local: true, note: 'فعّل CORS لأصل المنصة: OLLAMA_ORIGINS ثم أعد تشغيل Ollama.' },
+    { id: 'lmstudio', label: 'LM Studio (محلي)', baseUrl: 'http://localhost:1234/v1', needsKey: false, modelHint: '', local: true, note: 'فعّل Enable CORS من إعدادات خادم LM Studio.' },
+    { id: 'custom', label: 'مزود مخصص', baseUrl: '', needsKey: false, modelHint: '', note: 'أي خادم متوافق مع OpenAI: ضع عنوانه الأساسي كما في وثائقه (غالبًا ينتهي بـ /v1).' },
+  ];
+  function aiProviderById(id) { return AI_PROVIDERS.find(p => p.id === id) || AI_PROVIDERS[AI_PROVIDERS.length - 1]; }
+  // تحقق العنوان: https فقط إلا localhost/127.0.0.1/[::1]، ورفض بيانات اعتماد مضمنة واستعلام/جزء
+  function validateAiBaseUrl(input) {
+    const raw = s(input).replace(/\/+$/, '');
+    if (!raw) return { ok: false, url: '', error: 'ضع العنوان الأساسي للمزود (Base URL) كما في وثائقه.' };
+    let u;
+    try { u = new URL(raw); } catch (_) { return { ok: false, url: '', error: 'العنوان غير صالح — مثال: https://api.example.com/v1' }; }
+    if (u.username || u.password) return { ok: false, url: '', error: 'مرفوض: لا تضع اسم مستخدم أو كلمة سر داخل الرابط؛ المفتاح له حقله الخاص.' };
+    if (u.search || u.hash) return { ok: false, url: '', error: 'مرفوض: العنوان الأساسي بلا علامة استعلام أو جزء (#) — فقط أصل المزود ومساره مثل /v1.' };
+    const host = u.hostname.toLowerCase();
+    const isLocal = host === 'localhost' || host === '127.0.0.1' || host === '::1' || host === '[::1]';
+    if (u.protocol === 'http:' && !isLocal) return { ok: false, url: '', error: 'مرفوض: http العادي لغير localhost غير آمن ومحجوب غالبًا من صفحة HTTPS — استخدم عنوان https الرسمي للمزود.' };
+    if (u.protocol !== 'https:' && u.protocol !== 'http:') return { ok: false, url: '', error: 'مرفوض: البروتوكول يجب أن يكون https (أو http لـlocalhost فقط).' };
+    let path = u.pathname.replace(/\/+$/, '');
+    if (/\/chat\/completions$/i.test(path)) path = path.replace(/\/chat\/completions$/i, '');
+    if (/\/models$/i.test(path)) path = path.replace(/\/models$/i, '');
+    return { ok: true, url: u.origin + path, error: '' };
+  }
+  function aiEndpoint(baseUrl, kind) {
+    const v = validateAiBaseUrl(baseUrl);
+    if (!v.ok) return '';
+    return v.url + (kind === 'models' ? '/models' : '/chat/completions');
+  }
+  // ملف ربط واحد: بلا مفتاح أبدًا داخل الملف (المفاتيح في مخزن منفصل مستبعد من النسخ)
+  function normalizeAiProfile(input) {
+    const i = input || {};
+    const provider = aiProviderById(s(i.provider, 'custom')).id;
+    const preset = aiProviderById(provider);
+    const v = validateAiBaseUrl(s(i.baseUrl, preset.baseUrl));
+    return {
+      id: s(i.id) || ('p-' + Math.random().toString(36).slice(2, 10)),
+      name: s(i.name, preset.label),
+      provider,
+      baseUrl: v.ok ? v.url : s(i.baseUrl, preset.baseUrl),
+      model: s(i.model, preset.modelHint),
+    };
+  }
+  function normalizeAiProfiles(store) {
+    const st = store || {};
+    const profiles = (Array.isArray(st.profiles) ? st.profiles : []).map(normalizeAiProfile)
+      .filter((p, idx, arr) => arr.findIndex(x => x.id === p.id) === idx);
+    const activeId = profiles.some(p => p.id === st.activeId) ? st.activeId : (profiles[0] ? profiles[0].id : '');
+    return { version: 1, activeId, profiles };
+  }
+  function activeAiProfile(store) {
+    const st = normalizeAiProfiles(store);
+    return st.profiles.find(p => p.id === st.activeId) || null;
+  }
+  // ترحيل الإعداد الحالي دون فقدانه: ملف OpenRouter بمديله ومفتاحه، وملف النموذج الخاص بعنوانه ومفتاحه
+  function migrateAiProfiles(existingStore, settings, legacyKeys) {
+    const st = normalizeAiProfiles(existingStore);
+    if (st.profiles.length) return { store: st, keys: {}, migrated: false };
+    const set = normalizeModelSettings(settings || {});
+    const keys = {};
+    const orProfile = normalizeAiProfile({ id: 'legacy-openrouter', name: 'OpenRouter (إعدادي الحالي)', provider: 'openrouter', baseUrl: 'https://openrouter.ai/api/v1', model: set.openrouterModel });
+    const ownProfile = normalizeAiProfile({ id: 'legacy-own', name: 'نموذجي الخاص (إعدادي الحالي)', provider: 'custom', baseUrl: set.ownBaseUrl, model: set.ownModel });
+    const lk = legacyKeys || {};
+    if (s(lk.openrouterKey)) keys[orProfile.id] = s(lk.openrouterKey);
+    if (s(lk.ownKey)) keys[ownProfile.id] = s(lk.ownKey);
+    const profiles = [orProfile, ownProfile];
+    const activeId = set.provider === 'own' ? ownProfile.id : orProfile.id;
+    return { store: { version: 1, activeId, profiles }, keys, migrated: true };
+  }
+  function buildAiProfileRequest({ profile, body }) {
+    const p = normalizeAiProfile(profile || {});
+    const url = aiEndpoint(p.baseUrl, 'chat');
+    if (!url || !p.model) return null;
+    return { url, body: { model: p.model, messages: body && body.messages,
+      temperature: body && body.temperature, max_tokens: body && body.max_tokens, stream: false } };
+  }
+  function aiHttpErrorHint(status, providerLabel) {
+    const who = s(providerLabel, 'المزود');
+    if (status === 401 || status === 403) return who + ' رفض المفتاح (HTTP ' + status + '): تأكد أنك لصقت مفتاحك كاملًا من حسابك عند المزود نفسه، وأنه لم يُلغَ أو تنتهِ صلاحيته. القالب المحلي جاهز بديلًا.';
+    if (status === 402) return who + ' يقول إن الرصيد لا يكفي (HTTP 402): اختر نموذجًا مجانيًا إن وُجد أو اشحن حسابك عند المزود. القالب المحلي جاهز بديلًا.';
+    if (status === 404) return who + ' لم يجد النموذج أو المسار (HTTP 404): راجع اسم النموذج حرفيًا (اجلب قائمة النماذج واختر منها) والعنوان الأساسي كما في وثائق المزود. القالب المحلي جاهز بديلًا.';
+    if (status === 429) return who + ' عند حد المعدل (HTTP 429): استنى دقيقة وجرّب تاني أو بدّل لملف ربط آخر. القالب المحلي جاهز بديلًا.';
+    if (status >= 500) return who + ' رد بخطأ خادم (HTTP ' + status + '): جرّب بعد قليل. القالب المحلي جاهز بديلًا.';
+    return who + ' رد بخطأ HTTP ' + status + ' — راجع المفتاح واسم النموذج والعنوان. القالب المحلي جاهز بديلًا.';
+  }
   function normalizeModelSettings(input) {
     const i = input || {};
     const provider = MODEL_PROVIDERS.some(x => x.id === i.provider) ? i.provider : 'openrouter';
@@ -1110,8 +1207,8 @@
       return 'محتوى مختلط: صفحة HTTPS لا تستطيع مناداة خادم HTTP عادي في أغلب المتصفحات. استخدم نفق HTTPS لخادمك أو شغّل المنصة محليًا، والقالب المحلي جاهز بديلًا.';
     if (/failed to fetch|network|cors|load failed/i.test(msg))
       return isLocal
-        ? 'تعذر الوصول لنموذجك المحلي: تأكد أنه يعمل، وفعّل CORS لصالح أصل المنصة في خادمك (Ollama: OLLAMA_ORIGINS)، ولاحظ أن صفحة HTTPS قد تُحجب عن localhost في بعض المتصفحات — الحل تشغيل المنصة محليًا أو نفق HTTPS أو الوسيط الخلفي. القالب المحلي جاهز بديلًا.'
-        : 'تعذر الوصول للخادم (شبكة أو CORS): تأكد من الرابط وأن خادمك يسمح CORS لأصل المنصة، والقالب المحلي جاهز بديلًا.';
+        ? 'تعذر الوصول لنموذجك المحلي (انقطاع أو CORS): تأكد أنه يعمل، وفعّل CORS لأصل المنصة في خادمك (Ollama: OLLAMA_ORIGINS ثم إعادة تشغيل؛ LM Studio: Enable CORS من إعدادات الخادم)، ولاحظ أن صفحة HTTPS قد تُحجب عن localhost في بعض المتصفحات — الحل تشغيل المنصة محليًا أو نفق HTTPS أو الوسيط الخلفي. القالب المحلي جاهز بديلًا.'
+        : 'تعذر الوصول للمزود (انقطاع شبكة أو CORS): تأكد من العنوان الأساسي، ولاحظ أن بعض المزودين لا يسمحون بالنداء المباشر من المتصفح (CORS) — عندها استخدم الوسيط الخلفي أو مزودًا يسمح. القالب المحلي جاهز بديلًا.';
     return msg || 'تعذر الاتصال بالنموذج، والقالب المحلي جاهز بديلًا.';
   }
   function parseProxyResponse(json) {
@@ -1528,7 +1625,7 @@
       crossedToLoss,recovered,priceForSameMargin,priceForSameProfit,message:parts.join(' ')};
   }
 
-  const api = { TOOLS, buildPrompt, templateResult, pricingMath, buildOpenRouterRequest, parseOpenRouterResponse, pricingCalc, MESSAGE_TEMPLATES, renderMessage, weeklyPlan, proInterestText, normalizeProject, allocateBudget, channelPlan, scoreSuppliers, decisionEngine, searchLinks, buildProjectReport, buildReportPolishRequest, dataConfidence, consistencyWarnings, productEconomics, healthScores, demandForecast, cashflow12, sensitivity, importShopData, validatePolishedReport, compareReportVersions, monteCarlo, productMixOptimization, priceElasticityTest, exponentialSmoothingForecast, reorderServiceLevel, restockPriority, diminishingReturnsAllocation, analyzeWeeklyLog, splitReportSections, seededRng, invNorm, proxyEndpoint, buildProxyRequest, parseProxyResponse, MODEL_PROVIDERS, CLAUDE_MODEL_SUGGESTIONS, OWN_MODEL_SUGGESTIONS, OPENROUTER_MODELS, OPENROUTER_DEFAULT_MODEL, normalizeModelSettings, applyOpenRouterDefault, openrouterModelChain, openrouterErrorHint, ownModelEndpoint, buildOwnModelRequest, parseModelList, modelErrorHint, SECTOR_PACKS, sectorPackFor, WIZARD_DEPTHS, wizardDepthPlan, hijriSeasonality, hijriMonthOf, makeVsBuy, encryptBackup, decryptBackup, BACKUP_FORMAT, parseDelimited, mapImportColumns, importFields, importTable, toCsv, productsCsvRows, weeklyCsvRows, reportCsvRows, tasksFromDecisions, taskAlerts, chartLineSvg, chartBarsSvg, trialSteps, trialExample, frictionSummary, feedbackText, normalizeSearchText, searchPlatform, keyboardShortcuts, cleanChannel, smartTaskAlerts, decisionCardData, dashboardSummary, compareScenarios, breakEvenAlert, SEARCH_DESTINATIONS, REPORT_SEARCH_SECTIONS };
+  const api = { TOOLS, buildPrompt, templateResult, pricingMath, buildOpenRouterRequest, parseOpenRouterResponse, pricingCalc, MESSAGE_TEMPLATES, renderMessage, weeklyPlan, proInterestText, normalizeProject, allocateBudget, channelPlan, scoreSuppliers, decisionEngine, searchLinks, buildProjectReport, buildReportPolishRequest, dataConfidence, consistencyWarnings, productEconomics, healthScores, demandForecast, cashflow12, sensitivity, importShopData, validatePolishedReport, compareReportVersions, monteCarlo, productMixOptimization, priceElasticityTest, exponentialSmoothingForecast, reorderServiceLevel, restockPriority, diminishingReturnsAllocation, analyzeWeeklyLog, splitReportSections, seededRng, invNorm, proxyEndpoint, buildProxyRequest, parseProxyResponse, MODEL_PROVIDERS, CLAUDE_MODEL_SUGGESTIONS, OWN_MODEL_SUGGESTIONS, OPENROUTER_MODELS, OPENROUTER_DEFAULT_MODEL, normalizeModelSettings, applyOpenRouterDefault, openrouterModelChain, openrouterErrorHint, ownModelEndpoint, buildOwnModelRequest, parseModelList, modelErrorHint, AI_PROVIDERS, aiProviderById, validateAiBaseUrl, aiEndpoint, normalizeAiProfile, normalizeAiProfiles, activeAiProfile, migrateAiProfiles, buildAiProfileRequest, aiHttpErrorHint, SECTOR_PACKS, sectorPackFor, WIZARD_DEPTHS, wizardDepthPlan, hijriSeasonality, hijriMonthOf, makeVsBuy, encryptBackup, decryptBackup, BACKUP_FORMAT, parseDelimited, mapImportColumns, importFields, importTable, toCsv, productsCsvRows, weeklyCsvRows, reportCsvRows, tasksFromDecisions, taskAlerts, chartLineSvg, chartBarsSvg, trialSteps, trialExample, frictionSummary, feedbackText, normalizeSearchText, searchPlatform, keyboardShortcuts, cleanChannel, smartTaskAlerts, decisionCardData, dashboardSummary, compareScenarios, breakEvenAlert, SEARCH_DESTINATIONS, REPORT_SEARCH_SECTIONS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.PlatformCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);

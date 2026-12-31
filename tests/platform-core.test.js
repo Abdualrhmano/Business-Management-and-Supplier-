@@ -361,7 +361,7 @@ assert.strictEqual(P.ownModelEndpoint('javascript:alert(1)', 'chat'), '');
 const ownReq = P.buildOwnModelRequest({ baseUrl: 'http://localhost:11434/v1', model: 'qwen2.5:3b', body: { messages: [{ role: 'user', content: 'x' }] } });
 assert.strictEqual(ownReq.body.model, 'qwen2.5:3b'); assert.strictEqual(ownReq.body.stream, false);
 assert.deepStrictEqual(P.parseModelList({ data: [{ id: 'qwen2.5:3b' }, { id: 'qwen2.5-coder:1.5b' }] }), ['qwen2.5:3b', 'qwen2.5-coder:1.5b']);
-assert.deepStrictEqual(P.MODEL_PROVIDERS.map(x => x.id), ['openrouter', 'own', 'claude', 'local']);
+assert.deepStrictEqual(P.MODEL_PROVIDERS.map(x => x.id), ['openrouter', 'profile', 'own', 'claude', 'local']);
 assert.strictEqual(P.normalizeModelSettings({ provider: 'claude' }).claudeModel, 'claude-sonnet-4-5');
 assert.strictEqual(P.normalizeModelSettings({ provider: 'bogus' }).provider, 'openrouter');
 const claudeProxyReq = P.buildProxyRequest({ proxyUrl: 'https://x.workers.dev', provider: 'claude', model: 'claude-haiku-4-5', body: { messages: [] } });

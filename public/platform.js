@@ -20,6 +20,84 @@
     try { localStorage.setItem(MODEL_SETTINGS, JSON.stringify(clean)); } catch (_) {}
     return clean;
   }
+  // ملفات ربط أي نموذج v34: الملفات (بلا مفاتيح) في platform-ai-profiles وتدخل النسخ الاحتياطي،
+  // والمفاتيح وحدها في platform-ai-profile-keys المستبعد من النسخ والتصدير دائمًا.
+  const PROFILE_STORE = 'platform-ai-profiles', PROFILE_KEYS = 'platform-ai-profile-keys';
+  function loadAiProfiles() {
+    let store = null, keys = {};
+    try { store = JSON.parse(localStorage.getItem(PROFILE_STORE) || 'null'); } catch (_) {}
+    try { keys = JSON.parse(localStorage.getItem(PROFILE_KEYS) || '{}') || {}; } catch (_) {}
+    if (!store || !Array.isArray(store.profiles) || !store.profiles.length) {
+      const mig = PlatformCore.migrateAiProfiles(store, loadModelSettings(), {
+        openrouterKey: localStorage.getItem(AI_KEY) || '', ownKey: localStorage.getItem(OWN_KEY) || '',
+      });
+      store = mig.store;
+      keys = { ...mig.keys, ...keys };
+      try {
+        localStorage.setItem(PROFILE_STORE, JSON.stringify(store));
+        localStorage.setItem(PROFILE_KEYS, JSON.stringify(keys));
+      } catch (_) {}
+    }
+    return { store: PlatformCore.normalizeAiProfiles(store), keys };
+  }
+  function saveAiProfiles(store, keys) {
+    const clean = PlatformCore.normalizeAiProfiles(store);
+    try {
+      localStorage.setItem(PROFILE_STORE, JSON.stringify(clean));
+      if (keys) localStorage.setItem(PROFILE_KEYS, JSON.stringify(keys));
+    } catch (_) {}
+    refreshActiveModelLabels();
+    return clean;
+  }
+  function activeModelLabel() {
+    const settings = loadModelSettings();
+    if (settings.provider === 'profile') {
+      const { store } = loadAiProfiles();
+      const p = PlatformCore.activeAiProfile(store);
+      return p ? ('النموذج النشط: ' + p.name + ' — ' + (p.model || 'بلا اسم نموذج بعد')) : 'النموذج النشط: ملف ربط (لا ملف مفعّل بعد)';
+    }
+    if (settings.provider === 'openrouter') return 'النموذج النشط: OpenRouter — ' + settings.openrouterModel;
+    if (settings.provider === 'own') return 'النموذج النشط: نموذجي الخاص — ' + settings.ownModel;
+    if (settings.provider === 'claude') return 'النموذج النشط: Claude عبر الوسيط — ' + settings.claudeModel;
+    return 'النموذج النشط: قالب محلي بلا نموذج';
+  }
+  function refreshActiveModelLabels() {
+    try {
+      const label = activeModelLabel();
+      document.querySelectorAll('[data-active-model]').forEach(el => { el.textContent = label; });
+    } catch (_) {}
+  }
+  async function fetchAiModels(profile, key, signal) {
+    const p = PlatformCore.normalizeAiProfile(profile || {});
+    const url = PlatformCore.aiEndpoint(p.baseUrl, 'models');
+    if (!url) throw new Error(PlatformCore.validateAiBaseUrl(p.baseUrl).error || 'العنوان الأساسي غير صالح.');
+    const headers = {};
+    if (key) headers.Authorization = 'Bearer ' + key;
+    let resp;
+    try { resp = await fetchWithTimeout(url, { method: 'GET', headers }, 20000, signal); }
+    catch (e) { throw new Error(PlatformCore.modelErrorHint(e, p.baseUrl, location.protocol)); }
+    if (!resp.ok) throw new Error(PlatformCore.aiHttpErrorHint(resp.status, PlatformCore.aiProviderById(p.provider).label) + ' (قائمة النماذج قد لا يدعمها هذا المزود — اكتب اسم النموذج يدويًا.)');
+    return PlatformCore.parseModelList(await resp.json().catch(() => ({})));
+  }
+  // اختبار اتصال حقيقي برسالة قصيرة بلا أي بيانات نشاط، مع زمن الاستجابة
+  async function testAiProfile(profile, key, signal) {
+    const p = PlatformCore.normalizeAiProfile(profile || {});
+    const v = PlatformCore.validateAiBaseUrl(p.baseUrl);
+    if (!v.ok) throw new Error(v.error);
+    if (!p.model) throw new Error('اكتب اسم النموذج أو اجلب قائمة النماذج واختر منها أولًا.');
+    const req = PlatformCore.buildAiProfileRequest({ profile: p, body: {
+      messages: [{ role: 'user', content: 'قل كلمة واحدة فقط: جاهز' }], temperature: 0, max_tokens: 8 } });
+    const headers = { 'Content-Type': 'application/json' };
+    if (key) headers.Authorization = 'Bearer ' + key;
+    const t0 = Date.now();
+    let resp;
+    try { resp = await fetchWithTimeout(req.url, { method: 'POST', headers, body: JSON.stringify(req.body) }, 45000, signal); }
+    catch (e) { throw new Error(PlatformCore.modelErrorHint(e, p.baseUrl, location.protocol)); }
+    const ms = Date.now() - t0;
+    if (!resp.ok) throw new Error(PlatformCore.aiHttpErrorHint(resp.status, PlatformCore.aiProviderById(p.provider).label));
+    const text = PlatformCore.parseOpenRouterResponse(await resp.json().catch(() => ({})));
+    return { ok: true, ms, model: p.model, message: 'متصل فعلًا بـ«' + p.name + '» — النموذج ' + p.model + ' رد في ' + ms + ' مللي ثانية: «' + String(text).slice(0, 60) + '». لم تُرسل أي بيانات نشاط.' };
+  }
   async function fetchWithTimeout(url, opts, timeoutMs, signal) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(new Error('مهلة الاتصال انتهت')), timeoutMs || 60000);
@@ -33,6 +111,21 @@
     const settings = loadModelSettings();
     let hasSaved = false;
     try { hasSaved = !!localStorage.getItem(MODEL_SETTINGS); } catch (_) {}
+    if (settings.provider === 'profile') {
+      const { store, keys } = loadAiProfiles();
+      const profile = PlatformCore.activeAiProfile(store);
+      if (!profile) throw new Error('لا ملف ربط مفعّل بعد — أضف ملفًا في وجهة «نموذجي» وفعّله. القالب المحلي جاهز بديلًا.');
+      const req = PlatformCore.buildAiProfileRequest({ profile, body });
+      if (!req) throw new Error('ملف الربط «' + profile.name + '» ناقص: راجع العنوان الأساسي واسم النموذج في وجهة «نموذجي». القالب المحلي جاهز بديلًا.');
+      const headers = { 'Content-Type': 'application/json' };
+      const key = keys[profile.id] || '';
+      if (key) headers.Authorization = 'Bearer ' + key;
+      let resp;
+      try { resp = await fetchWithTimeout(req.url, { method: 'POST', headers, body: JSON.stringify(req.body) }, o.timeoutMs || 90000, o.signal); }
+      catch (e) { throw new Error(PlatformCore.modelErrorHint(e, profile.baseUrl, location.protocol)); }
+      if (!resp.ok) throw new Error(PlatformCore.aiHttpErrorHint(resp.status, PlatformCore.aiProviderById(profile.provider).label));
+      return PlatformCore.parseOpenRouterResponse(await resp.json());
+    }
     if (settings.provider === 'own') {
       const req = PlatformCore.buildOwnModelRequest({ baseUrl: settings.ownBaseUrl, model: settings.ownModel, body });
       if (!req) throw new Error('رابط نموذجك الخاص غير صالح — راجعه في إعدادات النموذج.');
@@ -93,6 +186,12 @@
   async function testModelConnection(settingsInput, signal) {
     const settings = PlatformCore.normalizeModelSettings(settingsInput || loadModelSettings());
     if (settings.provider === 'local') return { ok: true, message: 'القالب المحلي جاهز دائمًا دون اتصال.' };
+    if (settings.provider === 'profile') {
+      const { store, keys } = loadAiProfiles();
+      const profile = PlatformCore.activeAiProfile(store);
+      if (!profile) throw new Error('لا ملف ربط مفعّل بعد — أضف ملفًا وفعّله أولًا.');
+      return testAiProfile(profile, keys[profile.id] || '', signal);
+    }
     if (settings.provider === 'own') {
       const url = PlatformCore.ownModelEndpoint(settings.ownBaseUrl, 'models');
       if (!url) throw new Error('رابط نموذجك الخاص غير صالح.');
@@ -140,7 +239,10 @@
       : 'الوسيط يعمل لكن ' + (prov === 'anthropic' ? 'ANTHROPIC_API_KEY' : 'OPENROUTER_API_KEY') + ' غير مضبوط كسر عليه بعد.' };
   }
   window.TawwarCallAI = callAI;
-  window.TawwarModelSettings = { load: loadModelSettings, save: saveModelSettings, test: testModelConnection, OWN_KEY, AI_KEY };
+  window.TawwarModelSettings = { load: loadModelSettings, save: saveModelSettings, test: testModelConnection, OWN_KEY, AI_KEY,
+    loadProfiles: loadAiProfiles, saveProfiles: saveAiProfiles, fetchModels: fetchAiModels, testProfile: testAiProfile,
+    activeLabel: activeModelLabel, refreshActiveLabels: refreshActiveModelLabels, PROFILE_STORE, PROFILE_KEYS };
+  refreshActiveModelLabels();
   const grid = $('#toolGrid');
   PlatformCore.TOOLS.forEach(t => {
     const b = document.createElement('button');
@@ -1528,7 +1630,7 @@
 (function () {
   'use strict';
   const $ = s => document.querySelector(s);
-  const BACKUP_KEYS = ['platform-profile','platform-products','platform-events','platform-results','platform-form','platform-project','platform-report-versions','platform-weekly-log','shop-manager-v1','shop-openrouter-model','platform-model-settings','platform-tasks','platform-expenses','platform-trial','platform-last-decisions','platform-project-model','platform-tab-order','platform-decision-log','platform-provenance','platform-week-execution','platform-exec-messages'];
+  const BACKUP_KEYS = ['platform-profile','platform-products','platform-events','platform-results','platform-form','platform-project','platform-report-versions','platform-weekly-log','shop-manager-v1','shop-openrouter-model','platform-model-settings','platform-ai-profiles','platform-tasks','platform-expenses','platform-trial','platform-last-decisions','platform-project-model','platform-tab-order','platform-decision-log','platform-provenance','platform-week-execution','platform-exec-messages'];
   function collectBackup() {
     const entries = {};
     BACKUP_KEYS.forEach(k => { const v = localStorage.getItem(k); if (v != null) entries[k] = v; });
@@ -1595,7 +1697,7 @@
         if(!hadController || sessionStorage.getItem('tawwar-sw-reloaded')) return;
         sessionStorage.setItem('tawwar-sw-reloaded','1'); location.reload();
       });
-      navigator.serviceWorker.register('sw.js?v=v33',{updateViaCache:'none'}).then(reg=>{
+      navigator.serviceWorker.register('sw.js?v=v34',{updateViaCache:'none'}).then(reg=>{
         reg.update().catch(()=>{});
         reg.addEventListener('updatefound',()=>{ const sw=reg.installing; if(!sw) return;
           sw.addEventListener('statechange',()=>{ if(sw.state==='installed' && navigator.serviceWorker.controller){
@@ -1612,7 +1714,7 @@
   const $ = s => document.querySelector(s);
   const form = $('#modelForm'); if (!form || !window.TawwarModelSettings) return;
   const status = $('#modelStatus'), badge = $('#modelStatusBadge');
-  const labels = { local: 'قالب محلي', own: 'نموذجي الخاص', claude: 'Claude عبر الوسيط', openrouter: 'OpenRouter (الافتراضي)' };
+  const labels = { local: 'قالب محلي', own: 'نموذجي الخاص', claude: 'Claude عبر الوسيط', openrouter: 'OpenRouter (الافتراضي)', profile: 'ملف ربط نموذج' };
   function fill(settings) {
     const s = PlatformCore.normalizeModelSettings(settings);
     form.querySelectorAll('input[name="modelProvider"]').forEach(r => { r.checked = r.value === s.provider; });
@@ -1621,7 +1723,8 @@
     form.querySelectorAll('input[name="openrouterMode"]').forEach(r => { r.checked = r.value === s.openrouterMode; });
     $('#openrouterLocalKey').value = localStorage.getItem(window.TawwarModelSettings.AI_KEY) || '';
     $('#ownModelKey').value = localStorage.getItem(window.TawwarModelSettings.OWN_KEY) || '';
-    if (badge) badge.textContent = labels[s.provider];
+    if (badge) badge.textContent = s.provider === 'profile' ? window.TawwarModelSettings.activeLabel().replace('النموذج النشط: ', '') : labels[s.provider];
+    window.TawwarModelSettings.refreshActiveLabels();
     return s;
   }
   function collect() {
@@ -1688,6 +1791,162 @@
   const delOr = $('#openrouterDeleteKeyBtn');
   if (delOr) delOr.onclick = () => { localStorage.removeItem(window.TawwarModelSettings.AI_KEY); $('#openrouterLocalKey').value = ''; status.className = 'note ok'; status.textContent = 'حُذف مفتاح OpenRouter المحلي من جهازك بضغطة. مسار الوسيط والقالب المحلي كما هما.'; };
   $('#modelCancelBtn').onclick = () => { if (testController) testController.abort(); };
+
+  // ===== ملفات ربط أي نموذج v34 =====
+  const pStatus = $('#aiProfileStatus');
+  let editingId = '';
+  function draftProfile() {
+    return PlatformCore.normalizeAiProfile({
+      id: editingId || undefined,
+      name: $('#profileName').value, provider: $('#profileProvider').value,
+      baseUrl: $('#profileBaseUrl').value, model: $('#profileModel').value,
+    });
+  }
+  function setDraft(p, key) {
+    editingId = p ? p.id : '';
+    $('#profileName').value = p ? p.name : '';
+    $('#profileProvider').value = p ? p.provider : 'custom';
+    $('#profileBaseUrl').value = p ? p.baseUrl : '';
+    $('#profileModel').value = p ? p.model : '';
+    $('#profileKey').value = key || '';
+    providerNote();
+  }
+  function providerNote() {
+    const preset = PlatformCore.aiProviderById($('#profileProvider').value);
+    $('#profileProviderNote').textContent = preset.note || (preset.needsKey
+      ? 'يحتاج مفتاحًا من حسابك عند ' + preset.label + ' — الصقه بنفسك في حقل المفتاح.'
+      : 'محلي غالبًا بلا مفتاح.');
+  }
+  function renderProfiles() {
+    const { store, keys } = window.TawwarModelSettings.loadProfiles();
+    const list = $('#aiProfileList'); list.textContent = '';
+    if (!store.profiles.length) { list.textContent = 'لا ملفات بعد — اختر مزودًا جاهزًا فوق واحفظ أول ملف.'; return; }
+    store.profiles.forEach(p => {
+      const item = document.createElement('div');
+      item.className = 'ai-profile-item' + (p.id === store.activeId ? ' active' : '');
+      const meta = document.createElement('div'); meta.className = 'ai-profile-meta';
+      const title = document.createElement('strong'); title.textContent = p.name + (p.id === store.activeId ? ' — المفعّل الآن' : '');
+      const sub = document.createElement('div'); sub.className = 'note';
+      sub.textContent = PlatformCore.aiProviderById(p.provider).label + ' · ' + (p.model || 'بلا نموذج') + ' · ' + p.baseUrl + ' · ' + (keys[p.id] ? 'مفتاح محفوظ على الجهاز' : 'بلا مفتاح');
+      meta.append(title, sub);
+      const actions = document.createElement('div'); actions.className = 'ai-profile-actions';
+      const mk = (label, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-ghost btn-small'; b.textContent = label; b.onclick = fn; return b; };
+      actions.append(
+        mk('تفعيل', () => activateProfile(p.id)),
+        mk('تعديل', () => { const cur = window.TawwarModelSettings.loadProfiles(); setDraft(p, cur.keys[p.id] || ''); pStatus.textContent = 'بتعدّل ملف «' + p.name + '» — احفظ لتثبيت التعديل.'; }),
+        mk('حذف الملف', () => deleteProfile(p.id)),
+      );
+      item.append(meta, actions);
+      list.appendChild(item);
+    });
+    window.TawwarModelSettings.refreshActiveLabels();
+  }
+  function activateProfile(id) {
+    const { store, keys } = window.TawwarModelSettings.loadProfiles();
+    store.activeId = id;
+    window.TawwarModelSettings.saveProfiles(store, keys);
+    const saved = window.TawwarModelSettings.save({ ...collect(), provider: 'profile', openrouterDefaultApplied: true });
+    fill(saved); renderProfiles();
+    const p = PlatformCore.activeAiProfile(store);
+    pStatus.className = 'note ok';
+    pStatus.textContent = 'اتفعّل ملف «' + (p ? p.name : '') + '» — الأدوات السبع وصياغة التقرير وأداة المحل هتستخدمه من دلوقتي.';
+  }
+  function deleteProfile(id) {
+    const { store, keys } = window.TawwarModelSettings.loadProfiles();
+    const gone = store.profiles.find(p => p.id === id);
+    store.profiles = store.profiles.filter(p => p.id !== id);
+    delete keys[id];
+    if (store.activeId === id) store.activeId = store.profiles[0] ? store.profiles[0].id : '';
+    window.TawwarModelSettings.saveProfiles(store, keys);
+    if (editingId === id) setDraft(null, '');
+    renderProfiles();
+    pStatus.className = 'note ok';
+    pStatus.textContent = 'اتحذف ملف «' + (gone ? gone.name : '') + '» ومفتاحه من جهازك.';
+  }
+  // أزرار المزودين الجاهزين + قائمة المزود
+  const presetRow = $('#aiPresetRow'), providerSel = $('#profileProvider');
+  PlatformCore.AI_PROVIDERS.forEach(preset => {
+    const o = document.createElement('option'); o.value = preset.id; o.textContent = preset.label; providerSel.appendChild(o);
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'btn btn-ghost btn-small'; b.textContent = preset.label;
+    b.dataset.aiPreset = preset.id;
+    b.onclick = () => {
+      editingId = '';
+      $('#profileProvider').value = preset.id;
+      $('#profileBaseUrl').value = preset.baseUrl;
+      if (!$('#profileName').value.trim()) $('#profileName').value = preset.label + ' بتاعي';
+      if (preset.modelHint && !$('#profileModel').value.trim()) $('#profileModel').value = preset.modelHint;
+      form.querySelector('input[name="modelProvider"][value="profile"]').checked = true;
+      providerNote();
+      pStatus.className = 'note';
+      pStatus.textContent = 'اتعبّى عنوان ' + preset.label + ' الرسمي — الصق مفتاحك بنفسك، اجلب النماذج أو اكتب اسم النموذج، اختبر الاتصال، ثم احفظ وفعّل.';
+    };
+    presetRow.appendChild(b);
+  });
+  providerSel.addEventListener('change', () => {
+    const preset = PlatformCore.aiProviderById(providerSel.value);
+    if (preset.baseUrl) $('#profileBaseUrl').value = preset.baseUrl;
+    providerNote();
+  });
+  $('#profileNewBtn').onclick = () => { setDraft(null, ''); pStatus.textContent = 'ملف جديد — اختر مزودًا جاهزًا أو املأ العنوان المخصص.'; };
+  $('#profileSaveBtn').onclick = () => {
+    const p = draftProfile();
+    const v = PlatformCore.validateAiBaseUrl(p.baseUrl);
+    if (!v.ok) { pStatus.className = 'note'; pStatus.textContent = v.error; return; }
+    if (!p.model) { pStatus.className = 'note'; pStatus.textContent = 'اكتب اسم النموذج أو اجلب قائمة النماذج واختر منها قبل الحفظ.'; return; }
+    const { store, keys } = window.TawwarModelSettings.loadProfiles();
+    const idx = store.profiles.findIndex(x => x.id === p.id);
+    if (idx >= 0) store.profiles[idx] = p; else store.profiles.push(p);
+    store.activeId = p.id;
+    const key = $('#profileKey').value.trim();
+    if (key) keys[p.id] = key; else delete keys[p.id];
+    window.TawwarModelSettings.saveProfiles(store, keys);
+    const saved = window.TawwarModelSettings.save({ ...collect(), provider: 'profile', openrouterDefaultApplied: true });
+    editingId = p.id;
+    fill(saved); renderProfiles();
+    pStatus.className = 'note ok';
+    pStatus.textContent = 'اتحفظ ملف «' + p.name + '» واتفعّل على جهازك فقط. المفتاح لا يدخل النسخ الاحتياطي أو التصدير.';
+  };
+  $('#profileDeleteKeyBtn').onclick = () => {
+    $('#profileKey').value = '';
+    if (editingId) {
+      const { store, keys } = window.TawwarModelSettings.loadProfiles();
+      delete keys[editingId];
+      window.TawwarModelSettings.saveProfiles(store, keys);
+      renderProfiles();
+    }
+    pStatus.className = 'note ok';
+    pStatus.textContent = 'اتحذف مفتاح هذا الملف من جهازك. الملف نفسه باقٍ بلا مفتاح.';
+  };
+  $('#profileModelsBtn').onclick = async () => {
+    const btn = $('#profileModelsBtn'); btn.disabled = true;
+    pStatus.className = 'note'; pStatus.textContent = 'جارٍ جلب قائمة النماذج من المزود…';
+    try {
+      const models = await window.TawwarModelSettings.fetchModels(draftProfile(), $('#profileKey').value.trim());
+      const dl = $('#profileModelList'); dl.innerHTML = '';
+      models.forEach(m => { const o = document.createElement('option'); o.value = m; dl.appendChild(o); });
+      pStatus.className = 'note ok';
+      pStatus.textContent = models.length
+        ? 'وصلت ' + models.length + ' نموذجًا من المزود — اختر من قائمة حقل اسم النموذج أو اكتبه يدويًا.'
+        : 'المزود رد بلا قائمة نماذج مفهومة — اكتب اسم النموذج يدويًا كما في وثائقه.';
+    } catch (e) { pStatus.className = 'note'; pStatus.textContent = e.message || 'تعذر جلب النماذج — اكتب اسم النموذج يدويًا.'; }
+    finally { btn.disabled = false; }
+  };
+  $('#profileTestBtn').onclick = async () => {
+    const btn = $('#profileTestBtn'); btn.disabled = true;
+    pStatus.className = 'note'; pStatus.textContent = 'جارٍ اختبار اتصال حقيقي برسالة قصيرة بلا بيانات نشاط…';
+    try {
+      const result = await window.TawwarModelSettings.testProfile(draftProfile(), $('#profileKey').value.trim());
+      pStatus.className = 'note ok'; pStatus.textContent = result.message;
+    } catch (e) { pStatus.className = 'note'; pStatus.textContent = e.message || 'تعذر اختبار الاتصال.'; }
+    finally { btn.disabled = false; }
+  };
+  // تهيئة: ترحيل الإعداد الحالي لملفات عند أول فتح، والمسودة فارغة حتى لا يستبدل حفظٌ ملفًا قائمًا دون قصد
+  (function initProfiles() {
+    window.TawwarModelSettings.loadProfiles();
+    setDraft(null, '');
+    renderProfiles();
+  })();
 })();
 
 // ===== نمو: استيراد/تصدير + مهام قرارات + رسوم + تجربة موجهة =====
