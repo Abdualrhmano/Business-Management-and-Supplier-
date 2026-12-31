@@ -1,4 +1,4 @@
-// v35: تداخل فوتر فحص جهاز المستخدم — صندوق إخلاء المسؤولية المنقّط
+// v36: تداخل فوتر فحص جهاز المستخدم — صندوق إخلاء المسؤولية المنقّط
 // لا يتداخل مع أي رابط فوتر (فحص جهاز v32 عند 988×623 أبلغ تداخله مع
 // «حاسبة التسعير»؛ في Chromium نظيف قِيست فجوة 32px بلا تداخل، فالإصلاح
 // تحصين بنيوي: احتواء حتمي داخل العمود + فجوة أوسع + روابط فوقه طبقةً)
@@ -33,12 +33,12 @@ check('3 كل روابط الفوتر موجودة ومنها حاسبة الت�
   assert.ok(footer.includes('الأرقام تقديرية على مدخلاتك'), 'disclaimer text kept');
 });
 
-check('إصدار v35 أختام وكسر كاش وعامل خدمة', () => {
-  assert.ok(html.includes('>v35<') && html.includes('إصدار v35') && html.includes('جديد v35'));
-  assert.ok(fs.readFileSync('public/sw.js', 'utf8').includes('tawwar-shell-v35'));
+check('إصدار v36 أختام وكسر كاش وعامل خدمة', () => {
+  assert.ok(html.includes('>v36<') && html.includes('إصدار v36') && html.includes('جديد v36'));
+  assert.ok(fs.readFileSync('public/sw.js', 'utf8').includes('tawwar-shell-v36'));
   assert.ok(!html.includes('?v=v32'));
-  assert.ok(fs.readFileSync('public/platform.js', 'utf8').includes("register('sw.js?v=v35'"));
-  assert.ok(fs.readFileSync('public/intelligence.js', 'utf8').includes('sim-engine.js?v=v35'));
+  assert.ok(fs.readFileSync('public/platform.js', 'utf8').includes("register('sw.js?v=v36'"));
+  assert.ok(fs.readFileSync('public/intelligence.js', 'utf8').includes('sim-engine.js?v=v36'));
 });
 
-console.log('footer-overlap-v35: ' + passed + '/' + passed);
+console.log('footer-overlap-v36: ' + passed + '/' + passed);

@@ -1,4 +1,4 @@
-// إعادة اختبار جهاز 2026-12-23 18:28: تنقل عميق، شريط لاصق، خريطة، ختم إصدار v35
+// إعادة اختبار جهاز 2026-12-23 18:28: تنقل عميق، شريط لاصق، خريطة، ختم إصدار v36
 const assert = require('assert');
 const fs = require('fs');
 const css = fs.readFileSync('public/platform.css', 'utf8');
@@ -46,12 +46,12 @@ check('3 خريطة: طاقة ونقد وتسويق بفواصل موحدة SVG 
   return '17,307.5 و5,000 وغير مضبوطة';
 });
 check('4 ختم v20 ظاهر وكسر كاش قوي وعامل يحدّث نفسه', () => {
-  assert.ok((html.match(/version-stamp/g) || []).length >= 2 && html.includes('>v35<') && html.includes('إصدار v35'));
-  for (const a of ['platform.css?v=v35', 'platform.js?v=v35', 'decision-ops.js?v=v35', 'platform-core.js?v=v35', 'ai-config.js?v=v35'])
+  assert.ok((html.match(/version-stamp/g) || []).length >= 2 && html.includes('>v36<') && html.includes('إصدار v36'));
+  for (const a of ['platform.css?v=v36', 'platform.js?v=v36', 'decision-ops.js?v=v36', 'platform-core.js?v=v36', 'ai-config.js?v=v36'])
     assert.ok(html.includes(a), a);
   assert.ok(!html.includes('polish3'));
-  assert.ok(sw.includes('tawwar-shell-v35') && sw.includes("cache: 'no-cache'") && sw.includes('skipWaiting') && sw.includes('clients.claim'));
-  for (const s of ["register('sw.js?v=v35',{updateViaCache:'none'})", 'reg.update()', 'controllerchange', "postMessage({type:'SKIP_WAITING'})"])
+  assert.ok(sw.includes('tawwar-shell-v36') && sw.includes("cache: 'no-cache'") && sw.includes('skipWaiting') && sw.includes('clients.claim'));
+  for (const s of ["register('sw.js?v=v36',{updateViaCache:'none'})", 'reg.update()', 'controllerchange', "postMessage({type:'SKIP_WAITING'})"])
     assert.ok(js.includes(s), s);
   return 'v20 هيدر وتذييل + no-cache + تحديث ذاتي';
 });

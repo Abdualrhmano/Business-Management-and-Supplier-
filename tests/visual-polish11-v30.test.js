@@ -1,4 +1,4 @@
-// v35: جولة شكل أعمق — بلا يتامى شبكات، هاتف LTR، بطاقات نموذج داخل حدودها
+// v36: جولة شكل أعمق — بلا يتامى شبكات، هاتف LTR، بطاقات نموذج داخل حدودها
 const assert = require('assert');
 const fs = require('fs');
 const html = fs.readFileSync('public/index.html', 'utf8');
@@ -7,11 +7,11 @@ const intel = fs.readFileSync('public/intelligence.js', 'utf8');
 const sw = fs.readFileSync('public/sw.js', 'utf8');
 let passed = 0;
 function check(name, fn) { fn(); passed++; console.log(name + ': ناجح'); }
-check('ختم v35 وكسر كاش كامل', () => {
-  assert.ok(html.includes('>v35<') && html.includes('إصدار v35') && html.includes('جديد v35'));
+check('ختم v36 وكسر كاش كامل', () => {
+  assert.ok(html.includes('>v36<') && html.includes('إصدار v36') && html.includes('جديد v36'));
   for (const a of ['platform.css','ai-config.js','platform-core.js','platform.js','decision-ops.js','accessibility.js','intelligence.js'])
-    assert.ok(html.includes(a + '?v=v35'), a);
-  assert.ok(sw.includes('tawwar-shell-v35') && intel.includes('sim-engine.js?v=v35'));
+    assert.ok(html.includes(a + '?v=v36'), a);
+  assert.ok(sw.includes('tawwar-shell-v36') && intel.includes('sim-engine.js?v=v36'));
   assert.ok(!html.includes('?v=v29') && !sw.includes('v29'));
 });
 check('إجراءات ذكاء القرار بلا زر يتيم عند كل عرض', () => {
@@ -42,4 +42,4 @@ check('مكاسب سابقة لم تُكسر: تبويب طرفي وحارس ك�
   assert.ok(css.includes('.tabbar-wrap{display:grid;grid-template-columns:44px minmax(0,1fr) 44px'));
   assert.ok(css.includes('.intel-grid>article:first-child{grid-column:1/-1}'));
 });
-console.log('visual-polish11-v35: ' + passed + '/' + passed);
+console.log('visual-polish11-v36: ' + passed + '/' + passed);

@@ -1586,10 +1586,26 @@ input[type=tel]{direction:ltr;text-align:left;unicode-bidi:isolate}
 .footer-nav a,.footer-nav .footer-link-btn{max-width:100%}
 @media(max-width:860px){.footer-inner{column-gap:32px}}
 
-/* v35: بطاقات الخيارات القديمة بارتفاع طبيعي على قدر محتواها في أعمدة متوازنة،
-   فلا فراغ كبير داخل بطاقة ولا صف فارغ شاذ لبطاقة القالب المحلي */
+/* v36: عمودان صريحان متوازنان لبطاقات الخيارات القديمة وبطاقة الوسيط،
+   فلا فراغ خلفية شاذ أسفل العمود الأقصر (كان 247px عند 988 في v35):
+   يمينًا OpenRouter+الوسيط، يسارًا نموذجي الخاص+Claude+القالب المحلي،
+   وكل بطاقة بارتفاعها الطبيعي. عند ≤860 عمود واحد بترتيب الخيارات ثم الوسيط. */
 .model-card{min-height:0}
-.model-legacy{grid-column:1/-1;columns:3;column-gap:14px;min-width:0}
-.model-legacy .model-card{break-inside:avoid;width:100%;margin:0 0 14px}
-@media(max-width:1000px){.model-legacy{columns:2}}
-@media(max-width:640px){.model-legacy{columns:1}}
+.model-legacy{grid-column:1/-1;display:flex;gap:14px;min-width:0}
+.model-legacy-col{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:14px}
+.model-legacy .model-card{width:100%;margin:0}
+.model-proxy{grid-column:auto}
+@media(max-width:860px){
+  .model-legacy{flex-direction:column}
+  .model-legacy-col{display:contents}
+  .model-card-openrouter{order:1}
+  .model-card-own{order:2}
+  .model-card-claude{order:3}
+  .model-card-local{order:4}
+  .model-proxy{order:5}
+}
+/* v36: رابط النموذج الخاص بعرض كامل فيظهر «/v1» كاملًا (كان الحقل 172px
+   والنص 204px عند 988 فيُقصّ آخره)، وتلميح المفتاح قصير كامل بلا قصّ */
+.model-card-own .row{grid-template-columns:1fr}
+#ownBaseUrl{direction:ltr;text-align:left;unicode-bidi:isolate}
+#ownModelKey::placeholder{font-size:.9rem}

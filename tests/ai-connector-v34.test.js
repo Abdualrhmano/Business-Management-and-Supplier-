@@ -1,5 +1,5 @@
 'use strict';
-// انحدار v35: موصّل أي نموذج — ملفات متعددة، ترحيل، استبعاد مفاتيح، تحقق عنوان،
+// انحدار v36: موصّل أي نموذج — ملفات متعددة، ترحيل، استبعاد مفاتيح، تحقق عنوان،
 // جلب نماذج واختبار اتصال وتوليد بنقل مزيف لكل نوع مزود، أخطاء، سقوط محلي موسوم.
 const assert = require('assert');
 const fs = require('fs');
@@ -98,8 +98,8 @@ check('الواجهة والمسارات: ملفات، جلب نماذج، اخ�
   assert.ok(html.includes('عبر الوسيط الخلفي (Worker)'), 'الإنتاج الآمن عبر Worker');
   assert.ok(platformJs.includes("settings.provider === 'profile'"), 'callAI يستخدم الملف المفعّل');
   assert.ok(shopJs.includes("settings.provider === 'profile'"), 'المحل يستخدم الملف المفعّل');
-  assert.ok(html.includes('>v35<') && html.includes('إصدار v35') && html.includes('platform.css?v=v35'));
-  assert.ok(sw.includes('tawwar-shell-v35'));
+  assert.ok(html.includes('>v36<') && html.includes('إصدار v36') && html.includes('platform.css?v=v36'));
+  assert.ok(sw.includes('tawwar-shell-v36'));
 });
 
 // نقل مزيف: يحاكي مزودًا متوافقًا مع OpenAI لكل نوع مزود دون أي مفتاح حقيقي أو شبكة
@@ -156,5 +156,5 @@ function fakeTransport(behavior) {
     assert.ok(tpl && tpl.length > 50, 'قالب محلي جاهز عند الفشل');
   });
 
-  console.log('ai-connector-v35: ' + passed + '/' + passed);
+  console.log('ai-connector-v36: ' + passed + '/' + passed);
 })().catch(e => { console.error(e); process.exit(1); });

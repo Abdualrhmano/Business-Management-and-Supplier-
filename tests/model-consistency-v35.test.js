@@ -1,5 +1,5 @@
 'use strict';
-// انحدار v35: مصدر حقيقة واحد للمسار النشط + بطاقات قديمة بارتفاع طبيعي.
+// انحدار v36: مصدر حقيقة واحد للمسار النشط + بطاقات قديمة بارتفاع طبيعي.
 // عيب v34 على جهاز المستخدم: راديو OpenRouter محدد وملف OpenRouter موسوم «المفعّل الآن»
 // لأن الترحيل فعّل activeId دون نقل provider.
 const assert = require('assert');
@@ -32,7 +32,7 @@ check('مصالحة النموذج الخاص المكافئ، ولا مصالح
     { provider: 'openrouter', openrouterMode: 'proxy', proxyUrl: 'https://w.example' }, migratedStore);
   assert.strictEqual(proxy.settings.provider, 'openrouter');
   assert.strictEqual(proxy.settings.pathVersion, 35);
-  // اختيار صريح بعد v35 لا يُفرض عليه شيء
+  // اختيار صريح بعد v36 لا يُفرض عليه شيء
   const explicit = P.reconcileAiPath(
     { provider: 'openrouter', pathVersion: 35 }, migratedStore);
   assert.ok(!explicit.changed);
@@ -61,14 +61,16 @@ check('المؤشرات كلها من provider وحده: راديو ووسم و�
   assert.ok(platformJs.includes("provider: 'local'"), 'حذف آخر ملف يرجع للقالب المحلي');
 });
 
-check('بطاقات قديمة بارتفاع طبيعي في أعمدة متوازنة وقالب محلي بلا صف فارغ', () => {
+check('بطاقات قديمة بارتفاع طبيعي في عمودين صريحين متوازنين مع بطاقة الوسيط', () => {
   assert.ok(html.includes('class="model-legacy"'), 'حاوية البطاقات القديمة');
+  assert.strictEqual((html.match(/model-legacy-col/g) || []).length, 2, 'عمودان صريحان');
   assert.ok(html.includes('model-card model-card-local'), 'بطاقة القالب داخل التخطيط المتوازن');
+  assert.strictEqual((html.match(/id="proxyUrl"/g) || []).length, 1, 'بطاقة وسيط واحدة داخل التوازن');
   assert.ok(css.includes('.model-card{min-height:0}'), 'لا ارتفاع مفروض يساوي البطاقات');
-  assert.ok(css.includes('.model-legacy{grid-column:1/-1;columns:3'), 'ثلاثة أعمدة عند الواسع');
-  assert.ok(css.includes('@media(max-width:1000px){.model-legacy{columns:2}}'), 'عمودان عند المتوسط');
-  assert.ok(css.includes('@media(max-width:640px){.model-legacy{columns:1}}'), 'عمود واحد عند الهاتف');
-  assert.ok(css.includes('break-inside:avoid'), 'البطاقة لا تنكسر بين عمودين');
+  assert.ok(css.includes('.model-legacy{grid-column:1/-1;display:flex;gap:14px'), 'عمودان متوازنان عند الواسع');
+  assert.ok(css.includes('@media(max-width:860px)'), 'عمود واحد عند الضيق');
+  assert.ok(css.includes('.model-legacy-col{display:contents}'), 'ترتيب واحد عند الهاتف');
+  assert.ok(!css.includes('.model-legacy{grid-column:1/-1;columns:'), 'لا أعمدة CSS متسلسلة تترك فراغ خلفية');
   // كل خيار وشرحه باقٍ، وClaude عبر الوسيط مشروح
   for (const marker of ['OpenRouter (الافتراضي المختار)', 'نموذجي الخاص (متوافق OpenAI)',
     'Claude عبر الوسيط الخلفي', 'قالب محلي بلا نموذج', 'ANTHROPIC_API_KEY']) {
@@ -76,13 +78,13 @@ check('بطاقات قديمة بارتفاع طبيعي في أعمدة متو�
   }
 });
 
-check('أختام v35 وكسر كاش وعامل خدمة', () => {
-  assert.ok(html.includes('>v35<') && html.includes('إصدار v35') && html.includes('مصلّح v35'));
+check('أختام v36 وكسر كاش وعامل خدمة', () => {
+  assert.ok(html.includes('>v36<') && html.includes('إصدار v36') && html.includes('مصلّح v36'));
   for (const a of ['platform.css', 'platform.js', 'platform-core.js', 'intelligence.js', 'accessibility.js']) {
-    assert.ok(html.includes(a + '?v=v35'), a);
+    assert.ok(html.includes(a + '?v=v36'), a);
   }
-  assert.ok(sw.includes('tawwar-shell-v35'));
-  assert.ok(platformJs.includes("register('sw.js?v=v35'"));
+  assert.ok(sw.includes('tawwar-shell-v36'));
+  assert.ok(platformJs.includes("register('sw.js?v=v36'"));
 });
 
-console.log('model-consistency-v35: ' + passed + '/' + passed);
+console.log('model-consistency-v36: ' + passed + '/' + passed);

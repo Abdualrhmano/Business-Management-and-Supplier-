@@ -49,9 +49,9 @@ check('الواجهة والمذكرة والختم v28', () => {
   const html = fs.readFileSync('public/index.html', 'utf8');
   const js = fs.readFileSync('public/intelligence.js', 'utf8');
   const sw = fs.readFileSync('public/sw.js', 'utf8');
-  assert.ok(html.includes('id="intelGuard"') && html.includes('حارس جودة المدخلات') && html.includes('>v35<'));
+  assert.ok(html.includes('id="intelGuard"') && html.includes('حارس جودة المدخلات') && html.includes('>v36<'));
   assert.ok(js.includes('renderGuard()') && js.includes('guard: inputGuard(p)'));
-  assert.ok(sw.includes('tawwar-shell-v35') && html.includes('intelligence.js?v=v35'));
+  assert.ok(sw.includes('tawwar-shell-v36') && html.includes('intelligence.js?v=v36'));
   const memo = I.decisionMemo({ business: 'اختبار', guard: I.inputGuard({ ...sane, sellPrice: 100 }) });
   assert.ok(memo.includes('حارس جودة المدخلات') && memo.includes('كل بيعة تخسر'));
 });
