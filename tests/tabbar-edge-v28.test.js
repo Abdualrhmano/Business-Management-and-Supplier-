@@ -22,7 +22,7 @@ check('حشوة تبويب أضيق حتى تتسع الرئيسية والتس�
 check('محاذاة الاستقرار تعالج الطرفين وبلا استثناء موضع البداية', () => {
   assert.ok(!js.includes('if (max <= 4 || pos <= 4) return;'), 'no start exemption');
   assert.ok(js.includes('const br = bar.getBoundingClientRect(), L = br.left + 2, R = br.right - 2;'), 'both edges');
-  assert.ok(js.includes('if (!best || best.c >= nowCrossing) return;'), 'only improving moves');
+  assert.ok(js.includes('if (!best || best.score >= nowScore - 20) return;'), 'only clearly improving moves (v46 sliver cost)');
   assert.ok(js.includes('window.TawwarScheduleTabbarAlign = scheduleAlign;'), 'schedule exposed');
   assert.ok(js.includes('TawwarScheduleTabbarAlign'), 'route arrival aligns');
 });
@@ -35,7 +35,7 @@ check('«مفعلة» لا تلفّ وفراغات ذكاء القرار ممل�
   assert.ok(css.includes('.intel-grid>article:last-child{grid-column:1/-1}'), 'alerts span');
 });
 check('النسخة v28 والأصول المرقّمة وعامل الخدمة', () => {
-  assert.ok(html.includes('>v45<') && html.includes('platform.css?v=v45') && html.includes('platform.js?v=v45'));
-  assert.ok(sw.includes('tawwar-shell-v45'));
+  assert.ok(html.includes('>v46<') && html.includes('platform.css?v=v46') && html.includes('platform.js?v=v46'));
+  assert.ok(sw.includes('tawwar-shell-v46'));
 });
 console.log('tabbar-edge v28: ' + passed + '/' + passed + ' ناجح');

@@ -855,7 +855,7 @@
     function ensureSim() {
       if (simReady) return Promise.resolve(true);
       if (!simLoading) simLoading = new Promise(resolve => {
-        const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v45';
+        const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v46';
         sc.onload = () => { simReady = typeof SimEngine !== 'undefined'; resolve(simReady); };
         sc.onerror = () => { simLoading = null; resolve(false); };
         document.head.appendChild(sc);
@@ -1030,7 +1030,7 @@
         }
       };
       try {
-        if (!worker) worker = new Worker('sim-worker.js?v=v45');
+        if (!worker) worker = new Worker('sim-worker.js?v=v46');
         worker.onmessage = e => {
           const msg = e.data || {};
           if (msg.type === 'progress') onProgress(msg);
@@ -1367,47 +1367,126 @@
     if (bar.style) bar.style.scrollBehavior = '';
   }
   const wrap = bar.closest('.tabbar-wrap');
+  // v46: شظية التبويب العابر للحافة عند الوصول لا تُقرأ مقصوصة منتصف الكلمة.
+  // موضع بلا أي عابر مستحيل هندسيًا عند عروض مثل 1024 (مجموع الرئيسية..الأدوات
+  // أعرض من الشريط)، فالحل مزدوج: إزاحة وصول صغيرة تقلّل الشظايا، وتدرّج وصول
+  // بعرض الشظية نفسها يخفيها تمامًا خلفه حتى يلمس المستخدم الشريط بنفسه
+  // (عندها يعود التدرّج الناعم 28px المعتاد أثناء تمريره/سحبه).
+  function sliverCost(s) {
+    if (s <= 0) return 0;
+    if (s <= 16) return s * 0.6;                    // شظية صغيرة يخفيها التدرّج بسهولة
+    if (s <= 64) return 10 + (s - 16) * 2.2;        // منتصف كلمة: الأسوأ بصريًا
+    return Math.max(45, 115 - (s - 64) * 0.7);      // أغلب التبويب ظاهر ومقروء
+  }
+  function edgeSlivers(rects, L, R, shift) {
+    let start = 0, end = 0; // start = حافة البداية (يمين RTL)، end = حافة النهاية (يسار)
+    rects.forEach(x => {
+      const l = x.r.left + shift, r = x.r.right + shift;
+      if (r > L + 1 && l < R - 1) {
+        if (l < L - 1) end = Math.max(end, r - L);
+        if (r > R + 1) start = Math.max(start, R - l);
+      }
+    });
+    return { start, end };
+  }
   function update() {
     const max = bar.scrollWidth - bar.clientWidth;
-    if (max <= 4) { prev.hidden = true; next.hidden = true; if (wrap) wrap.classList.remove('can-scroll-start', 'can-scroll-end'); return; }
+    if (max <= 4) {
+      prev.hidden = true; next.hidden = true;
+      if (wrap) {
+        wrap.classList.remove('can-scroll-start', 'can-scroll-end');
+        wrap.style.setProperty('--tab-fade-start-w', '0px');
+        wrap.style.setProperty('--tab-fade-end-w', '0px');
+        wrap.dataset.tabFadeStart = '0'; wrap.dataset.tabFadeEnd = '0';
+      }
+      return;
+    }
     const pos = negativeModel ? Math.abs(bar.scrollLeft) : max - bar.scrollLeft;
     prev.hidden = pos <= 4;
     next.hidden = pos >= max - 4;
-    // تدرّج طرفي اتجاهي فقط: يظهر في الجهة التي يوجد تمرير نحوها فعلًا
-    if (wrap) { wrap.classList.toggle('can-scroll-start', !prev.hidden); wrap.classList.toggle('can-scroll-end', !next.hidden); }
+    if (wrap) {
+      const br = bar.getBoundingClientRect();
+      const s = edgeSlivers(tabs().map(a => ({ a, r: a.getBoundingClientRect() })), br.left, br.right, 0);
+      const setFade = (side, sliver) => {
+        // العرض = الشظية + فجوة التبويبات: التدرّج يغطي الشظية وينتهي عند
+        // التبويب الكامل المجاور فلا يبهت نصه، وسقفه 72px للشظايا الكبيرة
+        // المقروءة أصلًا فيذوب طرفها بدل قصّ حاد.
+        const w = sliver > 1 ? Math.min(sliver + 6, 72) : 0;
+        wrap.style.setProperty('--tab-fade-' + side + '-w', w.toFixed(1) + 'px');
+        wrap.style.setProperty('--tab-fade-' + side + '-stop', sliver > 64 ? '45%' : '85%');
+        wrap.dataset[side === 'start' ? 'tabFadeStart' : 'tabFadeEnd'] = String(Math.round(sliver));
+      };
+      setFade('start', s.start); setFade('end', s.end);
+      // تدرّج طرفي اتجاهي فقط: يظهر حيث يوجد تمرير أو تبويب عابر فعلًا
+      wrap.classList.toggle('can-scroll-start', !prev.hidden || s.start > 1);
+      wrap.classList.toggle('can-scroll-end', !next.hidden || s.end > 1);
+    }
   }
+  // لمس المستخدم للشريط بنفسه ينهي حالة الوصول: تدرّج ناعم معتاد أثناء تمريره
+  if (wrap) ['pointerdown', 'wheel', 'touchstart', 'focusin'].forEach(ev =>
+    wrap.addEventListener(ev, () => wrap.classList.remove('tabbar-arrival-fade'), { passive: true }));
   // محاذاة حدّ أقصى اليسار عند استقرار التمرير: لا شظية تبويب مقصوصة تحت الزر/التدرّج.
   // التبويب العابر لحدّ منطقة الزر يُدفع لأقرب حدّ كامل (يظهر كاملًا أو يختفي كاملًا)،
   // والنشط يظهر كاملًا دائمًا. عند موضع البداية لا محاذاة (الجزئي إشارة تمرير مقصودة
   // يحجبها التدرّج الاتجاهي) حتى لا نقاتل موضع البداية.
   let alignTimer = 0, aligning = false;
-  // وصول وجهة (v32): إن أمكن إظهار «الرئيسية» و«التسجيل» والنشط كاملة معًا
-  // عند هذا العرض فانتقل لأقرب موضع يحققها فورًا، مهما كان مسار الوصول.
-  // السبب المثبت: الوصول للتسعير من «ملفي» يترك الشريط مزاحًا (موضع 291)
+  // وصول وجهة (v32+v46): إن أمكن إظهار «الرئيسية» و«التسجيل» والنشط كاملة
+  // معًا عند هذا العرض فالموضع داخل مداها حتمًا (v32)، وإلا فالنشط كاملًا.
+  // داخل المدى الممكن نختار إزاحة قريبة من الطبيعية تقلّل شظايا الحافتين
+  // (v46: بياناتي عند 1024 كانت تترك «التسعير» شظية 37px تُقرأ «عير» ملاصقة
+  // للسهم)، وما بقي من شظية يخفيه تدرّج الوصول بعرضها. مهما كان مسار الوصول.
+  // سبب v32 المثبت: الوصول للتسعير من «ملفي» يترك الشريط مزاحًا (موضع 291)
   // والتسعير ظاهر أصلًا فلا يتحرك scrollTabFully وتبقى الرئيسية خارجة يمينًا.
   function tabbarArrival(activeEl) {
     const max = bar.scrollWidth - bar.clientWidth;
-    if (max <= 4 || !activeEl) return;
+    if (max <= 4 || !activeEl) {
+      if (wrap) wrap.classList.remove('tabbar-arrival-fade');
+      update(); return;
+    }
     const pos = negativeModel ? Math.abs(bar.scrollLeft) : max - bar.scrollLeft;
     const br = bar.getBoundingClientRect(), L = br.left + 2, R = br.right - 2;
-    const required = ['home', 'weekly'].map(id => bar.querySelector('a[data-tab="' + id + '"]'))
-      .concat([activeEl]).filter(Boolean);
-    let lo = -pos, hi = max - pos; // حدود إزاحة المحتوى داخل مدى التمرير
-    required.forEach(a => {
-      const r = a.getBoundingClientRect();
-      lo = Math.max(lo, L - r.left);
-      hi = Math.min(hi, R - r.right);
-    });
-    if (lo > hi) { // يستحيل جمعها عند هذا العرض: النشط كاملًا كالسابق
+    const rects = tabs().map(a => ({ a, r: a.getBoundingClientRect() }));
+    const activeRect = rects.find(x => x.a === activeEl) || { r: activeEl.getBoundingClientRect() };
+    let lo = Math.max(-pos, L - activeRect.r.left);
+    let hi = Math.min(max - pos, R - activeRect.r.right);
+    if (lo > hi) { // النشط أعرض من الشريط: كاملًا قدر الإمكان كالسابق
+      if (wrap) wrap.classList.add('tabbar-arrival-fade');
       if (window.TawwarScrollTabFully) window.TawwarScrollTabFully(activeEl);
-      return;
+      update(); return;
     }
-    const shift = (lo + hi) / 2; // منتصف المدى المحقق: هامش متوازن عند الحافتين
-    if (Math.abs(shift) < 1) { update(); return; }
-    const nextPos = Math.min(max, Math.max(0, pos + shift));
-    if (bar.style) bar.style.scrollBehavior = 'auto';
-    bar.scrollLeft = negativeModel ? -nextPos : max - nextPos;
-    if (bar.style) bar.style.scrollBehavior = '';
+    let vlo = lo, vhi = hi, v32 = false;
+    ['home', 'weekly'].forEach(id => {
+      const x = rects.find(t => t.a.dataset.tab === id);
+      if (x) { vlo = Math.max(vlo, L - x.r.left); vhi = Math.min(vhi, R - x.r.right); }
+    });
+    if (vlo <= vhi) { lo = vlo; hi = vhi; v32 = true; }
+    const ar = activeRect.r;
+    let natural = 0; // إزاحة scrollTabFully الطبيعية بهامش 14
+    if (ar.left < br.left + 14) natural = (br.left + 14) - ar.left;
+    else if (ar.right > br.right - 14) natural = (br.right - 14) - ar.right;
+    natural = Math.min(hi, Math.max(lo, natural));
+    // النشط كان ظاهرًا (نقرة تبويب): لا نبعد عنه؛ وإلا فالطبيعية هي المرجع
+    // ووزن المسافة أخف لأن موضع الشريط قبل الوصول غير مرئي للمستخدم أصلًا
+    const visible = ar.right > br.left && ar.left < br.right;
+    const reference = visible ? 0 : natural;
+    const distWeight = visible ? 0.8 : 0.25;
+    const mid = (lo + hi) / 2;
+    const from = Math.ceil(Math.max(lo, natural - 96));
+    const to = Math.floor(Math.min(hi, natural + 96));
+    let bestShift = natural, bestScore = Infinity;
+    for (let shift = from; shift <= to; shift++) {
+      const s = edgeSlivers(rects, br.left, br.right, shift);
+      let score = sliverCost(s.start) + sliverCost(s.end) + Math.abs(shift - reference) * distWeight;
+      if (v32) score += Math.abs(shift - mid) * 0.03; // هامش متوازن عند الحافتين
+      if (score < bestScore) { bestScore = score; bestShift = shift; }
+    }
+    if (wrap) wrap.classList.add('tabbar-arrival-fade');
+    const nextPos = Math.min(max, Math.max(0, pos + bestShift));
+    if (Math.abs(nextPos - pos) >= 1) {
+      if (bar.style) bar.style.scrollBehavior = 'auto';
+      bar.scrollLeft = negativeModel ? -nextPos : max - nextPos;
+      if (bar.style) bar.style.scrollBehavior = '';
+    }
     update();
   }
   window.TawwarTabbarArrival = tabbarArrival;
@@ -1424,12 +1503,11 @@
     // بالتدرّج إشارةَ تمرير، وغير مغطى بسهم أبدًا).
     const br = bar.getBoundingClientRect(), L = br.left + 2, R = br.right - 2;
     const rects = tabs().map(a => ({ a, r: a.getBoundingClientRect() }));
-    const crossing = shift => rects.filter(x => {
-      const l = x.r.left + shift, r = x.r.right + shift;
-      return r > L + 1 && l < R - 1 && (l < L - 1 || r > R + 1);
-    }).length;
-    const nowCrossing = crossing(0);
-    if (!nowCrossing) return;
+    // v46: الحكم بكلفة الشظايا لا بعدد العابرين فقط، ولا نتحرك إلا بتحسّن
+    // واضح (>20) فلا تنقض المحاذاة موضع وصول محسوبًا ولا تقاتل سحب المستخدم.
+    const nowSlivers = edgeSlivers(rects, br.left, br.right, 0);
+    const nowScore = sliverCost(nowSlivers.start) + sliverCost(nowSlivers.end);
+    if (nowScore <= 0) return;
     const candidates = new Set();
     rects.forEach(x => {
       // مرشحو الإزاحة من التبويب العابر للحافة فقط، لا من كل ظاهر،
@@ -1454,11 +1532,11 @@
       if (nextPos < -2 || nextPos > max + 2) return;
       if (active && (active.r.left + shift < L - 1 || active.r.right + shift > R + 1)) return;
       if (protectedFull.some(x => x.r.left + shift < L - 1 || x.r.right + shift > R + 1)) return;
-      const c = crossing(shift);
-      if (!best || c < best.c || (c === best.c && Math.abs(shift) < Math.abs(best.shift)))
-        best = { shift, c };
+      const s = edgeSlivers(rects, br.left, br.right, shift);
+      const score = sliverCost(s.start) + sliverCost(s.end) + Math.abs(shift) * 0.6;
+      if (!best || score < best.score) best = { shift, score };
     });
-    if (!best || best.c >= nowCrossing) return;
+    if (!best || best.score >= nowScore - 20) return;
     aligning = true;
     bar.scrollBy({ left: -best.shift, behavior: reducedMotion ? 'auto' : 'smooth' });
     // إعادة جدولة بعد الاستقرار: المحاذاة القديمة كانت تُحسب أثناء حركة
@@ -1475,7 +1553,18 @@
   prev.addEventListener('click', () => { stopMomentum(); bar.scrollBy({ left: 260, behavior: 'smooth' }); });
   next.addEventListener('click', () => { stopMomentum(); bar.scrollBy({ left: -260, behavior: 'smooth' }); });
   bar.addEventListener('scroll', () => { update(); if (!aligning) scheduleAlign(); }, { passive: true });
-  window.addEventListener('resize', update);
+  let resizeTimer = 0;
+  window.addEventListener('resize', () => {
+    update();
+    // تغيير العرض أثناء حالة الوصول: أعد حساب موضع الوصول للعرض الجديد
+    if (wrap && wrap.classList.contains('tabbar-arrival-fade')) {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        const a = bar.querySelector('a.active');
+        if (a) tabbarArrival(a);
+      }, 150);
+    }
+  });
   window.TawwarTabbarScroll = update;
   update();
   const activeTab = bar.querySelector('a.active');
@@ -1706,7 +1795,7 @@
         if(!hadController || sessionStorage.getItem('tawwar-sw-reloaded')) return;
         sessionStorage.setItem('tawwar-sw-reloaded','1'); location.reload();
       });
-      navigator.serviceWorker.register('sw.js?v=v45',{updateViaCache:'none'}).then(reg=>{
+      navigator.serviceWorker.register('sw.js?v=v46',{updateViaCache:'none'}).then(reg=>{
         reg.update().catch(()=>{});
         reg.addEventListener('updatefound',()=>{ const sw=reg.installing; if(!sw) return;
           sw.addEventListener('statechange',()=>{ if(sw.state==='installed' && navigator.serviceWorker.controller){
@@ -2141,14 +2230,14 @@
   function loadScriptOnce(src){ if(!lazyLibs[src])lazyLibs[src]=new Promise((res,rej)=>{
     const sc=document.createElement('script'); sc.src=src; sc.onload=()=>res(true); sc.onerror=()=>rej(new Error('تعذر تحميل مكتبة القراءة — تحتاج اتصالًا أول مرة فقط، أو الصق النص/CSV بدلًا من ذلك')); document.head.appendChild(sc); }); return lazyLibs[src]; }
   async function xlsxToCsvText(file){
-    await loadScriptOnce('vendor/xlsx.full.min.js?v=v45');
+    await loadScriptOnce('vendor/xlsx.full.min.js?v=v46');
     const wb=XLSX.read(await file.arrayBuffer(),{type:'array'});
     const ws=wb.Sheets[wb.SheetNames[0]];
     return XLSX.utils.sheet_to_csv(ws);
   }
   async function pdfToText(file){
-    await loadScriptOnce('vendor/pdf.min.js?v=v45');
-    pdfjsLib.GlobalWorkerOptions.workerSrc='vendor/pdf.worker.min.js?v=v45';
+    await loadScriptOnce('vendor/pdf.min.js?v=v46');
+    pdfjsLib.GlobalWorkerOptions.workerSrc='vendor/pdf.worker.min.js?v=v46';
     const doc=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;
     let out='';
     for(let i=1;i<=Math.min(doc.numPages,10);i++){ const page=await doc.getPage(i);
@@ -2689,7 +2778,7 @@
   function ensureSim() {
     if (simReady) return Promise.resolve(true);
     return new Promise(resolve => {
-      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v45';
+      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v46';
       sc.onload = () => { simReady = typeof SimEngine !== 'undefined'; resolve(simReady); };
       sc.onerror = () => resolve(false);
       document.head.appendChild(sc);
@@ -2932,7 +3021,7 @@
     if (loaded || location.hash !== '#/intelligence') return;
     loaded = true;
     const sc = document.createElement('script');
-    sc.src = 'intelligence.js?v=v45';
+    sc.src = 'intelligence.js?v=v46';
     sc.onerror = () => { loaded = false; const st = document.querySelector('#intelStatus');
       if (st) st.textContent = 'تعذّر تحميل ذكاء القرار — حدّث الصفحة وحاول مجددًا.'; };
     document.head.appendChild(sc);

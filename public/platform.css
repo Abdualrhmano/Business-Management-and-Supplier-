@@ -1752,3 +1752,24 @@ html[data-a11y-font="125"] .msg-chip,html[data-a11y-font="150"] .msg-chip{white-
 @media(min-width:360px) and (max-width:640px){
   .header-actions .icon-btn,.header-actions .a11y-header-btn{width:44px;height:44px;min-width:44px;min-height:44px}
 }
+
+/* ===== v46: عيبا فحص جهاز v45 =====
+   (1) تبويب «التسعير» عند حافة الشريط في بياناتي (1024) ظهر «عير» مقصوصًا
+   ملاصقًا لزر السهم: شظية 37px والتدرّج الناعم 28px لا يخفيها. موضع بلا
+   عابر مستحيل عند هذا العرض، فعند الوصول فقط يصير التدرّج بعرض الشظية
+   نفسها (متغير يضبطه JS من القياس الفعلي، سقفه 72px) معتمًا حتى 85%
+   فيخفي الشظية تمامًا وينتهي عند التبويب الكامل المجاور فلا يبهت نصه؛
+   ولمس المستخدم للشريط يعيد التدرّج الناعم المعتاد أثناء تمريره/سحبه.
+   (2) شريطا شرح لوحة سهولة الاستخدام كانا صندوقين متقطعي الحدود بعرض
+   اللوحة (742/716px) ونصهما 426/165px عند الطرف الأيمن فيبدوان فارغين؛
+   صار الصندوق بقدر نصه. */
+:root{--tabbar-fade:#0a1230}
+html[data-theme="light"]{--tabbar-fade:#f7faff}
+html[data-a11y-contrast="high"]{--tabbar-fade:#000}
+html[data-theme="light"][data-a11y-contrast="high"]{--tabbar-fade:#fff}
+.tabbar-wrap.tabbar-arrival-fade::before{width:var(--tab-fade-start-w,28px);background:linear-gradient(to left,var(--tabbar-fade) 0 var(--tab-fade-start-stop,85%),transparent 100%)}
+.tabbar-wrap.tabbar-arrival-fade::after{width:var(--tab-fade-end-w,28px);background:linear-gradient(to right,var(--tabbar-fade) 0 var(--tab-fade-end-stop,85%),transparent 100%)}
+.a11y-dialog .note{width:fit-content;max-width:100%}
+/* الشريط عنصر شبكة بـz-index:30 فكان التدرّج (z:2) تحته لا يغطي نصًا؛
+   فوقه الآن، والسهمان في ممرّين خارج منطقة التدرّج فلا يغطيهما. */
+.tabbar-wrap::before,.tabbar-wrap::after{z-index:31}

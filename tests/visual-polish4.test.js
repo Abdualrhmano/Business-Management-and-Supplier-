@@ -14,7 +14,7 @@ check('1 تبويب أقصى اليسار: تدرّج اتجاهي أضيق وح
   assert.ok(tail.includes('.tabbar-wrap.can-scroll-start::before{opacity:1}'));
   assert.ok(tail.includes('.tabbar-wrap.can-scroll-end::after{opacity:1}'));
   assert.ok(js.includes('function alignTabbarEdge()') && js.includes('window.TawwarAlignTabbarEdge'));
-  assert.ok(js.includes("wrap.classList.toggle('can-scroll-end', !next.hidden)"));
+  assert.ok(js.includes("wrap.classList.toggle('can-scroll-end', !next.hidden || s.end > 1)"), 'v46: fade also when edge tab crosses at max scroll');
   assert.ok(js.includes("bar.style.scrollBehavior = 'auto'"), 'كشف نموذج RTL بلا نعومة');
   return 'تدرّج 40px اتجاهي + align عند الاستقرار';
 });
@@ -27,9 +27,9 @@ check('3 فراغ يسار المزيج: آخر فردي يمتد بعرض ال�
   return 'mixFocus بعرض الصف';
 });
 check('ختم v20 وكسر كاش', () => {
-  assert.ok(html.includes('>v45<') && html.includes('إصدار v45') && html.includes('platform.css?v=v45') && html.includes('platform.js?v=v45'));
-  assert.ok(sw.includes('tawwar-shell-v45'));
-  assert.ok(js.includes("register('sw.js?v=v45'"));
+  assert.ok(html.includes('>v46<') && html.includes('إصدار v46') && html.includes('platform.css?v=v46') && html.includes('platform.js?v=v46'));
+  assert.ok(sw.includes('tawwar-shell-v46'));
+  assert.ok(js.includes("register('sw.js?v=v46'"));
   return 'v20';
 });
 console.log('visual-polish4: ' + passed + '/' + passed + ' ناجح');
