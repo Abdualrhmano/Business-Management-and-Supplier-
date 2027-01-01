@@ -91,9 +91,9 @@ check('11 معاينة الرسائل على قدر محتواها', () => {
   assert.ok(html.includes('msg-preview-panel'));
 });
 
-check('إصدار v74 أختام وكسر كاش وعامل خدمة', () => {
-  assert.ok(html.includes('>v74<') && html.includes('إصدار v74') && html.includes('محسّن v74'));
-  assert.ok(fs.readFileSync('public/sw.js', 'utf8').includes('qarari-shell-v74'));
+check('إصدار v75 أختام وكسر كاش وعامل خدمة', () => {
+  assert.ok(html.includes('>v75<') && html.includes('إصدار v75') && html.includes('محسّن v75'));
+  assert.ok(fs.readFileSync('public/sw.js', 'utf8').includes('qarari-shell-v75'));
   assert.ok(!html.includes('?v=v30'));
 });
 

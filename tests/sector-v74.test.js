@@ -1,16 +1,16 @@
-// v74: full English interface + beginner start + use-readiness
+// v75: full English interface + beginner start + use-readiness
 const assert = require('assert');
 const fs = require('fs');
 const read = p => fs.readFileSync(p, 'utf8');
 let passed = 0;
 function check(name, fn) { fn(); passed++; console.log('✓ ' + name); }
 
-check('v74 stamps, cache, service worker, i18n loaded everywhere', () => {
+check('v75 stamps, cache, service worker, i18n loaded everywhere', () => {
   const html = read('public/index.html'), sw = read('public/sw.js');
-  assert.ok(html.includes('>v74<') && html.includes('إصدار v74') && html.includes('محسّن v74'));
-  assert.ok(sw.includes('qarari-shell-v74') && sw.includes('i18n-en.js?v=v74'));
+  assert.ok(html.includes('>v75<') && html.includes('إصدار v75') && html.includes('محسّن v75'));
+  assert.ok(sw.includes('qarari-shell-v75') && sw.includes('i18n-en.js?v=v75'));
   for (const f of ['index.html','shop.html','guide.html','landing.html','privacy.html','terms.html','pricing-guide.html','project-report-guide.html','whatsapp-messages-guide.html'])
-    assert.ok(read('public/' + f).includes('i18n-en.js?v=v74'), f);
+    assert.ok(read('public/' + f).includes('i18n-en.js?v=v75'), f);
 });
 
 check('English dictionary covers extracted segments, no Arabic values', () => {
@@ -43,7 +43,7 @@ check('beginner start: 3 steps, example saves nothing, glossary', () => {
   assert.ok(html.includes('Words we use, in plain English'));
   assert.ok(html.includes('Break-even price') && html.includes('Negative-cash risk'));
   assert.ok(js.includes("querySelector('#beginnerExampleBtn')"));
-  const toggle = js.slice(js.indexOf('beginner example toggle'));
+  const toggle = js.slice(js.indexOf('beginner example toggle'), js.indexOf('v75 admin/owner view'));
   assert.ok(!toggle.includes('localStorage'), 'example toggle must not write storage');
   assert.ok(css.includes('.beginner-steps'));
 });
@@ -65,4 +65,4 @@ check('manifest English LTR, PWA fields present', () => {
   assert.ok(!/[\u0600-\u06FF]/.test(JSON.stringify(m)));
 });
 
-console.log('sector-v74 checks:', passed);
+console.log('sector-v75 checks:', passed);

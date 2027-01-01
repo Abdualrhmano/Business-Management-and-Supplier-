@@ -14,7 +14,7 @@ function ratio(a, b) { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.
 check('1 فراغ أسفل بطاقة 13: الرئيسية بلا حشوة وجهة فارغة قبل الأدلة', () => {
   assert.ok(tail.includes('main:has(>#home:not([hidden])) .app-shell{padding-bottom:6px}'));
   assert.ok(tail.includes('main:has(>#home:not([hidden])) .seo-links{padding-top:10px}'));
-  assert.ok(tail.includes('.seo-links::before{content:"أدلة المنصة"'));
+  assert.ok(tail.includes('.seo-links::before{content:"Platform guides"'));
   assert.ok(tail.includes('.task-grid{margin-top:26px}'));
   return 'حشوة 56→6 وأدلة 18→10 + عنوان أدلة';
 });
@@ -49,9 +49,9 @@ check('6 تباين محسوب فوق 4.5 فاتح وداكن', () => {
   return rs.map(r => r.toFixed(1)).join('/');
 });
 check('ختم v23 وكسر كاش', () => {
-  assert.ok(html.includes('>v74<') && html.includes('إصدار v74') && html.includes('platform.css?v=v74') && html.includes('platform.js?v=v74'));
-  assert.ok(sw.includes('qarari-shell-v74'));
-  assert.ok(js.includes("register('sw.js?v=v74'"));
+  assert.ok(html.includes('>v75<') && html.includes('إصدار v75') && html.includes('platform.css?v=v75') && html.includes('platform.js?v=v75'));
+  assert.ok(sw.includes('qarari-shell-v75'));
+  assert.ok(js.includes("register('sw.js?v=v75'"));
   assert.ok(!html.includes('v22') && !sw.includes('v22'));
   return 'v23';
 });

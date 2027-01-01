@@ -17,7 +17,7 @@ function ratio(a, b) { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.
 check('1 بطاقات أدوات: أيقونة مبلطة وسهم فتح وصف أخير متوازن', () => {
   assert.ok(tail.includes('.tool-grid{grid-template-columns:repeat(4,minmax(0,1fr))'));
   assert.ok(tail.includes('.tool .ic{display:grid;place-items:center;width:44px;height:44px'));
-  assert.ok(tail.includes('.tool::after{content:"افتح ←"'));
+  assert.ok(tail.includes('.tool::after{content:"Open'));
   assert.ok(tail.includes('grid-column:span 2'));
   return '4 أعمدة + أيقونة 44px';
 });
@@ -50,9 +50,9 @@ check('تباين فوق 4.5 فاتح وداكن', () => {
   return rs.map(r => r.toFixed(1)).join('/');
 });
 check('ختم v23 وكسر كاش', () => {
-  assert.ok(html.includes('>v74<') && html.includes('إصدار v74') && html.includes('platform.css?v=v74') && html.includes('platform.js?v=v74'));
-  assert.ok(sw.includes('qarari-shell-v74'));
-  assert.ok(js.includes("register('sw.js?v=v74'"));
+  assert.ok(html.includes('>v75<') && html.includes('إصدار v75') && html.includes('platform.css?v=v75') && html.includes('platform.js?v=v75'));
+  assert.ok(sw.includes('qarari-shell-v75'));
+  assert.ok(js.includes("register('sw.js?v=v75'"));
   return 'v23';
 });
 console.log('visual-polish5: ' + passed + '/' + passed + ' ناجح');

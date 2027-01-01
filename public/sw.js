@@ -1,8 +1,8 @@
 // عامل خدمة «قراري»: هيكل فقط — شبكة أولًا حتى تظهر الدفعات الجديدة، وكاش بديل دون اتصال
-const CACHE = 'qarari-shell-v74';
+const CACHE = 'qarari-shell-v75';
 const SHELL = [
-  'index.html', 'i18n-en.js?v=v74', 'platform.css?v=v74', 'platform-core.js?v=v74', 'ai-config.js?v=v74', // محرك المحاكاة كسول: لا يدخل هيكل الفتح الأول
-  'platform.js?v=v74', 'decision-ops.js?v=v74', 'accessibility.js?v=v74', // ذكاء القرار كسول عند وجهته فقط
+  'index.html', 'i18n-en.js?v=v75', 'platform.css?v=v75', 'platform-core.js?v=v75', 'ai-config.js?v=v75', // محرك المحاكاة كسول: لا يدخل هيكل الفتح الأول
+  'platform.js?v=v75', 'decision-ops.js?v=v75', 'accessibility.js?v=v75', // ذكاء القرار كسول عند وجهته فقط
   'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png',
   'guide.html', 'privacy.html', 'terms.html', 'landing.html',
   'pricing-guide.html', 'project-report-guide.html', 'whatsapp-messages-guide.html'

@@ -856,7 +856,7 @@
     function ensureSim() {
       if (simReady) return Promise.resolve(true);
       if (!simLoading) simLoading = new Promise(resolve => {
-        const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v74';
+        const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v75';
         sc.onload = () => { simReady = typeof SimEngine !== 'undefined'; resolve(simReady); };
         sc.onerror = () => { simLoading = null; resolve(false); };
         document.head.appendChild(sc);
@@ -1031,7 +1031,7 @@
         }
       };
       try {
-        if (!worker) worker = new Worker('sim-worker.js?v=v74');
+        if (!worker) worker = new Worker('sim-worker.js?v=v75');
         worker.onmessage = e => {
           const msg = e.data || {};
           if (msg.type === 'progress') onProgress(msg);
@@ -1133,7 +1133,7 @@
 (function () {
   'use strict';
   const $ = s => document.querySelector(s);
-  const TITLES = { home: 'الرئيسية', report: 'تقرير المشروع الكامل', 'project-model': 'نموذج المشروع', pricing: 'حاسبة التسعير', messages: 'رسائل واتساب', week: 'خطة الأسبوع', weekly: 'التسجيل الأسبوعي', tools: 'أدوات التطوير', tool: 'أداة تطوير', profile: 'ملف نشاطي', model: 'إعدادات النموذج', advanced: 'متقدم وPro', data: 'بياناتي — استيراد وتصدير', decisions: 'لوحة قراراتي', trial: 'تجربة 5 دقائق', intelligence: 'ذكاء القرار' };
+  const TITLES = { home: 'الرئيسية', report: 'تقرير المشروع الكامل', 'project-model': 'نموذج المشروع', pricing: 'حاسبة التسعير', messages: 'رسائل واتساب', week: 'خطة الأسبوع', weekly: 'التسجيل الأسبوعي', tools: 'أدوات التطوير', tool: 'أداة تطوير', profile: 'ملف نشاطي', model: 'إعدادات النموذج', advanced: 'متقدم وPro', data: 'بياناتي — استيراد وتصدير', decisions: 'لوحة قراراتي', trial: 'تجربة 5 دقائق', intelligence: 'ذكاء القرار', admin: 'لوحة الأدمن' };
   const LEGACY = { '#pricing': '#/pricing', '#messages': '#/messages', '#week': '#/week', '#report': '#/report', '#otherTools': '#/tools', '#profile': '#/profile', '#advanced': '#/advanced', '#pro': '#/advanced' };
   function parseRoute() {
     let h = location.hash || '#/';
@@ -1359,7 +1359,9 @@
 
   // نموذج تمرير RTL: Chrome/Firefox سالب، Safari موجب متناقص؛ نكشفه مرة واحدة
   let negativeModel = true;
-  if (bar.scrollWidth > bar.clientWidth) {
+  const isLtr = () => !!(document.documentElement && document.documentElement.dir === 'ltr'); // v75: واجهة إنجليزية LTR
+  const posOf = max => isLtr() ? bar.scrollLeft : (negativeModel ? Math.abs(bar.scrollLeft) : max - bar.scrollLeft);
+  if (!isLtr() && bar.scrollWidth > bar.clientWidth) {
     // إيقاف النعومة أثناء الكشف: مع smooth لا يستقر scrollLeft فورًا فيُقرأ 0
     // فيُظن النموذج موجبًا ويختفي زر «التالي» خطأً (مثبت بمتصفح حقيقي v20)
     if (bar.style) bar.style.scrollBehavior = 'auto';
@@ -1403,7 +1405,7 @@
       }
       return;
     }
-    const pos = negativeModel ? Math.abs(bar.scrollLeft) : max - bar.scrollLeft;
+    const pos = posOf(max);
     prev.hidden = pos <= 4;
     next.hidden = pos >= max - 4;
     if (wrap) {
@@ -1418,7 +1420,7 @@
         wrap.style.setProperty('--tab-fade-' + side + '-stop', sliver > 64 ? '45%' : '85%');
         wrap.dataset[side === 'start' ? 'tabFadeStart' : 'tabFadeEnd'] = String(Math.round(sliver));
       };
-      setFade('start', s.start); setFade('end', s.end);
+      if (isLtr()) { setFade('start', s.end); setFade('end', s.start); } else { setFade('start', s.start); setFade('end', s.end); } // v75: بداية LTR يسار
       // تدرّج طرفي اتجاهي فقط: يظهر حيث يوجد تمرير أو تبويب عابر فعلًا
       wrap.classList.toggle('can-scroll-start', !prev.hidden || s.start > 1);
       wrap.classList.toggle('can-scroll-end', !next.hidden || s.end > 1);
@@ -1445,12 +1447,16 @@
       if (wrap) wrap.classList.remove('tabbar-arrival-fade');
       update(); return;
     }
-    const pos = negativeModel ? Math.abs(bar.scrollLeft) : max - bar.scrollLeft;
-    const br = bar.getBoundingClientRect(), L = br.left + 2, R = br.right - 2;
+    const pos = posOf(max);
+    const br = bar.getBoundingClientRect();
+    // v75: النشط بعيد عن حافتي التدرّج/الأسهم 48px حتى يُقرأ كاملًا بصريًا لا هندسيًا فقط
+    let L = br.left + 48, R = br.right - 48;
     const rects = tabs().map(a => ({ a, r: a.getBoundingClientRect() }));
     const activeRect = rects.find(x => x.a === activeEl) || { r: activeEl.getBoundingClientRect() };
-    let lo = Math.max(-pos, L - activeRect.r.left);
-    let hi = Math.min(max - pos, R - activeRect.r.right);
+    const shiftMin = isLtr() ? -(max - pos) : -pos, shiftMax = isLtr() ? pos : max - pos;
+    let lo = Math.max(shiftMin, L - activeRect.r.left);
+    let hi = Math.min(shiftMax, R - activeRect.r.right);
+    if (lo > hi) { L = br.left + 2; R = br.right - 2; lo = Math.max(shiftMin, L - activeRect.r.left); hi = Math.min(shiftMax, R - activeRect.r.right); }
     if (lo > hi) { // النشط أعرض من الشريط: كاملًا قدر الإمكان كالسابق
       if (wrap) wrap.classList.add('tabbar-arrival-fade');
       if (window.TawwarScrollTabFully) window.TawwarScrollTabFully(activeEl);
@@ -1464,8 +1470,8 @@
     if (vlo <= vhi) { lo = vlo; hi = vhi; v32 = true; }
     const ar = activeRect.r;
     let natural = 0; // إزاحة scrollTabFully الطبيعية بهامش 14
-    if (ar.left < br.left + 14) natural = (br.left + 14) - ar.left;
-    else if (ar.right > br.right - 14) natural = (br.right - 14) - ar.right;
+    if (ar.left < L) natural = L - ar.left;
+    else if (ar.right > R) natural = R - ar.right;
     natural = Math.min(hi, Math.max(lo, natural));
     // النشط كان ظاهرًا (نقرة تبويب): لا نبعد عنه؛ وإلا فالطبيعية هي المرجع
     // ووزن المسافة أخف لأن موضع الشريط قبل الوصول غير مرئي للمستخدم أصلًا
@@ -1483,10 +1489,10 @@
       if (score < bestScore) { bestScore = score; bestShift = shift; }
     }
     if (wrap) wrap.classList.add('tabbar-arrival-fade');
-    const nextPos = Math.min(max, Math.max(0, pos + bestShift));
+    const nextPos = Math.min(max, Math.max(0, pos + (isLtr() ? -bestShift : bestShift))); // v75: إزاحة المحتوى يمينًا تنقص scrollLeft في LTR وتزيد pos في RTL
     if (Math.abs(nextPos - pos) >= 1) {
       if (bar.style) bar.style.scrollBehavior = 'auto';
-      bar.scrollLeft = negativeModel ? -nextPos : max - nextPos;
+      bar.scrollLeft = isLtr() ? nextPos : (negativeModel ? -nextPos : max - nextPos);
       if (bar.style) bar.style.scrollBehavior = '';
     }
     update();
@@ -1496,7 +1502,7 @@
     if (drag || momentumRaf || aligning) return;
     const max = bar.scrollWidth - bar.clientWidth;
     if (max <= 4) return;
-    const pos = negativeModel ? Math.abs(bar.scrollLeft) : max - bar.scrollLeft;
+    const pos = posOf(max);
     // v28: الطرفان معًا وبلا استثناء موضع البداية (كان «التسجيل» مقصوصًا عند
     // pos=0 في كل وصول). الأسهم في ممرات خارج الشريط فالحدّ هو حافة الشريط
     // نفسها. لا نتحرك إلا بإزاحة تُقلّل عدد التبويبات العابرة للحافتين فعلًا
@@ -1530,7 +1536,7 @@
     let best = null;
     candidates.forEach(shift => {
       if (!shift) return;
-      const nextPos = pos + shift; // إزاحة المحتوى يمينًا = تقدّم نحو النهاية في RTL
+      const nextPos = pos + (isLtr() ? -shift : shift); // إزاحة المحتوى يمينًا: LTR تنقص الموضع وRTL تزيده
       if (nextPos < -2 || nextPos > max + 2) return;
       if (active && (active.r.left + shift < L - 1 || active.r.right + shift > R + 1)) return;
       if (protectedFull.some(x => x.r.left + shift < L - 1 || x.r.right + shift > R + 1)) return;
@@ -1552,8 +1558,8 @@
   window.TawwarAlignTabbarEdge = alignTabbarEdge;
   window.TawwarScheduleTabbarAlign = scheduleAlign;
   // نحو النهاية في RTL دائمًا دلتا سالبة في النموذجين
-  prev.addEventListener('click', () => { stopMomentum(); bar.scrollBy({ left: 260, behavior: 'smooth' }); });
-  next.addEventListener('click', () => { stopMomentum(); bar.scrollBy({ left: -260, behavior: 'smooth' }); });
+  prev.addEventListener('click', () => { stopMomentum(); bar.scrollBy({ left: isLtr() ? -260 : 260, behavior: 'smooth' }); });
+  next.addEventListener('click', () => { stopMomentum(); bar.scrollBy({ left: isLtr() ? 260 : -260, behavior: 'smooth' }); });
   bar.addEventListener('scroll', () => { update(); if (!aligning) scheduleAlign(); }, { passive: true });
   let resizeTimer = 0;
   window.addEventListener('resize', () => {
@@ -1704,7 +1710,7 @@
     e.preventDefault();
     stopMomentum();
     const delta = horizontal ? e.deltaX : e.deltaY;
-    bar.scrollLeft -= delta * (e.deltaMode === 1 ? 16 : 1);
+    bar.scrollLeft += (isLtr() ? 1 : -1) * delta * (e.deltaMode === 1 ? 16 : 1);
   }, { passive: false });
 
   // أسهم لوحة المفاتيح بين التبويبات (RTL: اليسار = التالي بصريًا)
@@ -1714,8 +1720,9 @@
     const i = list.indexOf(current);
     if (i < 0) return;
     let j = null;
-    if (e.key === 'ArrowLeft') j = Math.min(list.length - 1, i + 1);
-    else if (e.key === 'ArrowRight') j = Math.max(0, i - 1);
+    const fwd = (document.documentElement && document.documentElement.dir === 'ltr') ? 'ArrowRight' : 'ArrowLeft';
+    if (e.key === fwd) j = Math.min(list.length - 1, i + 1);
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') j = Math.max(0, i - 1);
     else if (e.key === 'Home') j = 0;
     else if (e.key === 'End') j = list.length - 1;
     if (j == null) return;
@@ -1797,7 +1804,7 @@
         if(!hadController || sessionStorage.getItem('tawwar-sw-reloaded')) return;
         sessionStorage.setItem('tawwar-sw-reloaded','1'); location.reload();
       });
-      navigator.serviceWorker.register('sw.js?v=v74',{updateViaCache:'none'}).then(reg=>{
+      navigator.serviceWorker.register('sw.js?v=v75',{updateViaCache:'none'}).then(reg=>{
         reg.update().catch(()=>{});
         reg.addEventListener('updatefound',()=>{ const sw=reg.installing; if(!sw) return;
           sw.addEventListener('statechange',()=>{ if(sw.state==='installed' && navigator.serviceWorker.controller){
@@ -2232,14 +2239,14 @@
   function loadScriptOnce(src){ if(!lazyLibs[src])lazyLibs[src]=new Promise((res,rej)=>{
     const sc=document.createElement('script'); sc.src=src; sc.onload=()=>res(true); sc.onerror=()=>rej(new Error('تعذر تحميل مكتبة القراءة — تحتاج اتصالًا أول مرة فقط، أو الصق النص/CSV بدلًا من ذلك')); document.head.appendChild(sc); }); return lazyLibs[src]; }
   async function xlsxToCsvText(file){
-    await loadScriptOnce('vendor/xlsx.full.min.js?v=v74');
+    await loadScriptOnce('vendor/xlsx.full.min.js?v=v75');
     const wb=XLSX.read(await file.arrayBuffer(),{type:'array'});
     const ws=wb.Sheets[wb.SheetNames[0]];
     return XLSX.utils.sheet_to_csv(ws);
   }
   async function pdfToText(file){
-    await loadScriptOnce('vendor/pdf.min.js?v=v74');
-    pdfjsLib.GlobalWorkerOptions.workerSrc='vendor/pdf.worker.min.js?v=v74';
+    await loadScriptOnce('vendor/pdf.min.js?v=v75');
+    pdfjsLib.GlobalWorkerOptions.workerSrc='vendor/pdf.worker.min.js?v=v75';
     const doc=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;
     let out='';
     for(let i=1;i<=Math.min(doc.numPages,10);i++){ const page=await doc.getPage(i);
@@ -2825,7 +2832,7 @@
   function ensureSim() {
     if (simReady) return Promise.resolve(true);
     return new Promise(resolve => {
-      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v74';
+      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v75';
       sc.onload = () => { simReady = typeof SimEngine !== 'undefined'; resolve(simReady); };
       sc.onerror = () => resolve(false);
       document.head.appendChild(sc);
@@ -3068,7 +3075,7 @@
     if (loaded || location.hash !== '#/intelligence') return;
     loaded = true;
     const sc = document.createElement('script');
-    sc.src = 'intelligence.js?v=v74';
+    sc.src = 'intelligence.js?v=v75';
     sc.onerror = () => { loaded = false; const st = document.querySelector('#intelStatus');
       if (st) st.textContent = 'تعذّر تحميل ذكاء القرار — حدّث الصفحة وحاول مجددًا.'; };
     document.head.appendChild(sc);
@@ -3077,7 +3084,7 @@
   loadIntel();
 })();
 
-// v74 beginner example toggle: example only, never writes saved data
+// v75 beginner example toggle: example only, never writes saved data
 (function () {
   'use strict';
   var btn = document.querySelector('#beginnerExampleBtn');
@@ -3089,4 +3096,62 @@
     btn.setAttribute('aria-expanded', String(open));
     btn.textContent = open ? 'Hide example numbers' : 'Show example numbers (nothing is saved)';
   });
+})();
+
+// v75 admin/owner view: real local details only; never shows secret values, never writes data
+(function () {
+  'use strict';
+  var body = document.querySelector('#adminBody');
+  if (!body) return;
+  var SECRET = /key|token|secret|password/i;
+  var BACKUP_KEYS = ['platform-profile','platform-products','platform-events','platform-results','platform-form','platform-project','platform-report-versions','platform-weekly-log','shop-manager-v1','shop-openrouter-model','platform-model-settings','platform-ai-profiles','platform-tasks','platform-expenses','platform-trial','platform-last-decisions','platform-project-model','platform-tab-order','platform-decision-log','platform-provenance','platform-week-execution','platform-exec-messages','platform-goal-net-v1','platform-scenarios-v1','tawwar-access-v1','platform-theme','platform-drafts-v1'];
+  function esc(x){return String(x==null?'':x).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+  function raw(k){try{return localStorage.getItem(k);}catch(_){return null;}}
+  function parsed(k){try{return JSON.parse(raw(k)||'null');}catch(_){return null;}}
+  function countOf(v){if(Array.isArray(v))return v.length;if(v&&typeof v==='object')return Object.keys(v).length;return null;}
+  function lastStamp(v){var m=String(v||'').match(/20\d\d-\d\d-\d\dT\d\d:\d\d(?::\d\d)?/g);return m?m.sort().pop().replace('T',' '):'not recorded';}
+  function bytes(n){return n<1024?n+' B':(n/1024).toFixed(1)+' KB';}
+  async function render(){
+    var keys=[];try{for(var i=0;i<localStorage.length;i++)keys.push(localStorage.key(i));}catch(_){}
+    keys.sort();
+    var total=0,rows=keys.map(function(k){var v=raw(k)||'';var b=new Blob([v]).size;total+=b;var c=SECRET.test(k)?null:countOf(parsed(k));
+      return '<tr><td>'+esc(k)+(SECRET.test(k)?' <b>(secret — value never shown)</b>':'')+'</td><td>'+bytes(b)+'</td><td>'+(c==null?'—':c)+'</td><td>'+(SECRET.test(k)?'hidden':esc(lastStamp(v)))+'</td></tr>';}).join('');
+    var weeks=parsed('platform-weekly-log'),scen=parsed('platform-scenarios-v1'),alt=parsed('platform-alternatives-v1'),comp=parsed('platform-competitor-prices-v1');
+    var n=function(v){return Array.isArray(v)?v.length:(v&&Array.isArray(v.items)?v.items.length:0);};
+    var settings=parsed('platform-model-settings')||{},profiles=parsed('platform-ai-profiles');
+    var profileList=profiles&&Array.isArray(profiles.profiles)?profiles.profiles:[];
+    var keyPresent=!!(raw('platform-own-model-key')||raw('shop-openrouter-key')||(raw('platform-ai-profile-keys')||'').replace(/[{}\s"]/g,''));
+    var backupPresent=BACKUP_KEYS.filter(function(k){return raw(k)!=null;}).length;
+    var nav=performance.getEntriesByType&&performance.getEntriesByType('navigation')[0];
+    var loadMs=nav?Math.round(nav.domContentLoadedEventEnd||nav.duration||0):null;
+    var sw='not supported',cachesList='—',estimate='not reported by this browser';
+    try{if('serviceWorker' in navigator){var reg=await navigator.serviceWorker.getRegistration();sw=reg?('registered, '+(navigator.serviceWorker.controller?'controlling this page':'not controlling yet')):'not registered yet';}}catch(_){sw='check failed';}
+    try{if(window.caches)cachesList=(await caches.keys()).join(', ')||'none';}catch(_){}
+    try{if(navigator.storage&&navigator.storage.estimate){var e=await navigator.storage.estimate();estimate=bytes(e.usage||0)+' used of about '+bytes(e.quota||0)+' quota';}}catch(_){}
+    var tabs=[].map.call(document.querySelectorAll('.tabbar a[data-tab]'),function(a){return a.textContent.trim();});
+    var tools=(window.PlatformCore&&PlatformCore.TOOLS)?PlatformCore.TOOLS:[];
+    body.innerHTML=
+    '<div class="admin-kpis">'
+    +'<div class="admin-kpi"><b>v75</b><span>platform version</span></div>'
+    +'<div class="admin-kpi"><b>'+keys.length+'</b><span>saved local data keys</span></div>'
+    +'<div class="admin-kpi"><b>'+bytes(total)+'</b><span>total local data size</span></div>'
+    +'<div class="admin-kpi"><b>'+n(weeks)+'</b><span>recorded weeks</span></div>'
+    +'<div class="admin-kpi"><b>'+n(scen)+'</b><span>saved scenarios</span></div>'
+    +'<div class="admin-kpi"><b>'+(loadMs==null?'—':loadMs+' ms')+'</b><span>page load (this visit)</span></div></div>'
+    +'<div class="admin-grid">'
+    +'<article class="admin-card"><h3>Screens and tools</h3><ul><li>Screens ('+tabs.length+'): '+esc(tabs.join(', '))+'</li><li>Development tools: '+tools.length+' ('+esc(tools.map(function(t){return t.id;}).join(', '))+')</li><li>Decision panels and report sections run locally in your browser.</li></ul></article>'
+    +'<article class="admin-card"><h3>Recorded business data</h3><ul><li>Recorded weeks: '+n(weeks)+'</li><li>Saved scenarios: '+n(scen)+'</li><li>Supplier/channel alternatives: '+n(alt)+'</li><li>Competitor prices entered: '+n(comp)+'</li><li>Project inputs saved: '+(raw('platform-project')?'yes':'no')+'</li></ul></article>'
+    +'<article class="admin-card"><h3>Backup</h3><ul><li>Backup covers '+backupPresent+' of '+BACKUP_KEYS.length+' data keys currently present on this device.</li><li>Last export time: not recorded by the platform — export from Data and keep the file safe.</li><li>API keys are excluded from backups by design.</li></ul></article>'
+    +'<article class="admin-card"><h3>Connected model (no keys shown)</h3><ul><li>Provider path: '+esc(settings.provider||'not set')+'</li><li>Model: '+esc(settings.openrouterModel||settings.ownModel||settings.claudeModel||'not set')+'</li><li>Saved model profiles: '+profileList.length+(profileList.length?' ('+esc(profileList.map(function(p){return p.name+' / '+(p.model||'no model name');}).join('; '))+')':'')+'</li><li>A key is saved on this device: '+(keyPresent?'yes (value never shown)':'no')+'</li></ul></article>'
+    +'<article class="admin-card"><h3>Storage and offline health</h3><ul><li>Browser storage: '+esc(estimate)+'</li><li>Service worker: '+esc(sw)+'</li><li>Caches: '+esc(cachesList)+'</li><li>Online now: '+(navigator.onLine?'yes':'no')+'</li></ul></article>'
+    +'<article class="admin-card"><h3>What Qarari cannot know</h3><ul><li>Other visitors, page views, sign-ups and payments: not measured — there is no server or analytics collecting them.</li><li>Whether a backup file still exists outside this device.</li><li>Real market demand or competitor prices you did not enter.</li><li>Anything from another device or browser.</li></ul></article>'
+    +'</div>'
+    +'<article class="admin-card" style="margin-top:14px"><h3>Saved local data — every key, size and last recorded update</h3>'
+    +(keys.length?'<div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Data key</th><th>Size</th><th>Records</th><th>Last recorded update</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<p>No local data saved yet.</p>')
+    +'</article>';
+  }
+  var btn=document.querySelector('#adminRefreshBtn');
+  if(btn)btn.addEventListener('click',render);
+  window.addEventListener('hashchange',function(){if(location.hash==='#/admin')render();});
+  if(location.hash==='#/admin')render();
 })();

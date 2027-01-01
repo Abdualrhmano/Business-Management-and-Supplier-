@@ -9,8 +9,8 @@ let passed = 0;
 function check(name, fn) { fn(); passed++; console.log(name + ': ناجح'); }
 
 check('ختم v27 وكسر كاش', () => {
-  assert.ok(html.includes('>v74<') && html.includes('platform.css?v=v74') && html.includes('accessibility.js?v=v74'));
-  assert.ok(sw.includes('qarari-shell-v74'));
+  assert.ok(html.includes('>v75<') && html.includes('platform.css?v=v75') && html.includes('accessibility.js?v=v75'));
+  assert.ok(sw.includes('qarari-shell-v75'));
 });
 check('أحجام خط 90/100/112/125/150 كلها خيارات ظاهرة ومقبولة', () => {
   for (const v of ['90', '100', '112', '125', '150'])
@@ -35,7 +35,7 @@ check('دعوة الجولة داخل التدفق لا تغطي محتوى', ()
 check('مفاتيح تبديل كبيرة واضحة الحالة', () => {
   assert.ok(css.includes('.a11y-toggle input[type="checkbox"]{appearance:none'), 'switch');
   assert.ok(css.includes('width:58px;height:34px'), 'switch size');
-  assert.ok(css.includes('content:"مفعّل"') && css.includes('content:"مطفأ"'), 'state text');
+  assert.ok(css.includes('content:"On"') && css.includes('content:"Off"'), 'state text');
 });
 check('لوحة بعمودين بلا تمرير داخلي عند ارتفاع الجهاز', () => {
   assert.ok(css.includes('.a11y-dialog[open]{display:grid;grid-template-columns:1fr 1fr'), 'two columns');

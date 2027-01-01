@@ -1551,6 +1551,7 @@
       .split(' ').map(w=>{ let x=w; if(x.length>4&&x.startsWith('ال'))x=x.slice(2); if(x.length>5&&/(ين|ون)$/.test(x))x=x.slice(0,-2); return x; }).join(' ');
   }
   const SEARCH_DESTINATIONS=[
+    {type:'وجهة',title:'لوحة الأدمن — تفاصيل المشروع',route:'#/admin',keywords:'admin owner أدمن مالك تفاصيل مشروع بيانات محلية نسخ احتياطي حالة'},
     {type:'وجهة',title:'الرئيسية — قراري Qarari',route:'#/',keywords:'قراري qarari طوّر شغلك طور شغلك بداية كل الأدوات وجهات'},
     {type:'وجهة',title:'تسعير — احسب سعرك وهامشك',route:'#/pricing',priority:40,keywords:'تسعير حاسبة سعر تعادل هامش ربح خسارة تكلفة منتج خصم كوبون شحن مرتجعات توصيل'},
     {type:'وجهة',title:'رسائل واتساب',route:'#/messages',keywords:'رسالة عميل عملاء مورد تفاوض تذكير دفع اعتذار قالب قوالب فيسبوك انستجرام عرض متابعة'},
