@@ -980,7 +980,7 @@
   function ensureSim() {
     if (root.SimEngine) return Promise.resolve(true);
     return new Promise(res => {
-      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v76';
+      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v77';
       sc.onload = () => res(!!root.SimEngine); sc.onerror = () => res(false);
       document.head.appendChild(sc);
     });
@@ -2717,8 +2717,6 @@
       const known = Object.values(p).filter(v => v !== '' && v != null && v !== 'مش عارف').length;
       lastMeta = { trials: adv.trials, weeklyObservations: (adv.calibration.observations && adv.calibration.observations.weeks) || 0, knownFields: known, totalFields: Math.max(known, 12) };
       const exp = explainProbability(lastSummary, lastMeta);
-      status.className = 'note ok';
-      status.textContent = 'اكتمل التحليل: ' + fmt(adv.trials) + ' سيناريو احتمالي حُسب على جهازك.';
       out.innerHTML = '<p class="intel-verdict">' + bidiRichText(exp.verdict) + '</p>' +
         '<div class="intel-confidence" role="img" aria-label="ثقة النموذج ' + exp.confidence.score + ' من 100"><span>ثقة النموذج: <b>' + esc(exp.confidence.grade) + ' (' + toArDigits(exp.confidence.score) + '/' + toArDigits(100) + ')</b></span><span class="intel-meter"><i style="width:' + exp.confidence.score + '%"></i></span><small>' + bidiRichText(exp.confidence.reasons.join('؛ ')) + '</small></div>' +
         '<ul class="intel-lines">' + exp.lines.map(x => '<li>' + bidiRichText(x) + '</li>').join('') + '</ul>';
@@ -2783,6 +2781,8 @@
       renderStockLead(E, p, plan);
       renderOnePager(E, p, plan);
       renderGuard(); const alerts = renderAlerts(); renderScenarios(); renderPlan(alerts); renderGoal();
+      status.className = 'note ok';
+      status.textContent = 'اكتمل التحليل: ' + fmt(adv.trials) + ' سيناريو احتمالي حُسب على جهازك.';
       const saveBtn = $('#intelSaveScenBtn'); if (saveBtn) saveBtn.disabled = false;
     } catch (e) {
       status.className = 'note intel-error';
@@ -2838,14 +2838,8 @@
       });
     }
     renderGuard(); renderAlerts(); renderScenarios(); renderPlan(renderAlerts()); renderGoal();
-    let autoRan = false;
-    const maybeAutoRun = () => {
-      if (autoRan || location.hash !== '#/intelligence') return;
-      const p = project();
-      if (num(p.sellPrice || p.price) > 0) { autoRan = true; runIntel(); }
-    };
-    window.addEventListener('hashchange', maybeAutoRun);
-    maybeAutoRun();
+    // v77: no auto-run on entry — status and panels stay in the honest
+    // "no analysis yet" state until the user presses Analyze.
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })(typeof window !== 'undefined' ? window : globalThis);

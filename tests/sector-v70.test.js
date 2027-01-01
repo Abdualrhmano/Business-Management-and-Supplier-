@@ -16,16 +16,16 @@ const weeks = pack.map((v, i) => ({ week: 'أسبوع ' + (i + 1), orders: 70,
 let passed = 0;
 function check(name, fn) { fn(); passed++; console.log('✓ ' + name); }
 
-check('ختم v76 وكسر كاش وعامل خدمة ولوحة حساسية', () => {
+check('ختم v77 وكسر كاش وعامل خدمة ولوحة حساسية', () => {
   const html = read('public/index.html'), sw = read('public/sw.js'),
     css = read('public/platform.css');
-  assert.ok(html.includes('>v76<') && html.includes('إصدار v76') && html.includes('محسّن v76'));
-  assert.ok(html.includes('جديد v76') && html.includes('intelPackagingAd') &&
+  assert.ok(html.includes('>v77<') && html.includes('إصدار v77') && html.includes('محسّن v77'));
+  assert.ok(html.includes('جديد v77') && html.includes('intelPackagingAd') &&
     html.includes('حساسية التغليف والإعلان لكل بيعة من فعليّك الأسبوعي'));
   assert.ok(html.includes('name="packagingPerUnit"') && html.includes('name="adPerSale"'));
-  assert.ok(sw.includes('qarari-shell-v76'));
+  assert.ok(sw.includes('qarari-shell-v77'));
   for (const a of ['platform.css', 'platform.js', 'decision-ops.js', 'accessibility.js'])
-    assert.ok(html.includes(a + '?v=v76'), a);
+    assert.ok(html.includes(a + '?v=v77'), a);
   assert.ok(css.includes('.intel-packaging-ad-panel') && css.includes('.packaging-ad-table'));
 });
 

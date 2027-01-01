@@ -332,7 +332,7 @@
   function ensureSim() {
     if (simReady) return Promise.resolve(true);
     return new Promise(resolve => {
-      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v76';
+      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v77';
       sc.onload = () => { simReady = typeof root.SimEngine !== 'undefined'; resolve(simReady); };
       sc.onerror = () => resolve(false);
       document.head.appendChild(sc);
@@ -505,7 +505,7 @@
       caseHost.innerHTML = '<p class="note"><b>' + esc(c.label) + '</b></p>'
         + '<p><b>01 السياق:</b> ' + esc(c.context) + '</p><p><b>02 التحدي:</b> ' + esc(c.challenge) + '</p>'
         + '<p><b>03 الحل:</b> ' + esc(c.solution) + '</p><p><b>04 الأثر قبل/بعد مفككًا:</b></p>'
-        + '<div class="sim-table-wrap" role="region" aria-label="مثال توضيحي قبل وبعد" tabindex="0"><table class="sim-table">'
+        + '<div class="sim-table-wrap" role="region" aria-label="مثال توضيحي قبل وبعد" tabindex="0"><table class="sim-table case-table">'
         + '<thead><tr><th>مؤشر</th><th>قبل</th><th>بعد</th></tr></thead><tbody>'
         + row('سعر', c.before.price, c.after.price) + row('طلب/شهر', c.before.demand, c.after.demand)
         + row('هامش %', c.before.margin, c.after.margin) + row('تسويق/شهر', c.before.marketing, c.after.marketing)

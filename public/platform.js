@@ -856,7 +856,7 @@
     function ensureSim() {
       if (simReady) return Promise.resolve(true);
       if (!simLoading) simLoading = new Promise(resolve => {
-        const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v76';
+        const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v77';
         sc.onload = () => { simReady = typeof SimEngine !== 'undefined'; resolve(simReady); };
         sc.onerror = () => { simLoading = null; resolve(false); };
         document.head.appendChild(sc);
@@ -1031,7 +1031,7 @@
         }
       };
       try {
-        if (!worker) worker = new Worker('sim-worker.js?v=v76');
+        if (!worker) worker = new Worker('sim-worker.js?v=v77');
         worker.onmessage = e => {
           const msg = e.data || {};
           if (msg.type === 'progress') onProgress(msg);
@@ -1359,7 +1359,7 @@
 
   // نموذج تمرير RTL: Chrome/Firefox سالب، Safari موجب متناقص؛ نكشفه مرة واحدة
   let negativeModel = true;
-  const isLtr = () => !!(document.documentElement && document.documentElement.dir === 'ltr'); // v76: واجهة إنجليزية LTR
+  const isLtr = () => !!(document.documentElement && document.documentElement.dir === 'ltr'); // v77: واجهة إنجليزية LTR
   const posOf = max => isLtr() ? bar.scrollLeft : (negativeModel ? Math.abs(bar.scrollLeft) : max - bar.scrollLeft);
   if (!isLtr() && bar.scrollWidth > bar.clientWidth) {
     // إيقاف النعومة أثناء الكشف: مع smooth لا يستقر scrollLeft فورًا فيُقرأ 0
@@ -1420,7 +1420,7 @@
         wrap.style.setProperty('--tab-fade-' + side + '-stop', sliver > 64 ? '45%' : '85%');
         wrap.dataset[side === 'start' ? 'tabFadeStart' : 'tabFadeEnd'] = String(Math.round(sliver));
       };
-      if (isLtr()) { setFade('start', s.end); setFade('end', s.start); } else { setFade('start', s.start); setFade('end', s.end); } // v76: بداية LTR يسار
+      if (isLtr()) { setFade('start', s.end); setFade('end', s.start); } else { setFade('start', s.start); setFade('end', s.end); } // v77: بداية LTR يسار
       // تدرّج طرفي اتجاهي فقط: يظهر حيث يوجد تمرير أو تبويب عابر فعلًا
       wrap.classList.toggle('can-scroll-start', !prev.hidden || s.start > 1);
       wrap.classList.toggle('can-scroll-end', !next.hidden || s.end > 1);
@@ -1449,7 +1449,7 @@
     }
     const pos = posOf(max);
     const br = bar.getBoundingClientRect();
-    // v76: النشط بعيد عن حافتي التدرّج/الأسهم 48px حتى يُقرأ كاملًا بصريًا لا هندسيًا فقط
+    // v77: النشط بعيد عن حافتي التدرّج/الأسهم 48px حتى يُقرأ كاملًا بصريًا لا هندسيًا فقط
     let L = br.left + 48, R = br.right - 48;
     const rects = tabs().map(a => ({ a, r: a.getBoundingClientRect() }));
     const activeRect = rects.find(x => x.a === activeEl) || { r: activeEl.getBoundingClientRect() };
@@ -1489,7 +1489,7 @@
       if (score < bestScore) { bestScore = score; bestShift = shift; }
     }
     if (wrap) wrap.classList.add('tabbar-arrival-fade');
-    const nextPos = Math.min(max, Math.max(0, pos + (isLtr() ? -bestShift : bestShift))); // v76: إزاحة المحتوى يمينًا تنقص scrollLeft في LTR وتزيد pos في RTL
+    const nextPos = Math.min(max, Math.max(0, pos + (isLtr() ? -bestShift : bestShift))); // v77: إزاحة المحتوى يمينًا تنقص scrollLeft في LTR وتزيد pos في RTL
     if (Math.abs(nextPos - pos) >= 1) {
       if (bar.style) bar.style.scrollBehavior = 'auto';
       bar.scrollLeft = isLtr() ? nextPos : (negativeModel ? -nextPos : max - nextPos);
@@ -1801,15 +1801,15 @@
       const hadController = !!navigator.serviceWorker.controller;
       navigator.serviceWorker.addEventListener('controllerchange',()=>{
         // عامل جديد سيطر: إعادة تحميل واحدة فقط حتى لا يبقى كود قديم (بياناتك المحلية كما هي)
-        if(!hadController || sessionStorage.getItem('tawwar-sw-reloaded')) return;
-        sessionStorage.setItem('tawwar-sw-reloaded','1'); location.reload();
+        if(!hadController || sessionStorage.getItem('tawwar-sw-reloaded-v77')) return;
+        sessionStorage.setItem('tawwar-sw-reloaded-v77','1'); location.reload();
       });
-      navigator.serviceWorker.register('sw.js?v=v76',{updateViaCache:'none'}).then(reg=>{
+      navigator.serviceWorker.register('sw.js?v=v77',{updateViaCache:'none'}).then(reg=>{
         reg.update().catch(()=>{});
         reg.addEventListener('updatefound',()=>{ const sw=reg.installing; if(!sw) return;
           sw.addEventListener('statechange',()=>{ if(sw.state==='installed' && navigator.serviceWorker.controller){
             const n=$('#pwaNote'); if(n) n.textContent='فيه تحديث جديد للمنصة — هيتفعّل تلقائيًا، بياناتك المحلية كما هي.';
-            if(reg.waiting) reg.waiting.postMessage({type:'SKIP_WAITING'}); } }); });
+            sw.postMessage({type:'SKIP_WAITING'}); if(reg.waiting) reg.waiting.postMessage({type:'SKIP_WAITING'}); } }); });
       }).catch(()=>{});
     });
   }
@@ -2239,14 +2239,14 @@
   function loadScriptOnce(src){ if(!lazyLibs[src])lazyLibs[src]=new Promise((res,rej)=>{
     const sc=document.createElement('script'); sc.src=src; sc.onload=()=>res(true); sc.onerror=()=>rej(new Error('تعذر تحميل مكتبة القراءة — تحتاج اتصالًا أول مرة فقط، أو الصق النص/CSV بدلًا من ذلك')); document.head.appendChild(sc); }); return lazyLibs[src]; }
   async function xlsxToCsvText(file){
-    await loadScriptOnce('vendor/xlsx.full.min.js?v=v76');
+    await loadScriptOnce('vendor/xlsx.full.min.js?v=v77');
     const wb=XLSX.read(await file.arrayBuffer(),{type:'array'});
     const ws=wb.Sheets[wb.SheetNames[0]];
     return XLSX.utils.sheet_to_csv(ws);
   }
   async function pdfToText(file){
-    await loadScriptOnce('vendor/pdf.min.js?v=v76');
-    pdfjsLib.GlobalWorkerOptions.workerSrc='vendor/pdf.worker.min.js?v=v76';
+    await loadScriptOnce('vendor/pdf.min.js?v=v77');
+    pdfjsLib.GlobalWorkerOptions.workerSrc='vendor/pdf.worker.min.js?v=v77';
     const doc=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;
     let out='';
     for(let i=1;i<=Math.min(doc.numPages,10);i++){ const page=await doc.getPage(i);
@@ -2832,7 +2832,7 @@
   function ensureSim() {
     if (simReady) return Promise.resolve(true);
     return new Promise(resolve => {
-      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v76';
+      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v77';
       sc.onload = () => { simReady = typeof SimEngine !== 'undefined'; resolve(simReady); };
       sc.onerror = () => resolve(false);
       document.head.appendChild(sc);
@@ -3075,7 +3075,7 @@
     if (loaded || location.hash !== '#/intelligence') return;
     loaded = true;
     const sc = document.createElement('script');
-    sc.src = 'intelligence.js?v=v76';
+    sc.src = 'intelligence.js?v=v77';
     sc.onerror = () => { loaded = false; const st = document.querySelector('#intelStatus');
       if (st) st.textContent = 'تعذّر تحميل ذكاء القرار — حدّث الصفحة وحاول مجددًا.'; };
     document.head.appendChild(sc);
@@ -3084,7 +3084,7 @@
   loadIntel();
 })();
 
-// v76 beginner example toggle: example only, never writes saved data
+// v77 beginner example toggle: example only, never writes saved data
 (function () {
   'use strict';
   var btn = document.querySelector('#beginnerExampleBtn');
@@ -3098,7 +3098,7 @@
   });
 })();
 
-// v76 admin/owner view: real local details only; never shows secret values, never writes data
+// v77 admin/owner view: real local details only; never shows secret values, never writes data
 (function () {
   'use strict';
   var body = document.querySelector('#adminBody');
@@ -3129,18 +3129,26 @@
     if(loadMs!=null&&loadMs<1)loadMs=null;
     var sw='not supported',cachesList='—',estimate='not reported by this browser';
     try{if('serviceWorker' in navigator){var reg=await navigator.serviceWorker.getRegistration();
-      if(reg&&(reg.waiting||reg.installing)){var w=reg.waiting||reg.installing;try{w.postMessage({type:'SKIP_WAITING'});}catch(_){}
-        await new Promise(function(res){var t=setTimeout(res,3000);navigator.serviceWorker.addEventListener('controllerchange',function h(){clearTimeout(t);navigator.serviceWorker.removeEventListener('controllerchange',h);res();});});
-        reg=await navigator.serviceWorker.getRegistration();}
-      sw=reg?('registered, '+(navigator.serviceWorker.controller?'controlling this page':'not controlling yet — refresh once to hand over')):'not registered yet';}}catch(_){sw='check failed';}
-    try{if(window.caches){var ck=await caches.keys();var cur=ck.filter(function(k){return k==='qarari-shell-v76';});var old=ck.filter(function(k){return k!=='qarari-shell-v76';});
-      cachesList=(cur.length?'qarari-shell-v76 (current)':'current cache not created yet')+(old.length?'; older cache still present: '+old.join(', ')+' — it is deleted when the new service worker activates':'');}}catch(_){}
+      if(reg){try{await reg.update();}catch(_){}
+        var pending=reg.waiting||reg.installing;
+        if(pending){try{pending.postMessage({type:'SKIP_WAITING'});}catch(_){}
+          await new Promise(function(res){var done=false;var finish=function(){if(!done){done=true;res();}};
+            var t=setTimeout(finish,5000);
+            navigator.serviceWorker.addEventListener('controllerchange',function h(){clearTimeout(t);navigator.serviceWorker.removeEventListener('controllerchange',h);finish();});
+            pending.addEventListener('statechange',function(){if(pending.state==='activated'||pending.state==='redundant'){clearTimeout(t);finish();}});});
+          reg=await navigator.serviceWorker.getRegistration();}}
+      var ctrl=navigator.serviceWorker.controller;
+      sw=reg?('registered, '+(ctrl?'controlling this page':'not controlling yet — refresh once to hand over')):'not registered yet';}}catch(_){sw='check failed';}
+    try{if(window.caches){var ck=await caches.keys();var stale=ck.filter(function(k){return k.indexOf('qarari-shell-')===0&&k!=='qarari-shell-v77';});
+      if(stale.length&&navigator.serviceWorker&&navigator.serviceWorker.controller){await Promise.all(stale.map(function(k){return caches.delete(k);}));ck=await caches.keys();}
+      var cur=ck.filter(function(k){return k==='qarari-shell-v77';});var old=ck.filter(function(k){return k!=='qarari-shell-v77';});
+      cachesList=(cur.length?'qarari-shell-v77 (current)':'current cache not created yet')+(old.length?'; older cache still present: '+old.join(', ')+' — it is deleted when the new service worker activates':'');}}catch(_){}
     try{if(navigator.storage&&navigator.storage.estimate){var e=await navigator.storage.estimate();estimate=bytes(e.usage||0)+' used of about '+bytes(e.quota||0)+' quota';}}catch(_){}
     var tabs=[].map.call(document.querySelectorAll('.tabbar a[data-tab]'),function(a){return a.textContent.trim();});
     var tools=(window.PlatformCore&&PlatformCore.TOOLS)?PlatformCore.TOOLS:[];
     body.innerHTML=
     '<div class="admin-kpis">'
-    +'<div class="admin-kpi"><b>v76</b><span>platform version</span></div>'
+    +'<div class="admin-kpi"><b>v77</b><span>platform version</span></div>'
     +'<div class="admin-kpi"><b>'+keys.length+'</b><span>saved data keys</span></div>'
     +'<div class="admin-kpi"><b>'+bytes(total)+'</b><span>total local data size</span></div>'
     +'<div class="admin-kpi"><b>'+n(weeks)+'</b><span>recorded weeks</span></div>'

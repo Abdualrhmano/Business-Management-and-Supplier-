@@ -12,13 +12,13 @@ const plan = E.currentPlan(proj);
 let passed = 0;
 function check(name, fn) { fn(); passed++; console.log('✓ ' + name); }
 
-check('ختم v76 وكسر كاش وعامل خدمة ولوحة فرع/منتج', () => {
+check('ختم v77 وكسر كاش وعامل خدمة ولوحة فرع/منتج', () => {
   const html = read('public/index.html'), sw = read('public/sw.js'), css = read('public/platform.css');
-  assert.ok(html.includes('>v76<') && html.includes('إصدار v76') && html.includes('محسّن v76'));
-  assert.ok(html.includes('جديد v76') && html.includes('intelExpansion') && html.includes('فرع ثانٍ/منتج جديد باحتمالات'));
-  assert.ok(sw.includes('qarari-shell-v76'));
+  assert.ok(html.includes('>v77<') && html.includes('إصدار v77') && html.includes('محسّن v77'));
+  assert.ok(html.includes('جديد v77') && html.includes('intelExpansion') && html.includes('فرع ثانٍ/منتج جديد باحتمالات'));
+  assert.ok(sw.includes('qarari-shell-v77'));
   for (const a of ['platform.css', 'platform.js', 'decision-ops.js', 'accessibility.js'])
-    assert.ok(html.includes(a + '?v=v76'), a);
+    assert.ok(html.includes(a + '?v=v77'), a);
   assert.ok(css.includes('.intel-expansion-panel'));
 });
 

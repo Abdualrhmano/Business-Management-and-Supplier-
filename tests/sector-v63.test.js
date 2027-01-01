@@ -13,14 +13,14 @@ let passed = 0;
 function check(name, fn) { fn(); passed++; console.log('✓ ' + name); }
 const byId = (c, id) => c.alternatives.find(x => x.id === id);
 
-check('ختم v76 وكسر كاش وعامل خدمة ولوحة قنوات بعمولات زمنية', () => {
+check('ختم v77 وكسر كاش وعامل خدمة ولوحة قنوات بعمولات زمنية', () => {
   const html = read('public/index.html'), sw = read('public/sw.js'), css = read('public/platform.css');
-  assert.ok(html.includes('>v76<') && html.includes('إصدار v76') && html.includes('محسّن v76'));
-  assert.ok(html.includes('جديد v76') && html.includes('intelTimedChannels') &&
+  assert.ok(html.includes('>v77<') && html.includes('إصدار v77') && html.includes('محسّن v77'));
+  assert.ok(html.includes('جديد v77') && html.includes('intelTimedChannels') &&
     html.includes('مقارنة قنوات بيع بعمولات زمنية باحتمالات'));
-  assert.ok(sw.includes('qarari-shell-v76'));
+  assert.ok(sw.includes('qarari-shell-v77'));
   for (const a of ['platform.css', 'platform.js', 'decision-ops.js', 'accessibility.js'])
-    assert.ok(html.includes(a + '?v=v76'), a);
+    assert.ok(html.includes(a + '?v=v77'), a);
   assert.ok(css.includes('.intel-channels-panel') && css.includes('.channel-table'));
 });
 

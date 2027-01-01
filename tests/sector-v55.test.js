@@ -13,13 +13,13 @@ const r2 = n => Math.round(n * 100) / 100;
 let passed = 0;
 function check(name, fn) { fn(); passed++; console.log('✓ ' + name); }
 
-check('ختم v76 وكسر كاش وعامل خدمة ولوحة قوالب', () => {
+check('ختم v77 وكسر كاش وعامل خدمة ولوحة قوالب', () => {
   const html = read('public/index.html'), sw = read('public/sw.js');
-  assert.ok(html.includes('>v76<') && html.includes('إصدار v76') && html.includes('محسّن v76'));
-  assert.ok(html.includes('جديد v76') && html.includes('intelTemplates') && html.includes('قوالب قرار قطاعية'));
-  assert.ok(sw.includes('qarari-shell-v76'));
+  assert.ok(html.includes('>v77<') && html.includes('إصدار v77') && html.includes('محسّن v77'));
+  assert.ok(html.includes('جديد v77') && html.includes('intelTemplates') && html.includes('قوالب قرار قطاعية'));
+  assert.ok(sw.includes('qarari-shell-v77'));
   for (const a of ['platform.css', 'platform.js', 'decision-ops.js', 'accessibility.js'])
-    assert.ok(html.includes(a + '?v=v76'), a);
+    assert.ok(html.includes(a + '?v=v77'), a);
 });
 
 check('إعادة طلب: نقطة وأمان وكمية وقيمة متسقة حسابيًا', () => {
