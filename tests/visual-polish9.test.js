@@ -9,8 +9,8 @@ let passed = 0;
 function check(name, fn) { fn(); passed++; console.log(name + ': ناجح'); }
 
 check('ختم v27 وكسر كاش', () => {
-  assert.ok(html.includes('>v55<') && html.includes('platform.css?v=v55') && html.includes('accessibility.js?v=v55'));
-  assert.ok(sw.includes('qarari-shell-v55'));
+  assert.ok(html.includes('>v56<') && html.includes('platform.css?v=v56') && html.includes('accessibility.js?v=v56'));
+  assert.ok(sw.includes('qarari-shell-v56'));
 });
 check('أحجام خط 90/100/112/125/150 كلها خيارات ظاهرة ومقبولة', () => {
   for (const v of ['90', '100', '112', '125', '150'])

@@ -1,4 +1,4 @@
-// v55: القطاع الثاني شلال مساهمات + إصلاح عيوب bidi/لون سالب من جهاز المستخدم
+// v56: القطاع الثاني شلال مساهمات + إصلاح عيوب bidi/لون سالب من جهاز المستخدم
 const assert = require('assert');
 const fs = require('fs');
 const read = p => fs.readFileSync(p, 'utf8');
@@ -12,13 +12,13 @@ const r2 = n => Math.round(n * 100) / 100;
 let passed = 0;
 function check(name, fn) { fn(); passed++; console.log('✓ ' + name); }
 
-check('ختم v55 وكسر كاش وعامل خدمة ولوحة شلال', () => {
+check('ختم v56 وكسر كاش وعامل خدمة ولوحة شلال', () => {
   const html = read('public/index.html'), sw = read('public/sw.js');
-  assert.ok(html.includes('>v55<') && html.includes('إصدار v55') && html.includes('محسّن v55'));
-  assert.ok(html.includes('جديد v55') && html.includes('intelWaterfall') && html.includes('شلال المساهمات'));
-  assert.ok(sw.includes('qarari-shell-v55'));
+  assert.ok(html.includes('>v56<') && html.includes('إصدار v56') && html.includes('محسّن v56'));
+  assert.ok(html.includes('جديد v56') && html.includes('intelWaterfall') && html.includes('شلال المساهمات'));
+  assert.ok(sw.includes('qarari-shell-v56'));
   for (const a of ['platform.css', 'platform.js', 'decision-ops.js', 'accessibility.js'])
-    assert.ok(html.includes(a + '?v=v55'), a);
+    assert.ok(html.includes(a + '?v=v56'), a);
 });
 
 check('مجموع خطوات الشلال = الصافي حرفيًا ويساوي expectedMonthlyNet', () => {
@@ -107,4 +107,4 @@ check('واجهة ومذكرة تحملان الشلال', () => {
   assert.ok(memo.includes('مجموع خطوات الشلال يطابقه حرفيًا'));
 });
 
-console.log('sector-v55: ' + passed + '/' + passed);
+console.log('sector-v56: ' + passed + '/' + passed);

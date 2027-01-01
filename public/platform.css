@@ -1793,7 +1793,7 @@ html[data-theme="light"][data-a11y-contrast="high"]{--tabbar-fade:#fff}
   .view-bar strong{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.35}
 }
 
-/* ===== v55: قراري — شكل أنظف وأكثر احترافية =====
+/* ===== v56: قراري — شكل أنظف وأكثر احترافية =====
    قبل: 9 قيم انحناء ظاهرة و131 ظلًا مميزًا في مسح 128 لقطة، وبنفسجي
    خارج هوية السماوي/الذهبي. البنفسجي استُبدل بدرجات سماوية في الملف،
    وهنا تُوحَّد الانحناءات الشاذة على سلم 12/16/22 والظلال على درجتين. */
@@ -1851,7 +1851,7 @@ html[data-theme="light"] .intel-heat-neg{color:#991b1b}
 
 .pa-amount small{font-size:.85em;line-height:1.55}
 
-/* v55: قوالب قرار قطاعية + صغائر جهاز v55 (وحدة لا يتيمة وزر لا يلتف) */
+/* v55: قوالب قرار قطاعية + صغائر جهاز v54 (وحدة لا يتيمة وزر لا يلتف) */
 .nowrap{white-space:nowrap}
 .intel-templates-panel{grid-column:1/-1}
 .tpl-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
@@ -1883,3 +1883,32 @@ html[data-theme="light"] .intel-heat-neg{color:#991b1b}
   .intel-actions .btn{white-space:nowrap;font-size:.84rem;padding-inline:6px}
 }
 @media(max-width:640px){.intel-actions{grid-template-columns:1fr 1.3fr}}
+
+/* v56: عرض ممول صفحة واحدة + قيم أعمدة الموسمية */
+.intel-onepager-panel{grid-column:1/-1}
+.onepager-sheet{border:1px solid var(--border,rgba(148,163,184,.35));border-radius:var(--r-lg);padding:18px;display:grid;gap:14px;background:var(--surface,transparent)}
+.onepager-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.onepager-head h4{margin:0;font-size:1.25rem}
+.onepager-head p{margin:4px 0 0;color:var(--muted)}
+.onepager-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+@media(max-width:900px){.onepager-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.onepager-kpi{border:1px solid var(--border,rgba(148,163,184,.35));border-radius:var(--r-md,12px);padding:12px;display:grid;gap:4px;min-width:0}
+.onepager-kpi span{color:var(--muted);font-size:.9rem}
+.onepager-kpi b{font-size:1.15rem}
+.onepager-sec h4{margin:0 0 8px}
+.onepager-table{width:100%;border-collapse:collapse}
+.onepager-table th,.onepager-table td{padding:7px 8px;border-bottom:1px solid var(--border,rgba(148,163,184,.25));text-align:right;vertical-align:top}
+.onepager-table th{font-weight:700;width:46%}
+.onepager-table td small{display:block;color:var(--muted);line-height:1.6}
+.onepager-risks{margin:0;padding-inline-start:20px;line-height:1.8}
+.onepager-actions{margin-top:12px}
+.tpl-months{height:122px}
+.tpl-month-value{font-size:.66rem;line-height:1.1;font-weight:800}
+.tpl-month-factor{font-size:.62rem;line-height:1.1;color:var(--muted)}
+@media print{
+  body.print-onepager *{visibility:hidden}
+  body.print-onepager #onePagerSheet,body.print-onepager #onePagerSheet *{visibility:visible}
+  body.print-onepager #onePagerSheet{position:absolute;inset:0 auto auto 0;width:100%;border:none;background:#fff;color:#111}
+  body.print-onepager .onepager-kpi,body.print-onepager .onepager-table th,body.print-onepager .onepager-table td{border-color:#bbb}
+  body.print-onepager .onepager-head p,body.print-onepager .onepager-kpi span,body.print-onepager .onepager-table td small{color:#444}
+}

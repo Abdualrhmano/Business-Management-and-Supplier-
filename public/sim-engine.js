@@ -981,6 +981,94 @@
       note: 'قوالب قرار حتمية على مدخلاتك وخطتك الحالية بافتراضات وحدود معلنة داخل كل قالب؛ نتائج قابلة للتنفيذ والقياس، لا وعد سوق.' };
   }
 
+
+  // ===== قطاع v56: عرض ممول صفحة واحدة (تجميع حتمي من المحركات القائمة) =====
+  // لا رقم جديد: كل قيمة منقولة من expectedMonthlyNet والشلال وخطة/فعلي
+  // والقوالب والمحاكاة (ملخص مُمرَّر من الواجهة أو محاكاة ببذرة معلنة هنا).
+  // العرض ملخص قرار للمراجعة، لا وعد عائد ولا ادعاء تمويل أو موافقة ممول.
+  function funderOnePager(project, planInput, opts) {
+    const o = opts || {};
+    const p = Core.normalizeProject(project);
+    const plan = planInput || currentPlan(p);
+    const d = derivePlan(p, plan);
+    const finite = v => Number.isFinite(Number(v)) ? Number(v) : null;
+    if (!(d.sellPrice > 0) || !(d.expectedDemand > 0) || d.profitUnit == null) {
+      return { valid: false, sections: [], risks: [],
+        note: 'لا عرض بعد: العرض يحتاج سعر بيع وطلبًا شهريًا وربح وحدة قابلًا للحساب — راجع نموذج المشروع، ولن نختلق أرقامًا لصفحة ممول.' };
+    }
+    const expectedNet = expectedMonthlyNet(p, plan);
+    const waterfall = contributionWaterfall(p, plan);
+    const planActual = planVsActual(p, plan, o.weeklyEntries || []);
+    const templates = sectorTemplates(p, plan);
+    const stress = stressScenarios(p, plan);
+    let summary = o.summary || null, trials = finite(o.trials), summarySource = 'ملخص تحليل ذكاء القرار الحالي';
+    if (!summary) {
+      trials = clamp(Math.round(trials || 20000), 1000, 100000);
+      const sim = runSimulation(p, plan, { trials, seed: o.seed == null ? 42 : o.seed,
+        weeklyEntries: o.weeklyEntries || [], goalMonthlyNet: o.goalMonthlyNet });
+      summary = { netP5: sim.netP5, netP50: sim.netP50, netP95: sim.netP95, netCvar5: sim.netCvar5,
+        lossProbability: sim.lossProbability, cashNegativeProbability: sim.cashNegativeProbability,
+        goal: sim.goal, jointProfitCashSafePercent: sim.jointProfitCashSafePercent,
+        capitalRecovery: sim.capitalRecovery, negativeCashStreak: sim.negativeCashStreak,
+        worstMonthNet: sim.worstMonthNet };
+      summarySource = 'محاكاة ' + trials + ' احتمال ببذرة ثابتة داخل العرض';
+    }
+    const pinch = planActual.pinch;
+    const row = (label, value, unit, detail) => ({ label, value: value == null ? null : r2(value), unit: unit || 'ج.م', detail: detail || '' });
+    const sections = [
+      { id: 'headline', title: 'الأساسيات (شهري متوقع)', rows: [
+        row('إيراد المبيعات', waterfall.revenue, 'ج.م', waterfall.salesUnits + ' بيعة متوقعة × ' + waterfall.sellPrice + ' ج.م'),
+        row('الصافي الشهري المتوقع', expectedNet, 'ج.م', waterfall.netShareOfRevenuePercent == null ? '' : waterfall.netShareOfRevenuePercent + '% من الإيراد'),
+        row('ربح الوحدة', d.profitUnit, 'ج.م/بيعة'),
+        row('رأس المال المعلن', p.capital, 'ج.م', 'كما أدخلته في نموذج المشروع'),
+      ]},
+      { id: 'probability', title: 'الاحتمالات (محاكاة)', rows: [
+        row('وسيط الصافي الشهري', summary.netP50),
+        row('أسوأ 5% (P5)', summary.netP5),
+        row('أفضل 5% (P95)', summary.netP95),
+        row('احتمال شهر خاسر', summary.lossProbability, '%'),
+        row('احتمال نقد سالب', summary.cashNegativeProbability, '%'),
+        ...(summary.goal ? [row('احتمال بلوغ الهدف الشهري', summary.goal.probabilityPercent, '%', 'هدف ' + summary.goal.targetMonthlyNet + ' ج.م')] : []),
+        ...(summary.capitalRecovery ? [row('استرداد رأس المال خلال 6 أشهر', summary.capitalRecovery.byMonth6Percent, '%')] : []),
+      ]},
+      { id: 'cash', title: 'النقد والاحتياطي (توقع حتمي 12 شهرًا)', rows: [
+        row('أضعف شهر نقدًا', pinch.weakestCashMonth.cash, 'ج.م', 'الشهر ' + pinch.weakestCashMonth.month + '، بداية من ' + pinch.startCashSource + ' ' + pinch.startCash + ' ج.م'),
+        row('أول شهر ضيق تحت الحد', pinch.firstPinchMonth ? pinch.firstPinchMonth.month : null, 'شهر', pinch.firstPinchMonth ? '' : 'لا يوجد في 12 شهرًا'),
+        row('الاحتياطي اللازم لتغطية الضيق', pinch.reserveRecommended, 'ج.م', pinch.reserveNeeded > 0 ? 'عجز دقيق ' + pinch.reserveNeeded + ' ج.م مقرّبًا لأعلى 100' : 'لا عجز متوقع تحت الحد'),
+        row('قيمة طلب المخزون المقترح', templates.valid ? templates.reorder.orderValue : null, 'ج.م',
+          templates.valid ? templates.reorder.suggestedQty + ' وحدة عند نقطة إعادة طلب ' + templates.reorder.reorderPoint : ''),
+      ]},
+      { id: 'drivers', title: 'أين يذهب الإيراد؟', rows: [
+        ...(waterfall.biggestDrain ? [row('أكبر استنزاف: ' + waterfall.biggestDrain.label, waterfall.biggestDrain.amount, 'ج.م/شهر',
+          waterfall.biggestDrain.shareOfRevenuePercent == null ? '' : Math.abs(waterfall.biggestDrain.shareOfRevenuePercent) + '% من الإيراد')] : []),
+        ...stress.scenarios.map(x => row('سيناريو ضغط ' + x.label, x.net, 'ج.م', x.detail)),
+      ]},
+      { id: 'actual', title: 'الفعلي المسجل', rows: planActual.hasActual && planActual.summary ? [
+        row('أسابيع مسجلة', planActual.weeks, 'أسبوع'),
+        row('تحقق المبيعات من الخطة', planActual.summary.salesAttainmentPercent, '%'),
+        row('انحراف المبيعات الكلي', planActual.summary.totalSalesDeviation, 'ج.م'),
+      ] : [row('أسابيع فعلية مسجلة', 0, 'أسبوع', 'لا مقارنة خطة/فعلي بعد — لا أرقام مختلقة')] },
+    ];
+    const risks = [];
+    if (expectedNet < 0) risks.push('الصافي الشهري المتوقع سالب على المدخلات الحالية — العرض يكشف ذلك لا يجمّله.');
+    if (summary.lossProbability > 20) risks.push('احتمال شهر خاسر فوق 20% (' + r2(summary.lossProbability) + '%).');
+    if (summary.cashNegativeProbability > 20) risks.push('خطر سيولة: احتمال نقد سالب فوق 20% (' + r2(summary.cashNegativeProbability) + '%).');
+    if (pinch.firstPinchMonth) risks.push('نقطة ضيق نقد في الشهر ' + pinch.firstPinchMonth.month + ' والاحتياطي اللازم ' + pinch.reserveRecommended + ' ج.م.');
+    if (planActual.summary && planActual.summary.salesAttainmentPercent != null && planActual.summary.salesAttainmentPercent < 70)
+      risks.push('تحقق المبيعات الفعلي أقل من 70% من الخطة (' + planActual.summary.salesAttainmentPercent + '%).');
+    if (templates.valid && templates.reorder.overCapital) risks.push('قيمة طلب المخزون المقترح فوق رأس المال المعلن.');
+    if (!planActual.hasActual) risks.push('لا فعلي أسبوعي مسجل بعد — كل الأرقام من نموذج وافتراضات، لا من سجل تشغيل.');
+    return { valid: true, business: String(o.business || p.business || p.name || 'مشروعي').slice(0, 80),
+      expectedNet, revenue: waterfall.revenue, netShareOfRevenuePercent: waterfall.netShareOfRevenuePercent,
+      profitUnit: d.profitUnit, capital: r2(p.capital), summary, summarySource, trials,
+      waterfall, planActual, templates, stress, sections, risks,
+      assumptions: 'كل رقم من محركات قراري القائمة على مدخلاتك وخطتك الحالية: صافي متوقع حتمي، شلال مساهمات، ' +
+        'توقع نقد 12 شهرًا بموسمية مشروعك، قوالب قرار بافتراضاتها المعلنة، واحتمالات من ' + summarySource + '.',
+      limits: 'ملخص قرار صفحة واحدة للمراجعة والنقاش، لا وعد عائد ولا عرض تمويل ولا موافقة ممول؛ ' +
+        'الاحتمالات داخل افتراضات النموذج المعلنة وتتغير بتغير التكلفة والطلب والفعلي الأسبوعي.',
+      note: 'عرض ممول بلا أرقام جديدة عن التحليل: إن تغيّرت مدخلاتك أعد التحليل قبل مشاركته.' };
+  }
+
   // ===== جبهة باريتو ثلاثية: ربح (P50) / مخاطرة (نقد سالب) / سيولة (نقد P10 وأشهر سالبة) =====
   function paretoFront(entries) {
     const liq = e => e.summary.cashP10 == null ? -Infinity : e.summary.cashP10;
@@ -1672,7 +1760,7 @@
     };
   }
 
-  const api = { SIM_LEVELS, levelById, createStreamingStats, planBounds, currentPlan, derivePlan, planToFields, simContext, createSimJob, runSimulation, lhsPlans, seedPlans, mutatePlans, createSearchJob, runSearch, planScore, morrisSensitivity, paretoFront, expectedMonthlyNet, SHOCK_ASSUMPTIONS, SHOCK_CATALOG, normalizeProjectModel, pipeline, explainDecision, valueOfInformation, comparePlansDetailed, calibrateFromWeekly, tailCopulaComparison, minimaxRegret, realOptions, sobolIndices, advancedProbability, decisionGrid, stressScenarios, contributionWaterfall, planVsActual, sectorTemplates, createUniformSampler, CAUSE_DEFS, REGRET_SCENARIOS };
+  const api = { SIM_LEVELS, levelById, createStreamingStats, planBounds, currentPlan, derivePlan, planToFields, simContext, createSimJob, runSimulation, lhsPlans, seedPlans, mutatePlans, createSearchJob, runSearch, planScore, morrisSensitivity, paretoFront, expectedMonthlyNet, SHOCK_ASSUMPTIONS, SHOCK_CATALOG, normalizeProjectModel, pipeline, explainDecision, valueOfInformation, comparePlansDetailed, calibrateFromWeekly, tailCopulaComparison, minimaxRegret, realOptions, sobolIndices, advancedProbability, decisionGrid, stressScenarios, contributionWaterfall, planVsActual, sectorTemplates, funderOnePager, createUniformSampler, CAUSE_DEFS, REGRET_SCENARIOS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.SimEngine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

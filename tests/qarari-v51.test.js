@@ -1,4 +1,4 @@
-// v55: قراري — إعادة تسمية كاملة، تحذير قديم يختفي، شكل أنظف
+// v56: قراري — إعادة تسمية كاملة، تحذير قديم يختفي، شكل أنظف
 const assert = require('assert');
 const fs = require('fs');
 const read = p => fs.readFileSync(p, 'utf8');
@@ -8,11 +8,11 @@ const html = read('public/index.html'), js = read('public/platform.js'),
 let passed = 0;
 function check(name, fn) { fn(); passed++; console.log('✓ ' + name); }
 
-check('ختم v55 وكسر كاش وعامل خدمة قراري', () => {
-  assert.ok(html.includes('>v55<') && html.includes('إصدار v55') && html.includes('محسّن v55'));
+check('ختم v56 وكسر كاش وعامل خدمة قراري', () => {
+  assert.ok(html.includes('>v56<') && html.includes('إصدار v56') && html.includes('محسّن v56'));
   for (const a of ['platform.css', 'ai-config.js', 'platform-core.js', 'platform.js', 'decision-ops.js', 'accessibility.js'])
-    assert.ok(html.includes(a + '?v=v55'), a);
-  assert.ok(sw.includes('qarari-shell-v55'), 'كاش قراري');
+    assert.ok(html.includes(a + '?v=v56'), a);
+  assert.ok(sw.includes('qarari-shell-v56'), 'كاش قراري');
   assert.ok(sw.includes('k !== CACHE'), 'الكاش القديم يُحذف عند التفعيل فالاسم الجديد آمن');
 });
 
@@ -53,8 +53,8 @@ check('التحذير القديم يختفي فور تصحيح الأرقام (
 check('شكل أنظف: لا بنفسجي خارج السماوي/الذهبي وانحناءات موحدة', () => {
   for (const src of [css, html, read('public/icon.svg')])
     assert.ok(!/#8b5cf6|#7c3aed|139,92,246|124,58,237/i.test(src), 'لا بنفسجي');
-  assert.ok(css.includes('v55: قراري — شكل أنظف'), 'كتلة v55');
+  assert.ok(css.includes('v56: قراري — شكل أنظف'), 'كتلة v56');
   assert.ok(css.includes('.card,.panel{box-shadow:var(--shadow-sm)}'), 'ظل موحد');
 });
 
-console.log('qarari-v55: ' + passed + '/' + passed);
+console.log('qarari-v56: ' + passed + '/' + passed);

@@ -347,6 +347,16 @@
         (t.bundle.maxDiscountPercent == null ? 'غير محسوب' : t.bundle.maxDiscountPercent + '%') + '.');
       t.templates.forEach(x => L.push('- افتراضات «' + x.label + '»: ' + x.assumptions + ' حدوده: ' + x.limits));
     }
+    if (i.onePager && i.onePager.valid) {
+      L.push(''); L.push('## عرض ممول — صفحة واحدة');
+      i.onePager.sections.forEach(sec => {
+        L.push('### ' + sec.title);
+        sec.rows.forEach(r => L.push('- ' + r.label + ': ' +
+          (r.value == null ? 'لا يوجد' : fmt(r.value) + ' ' + r.unit) + (r.detail ? ' (' + r.detail + ')' : '')));
+      });
+      i.onePager.risks.forEach(r => L.push('- خطر معلن: ' + r));
+      L.push('- ' + i.onePager.limits);
+    }
     L.push('');
     L.push('## خطة العمل');
     plan.tasks.forEach(t => L.push('- [' + t.horizon + '] ' + t.title + ' — ' + t.why + ' (مقياس نجاح: ' + t.metric + ')'));
@@ -362,6 +372,27 @@
     L.push('');
     L.push('## حدود هذه المذكرة');
     L.push('الأرقام تقديرات من نموذج وافتراضات معلنة، لا وعد نتيجة. راجعها بفعليّك الأسبوعي وحدّثها عند تغير التكلفة أو الطلب.');
+    return L.join('\n');
+  }
+
+
+  /* عرض ممول صفحة واحدة كنص قابل للنسخ: نفس أرقام المحرك، بلا رقم جديد */
+  function onePagerText(op, date) {
+    if (!op || !op.valid) return 'لا عرض ممول بعد — ' + ((op && op.note) || 'شغّل التحليل أولًا.');
+    const L = [];
+    L.push('# عرض ممول — صفحة واحدة: ' + op.business);
+    L.push('التاريخ: ' + (date || new Date().toISOString().slice(0, 10)) + ' · أُنتج من «قراري» ببيانات محلية على الجهاز');
+    op.sections.forEach(sec => {
+      L.push(''); L.push('## ' + sec.title);
+      sec.rows.forEach(r => L.push('- ' + r.label + ': ' +
+        (r.value == null ? 'لا يوجد' : fmt(r.value) + ' ' + r.unit) + (r.detail ? ' (' + r.detail + ')' : '')));
+    });
+    L.push(''); L.push('## مخاطر معلنة');
+    if (op.risks.length) op.risks.forEach(r => L.push('- ' + r));
+    else L.push('- لا مخاطر فوق العتبات المعلنة في هذا التحليل.');
+    L.push(''); L.push('## الافتراضات والحدود');
+    L.push(op.assumptions);
+    L.push(op.limits);
     return L.join('\n');
   }
 
@@ -382,7 +413,7 @@
     return { delta, netEstimate: r2(num(s.netP50) + delta), lossEstimatePercent: loss,
       note: 'تقدير حساسية فوري بإزاحة توزيع آخر تحليل، لا إعادة محاكاة كاملة — اضغط «حلّل قراري الآن» بعد اعتماد تغيير فعلي.' };
   }
-  const api = { reserveTarget, inputGuard, confidenceGrade, explainProbability, goalOutlook, tornadoSensitivity, tornadoRange, actionPlan, compareScenarios, riskAlerts, decisionMemo, whatIfEstimate, fmt, fmtSigned, pct };
+  const api = { reserveTarget, inputGuard, confidenceGrade, explainProbability, goalOutlook, tornadoSensitivity, tornadoRange, actionPlan, compareScenarios, riskAlerts, decisionMemo, onePagerText, whatIfEstimate, fmt, fmtSigned, pct };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.DecisionIntelligence = api;
 
@@ -399,17 +430,27 @@
   const pctHtml = n => '<span class="signed-num" dir="ltr">' + esc(String(n)) + '%</span>';
   const numHtml = n => '<span class="signed-num" dir="ltr">' + esc(cleanNum(fmt(n))) + '</span>';
   const isolateSignedText = t => esc(t).replace(/([+\u2212-]\d+(?:\.\d+)?%)/g, '<span class="signed-num" dir="ltr">$1</span>');
+
+  // توحيد أرقام بطاقات القوالب: عناوين النتائج كانت غربية والتفاصيل مشرقية (جهاز v55)
+  // صفر منفرد يبقى غربيًا واضحًا، وأصفار داخل رقم تتحول مشرقية حتى لا يختلط الرقم
+  const toArDigits = t => String(t == null ? '' : t).replace(/[0-9]+/g, run =>
+    run === '0' ? '0' : run.replace(/[0-9]/g, d => '٠١٢٣٤٥٦٧٨٩'[Number(d)]));
+  const arText = t => esc(toArDigits(t));
+  // نسبة داخل نص عربي تُعزل اتجاهيًا حتى لا تنعكس (٪ قبل الرقم بصريًا)
+  const arRichText = t => arText(t).replace(/([+\-]?[٠-٩0-9]+(?:[٫.][٠-٩0-9]+)?%)/g,
+    '<span class="signed-num" dir="ltr">$1</span>');
+  const arPctHtml = n => '<span class="signed-num" dir="ltr">' + esc(toArDigits(String(n))) + '%</span>';
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v == null ? d : v; } catch (_) { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };
   const SCEN_KEY = 'platform-scenarios-v1';
-  let lastSummary = null, lastMeta = null, lastTornado = null, lastGrid = null, lastStress = null, lastWaterfall = null, lastPlanActual = null, lastTemplates = null;
+  let lastSummary = null, lastMeta = null, lastTornado = null, lastGrid = null, lastStress = null, lastWaterfall = null, lastPlanActual = null, lastTemplates = null, lastOnePager = null;
   const GOAL_KEY = 'platform-goal-net-v1';
   function goalValue() { const el = $('#intelGoalInput'); const v = el ? el.value : load(GOAL_KEY, ''); return v === '' || v == null || !Number.isFinite(Number(v)) ? null : Number(v); }
 
   function ensureSim() {
     if (root.SimEngine) return Promise.resolve(true);
     return new Promise(res => {
-      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v55';
+      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v56';
       sc.onload = () => res(!!root.SimEngine); sc.onerror = () => res(false);
       document.head.appendChild(sc);
     });
@@ -467,7 +508,7 @@
     }
     box.innerHTML = (out.hasGoal ? '' : '<p class="note">لم تكتب هدفًا شهريًا بعد — اكتبه فوق ثم «حلّل قراري الآن» لحساب احتمال بلوغه. بقية الأرقام من تحليلك الحالي:</p>') +
       '<div class="intel-goal-stats">' + out.rows.map(r =>
-        '<article class="intel-goal-stat"><span>' + esc(r.label) + '</span><b>' + esc(r.value) + '</b><small>' + esc(r.detail) + '</small></article>').join('') +
+        '<article class="intel-goal-stat"><span>' + arRichText(r.label) + '</span><b>' + esc(r.value) + '</b><small>' + esc(r.detail) + '</small></article>').join('') +
       '</div><p class="note">' + esc(out.note) + '</p>';
   }
 
@@ -565,7 +606,7 @@
     lastTemplates = E.sectorTemplates(proj, plan);
     const t = lastTemplates;
     if (!t.valid) {
-      box.innerHTML = '<div class="empty-state"><b>لا قوالب بعد</b><p>' + esc(t.note) + '</p></div>';
+      box.innerHTML = '<div class="empty-state"><b>لا قوالب بعد</b><p>' + arRichText(t.note) + '</p></div>';
       return;
     }
     const money = n => '<span class="nowrap">' + numHtml(n) + ' ج.م</span>';
@@ -579,26 +620,28 @@
       (m.month === se.peak.month && !se.flat ? ' tpl-peak' : '') +
       (m.month === se.trough.month && !se.flat ? ' tpl-trough' : '') +
       '" title="الشهر ' + m.month + ': عامل ' + m.factor + '، طلب ' + esc(fmt(m.demandUnits)) + ' وحدة">' +
+      '<b class="tpl-month-value">' + numHtml(m.demandUnits) + '</b>' +
+      '<span class="tpl-month-factor">×' + arText(String(m.factor).replace('.', '٫')) + '</span>' +
       '<i style="height:' + Math.max(6, m.demandUnits / monthMax * 100).toFixed(1) + '%"></i><small>' + numHtml(m.month) + '</small></span>').join('');
     const upliftMax = Math.max(1, ...b.tiers.map(x => Math.abs(x.requiredUpliftPercent || 0)));
-    const tierRows = b.tiers.map(x => '<div class="tpl-bar-row"><span>اشترِ ' + numHtml(x.qty) + ' بخصم ' + pctHtml(x.discountPercent) + '</span>' +
+    const tierRows = b.tiers.map(x => '<div class="tpl-bar-row"><span>اشترِ ' + numHtml(x.qty) + ' بخصم ' + arPctHtml(x.discountPercent) + '</span>' +
       '<span class="tpl-track" aria-hidden="true"><span class="tpl-bar ' +
       (x.profitPerUnit != null && x.profitPerUnit > 0 && x.requiredUpliftPercent <= 50 ? 'tpl-ok' : 'tpl-risk') +
       '" style="width:' + Math.max(2, Math.abs(x.requiredUpliftPercent || 0) / upliftMax * 100).toFixed(1) + '%"></span></span>' +
       '<b>' + (x.requiredUpliftPercent == null ? '—' : signedPctHtml(x.requiredUpliftPercent)) + ' طلب</b></div>' +
       '<small class="tpl-tier-note">الوحدة ' + money(x.pricePerUnit) + '، ربحها ' +
-      (x.profitPerUnit == null ? 'غير موجب' : money(x.profitPerUnit)) + ' — ' + esc(x.verdict) + '.</small>').join('');
+      (x.profitPerUnit == null ? 'غير موجب' : money(x.profitPerUnit)) + ' — ' + arRichText(x.verdict) + '.</small>').join('');
     const card = (title, action, body, assumptions, limits) =>
-      '<article class="tpl-card"><h4>' + title + '</h4><p class="tpl-action">' + esc(action) + '</p>' + body +
-      '<small><b>الافتراضات:</b> ' + esc(assumptions) + '</small>' +
-      '<small><b>الحدود:</b> ' + esc(limits) + '</small></article>';
+      '<article class="tpl-card"><h4>' + title + '</h4><p class="tpl-action">' + arRichText(action) + '</p>' + body +
+      '<small><b>الافتراضات:</b> ' + arRichText(assumptions) + '</small>' +
+      '<small><b>الحدود:</b> ' + arRichText(limits) + '</small></article>';
     box.innerHTML = '<div class="tpl-grid">' +
       card('إعادة طلب مخزون', r.action,
         '<div class="tpl-chart" role="img" aria-label="مخزون حالي ' + esc(fmt(r.currentStock)) + ' وحدة، نقطة إعادة طلب ' +
         esc(fmt(r.reorderPoint)) + '، مستهدف ' + esc(fmt(r.targetStock)) + ' وحدة">' +
         stockBar('مخزونك الحالي', r.currentStock, 'tpl-stock') +
         stockBar('نقطة إعادة الطلب', r.reorderPoint, 'tpl-risk') +
-        stockBar('المستهدف (' + r.coverDaysTarget + ' يومًا)', r.targetStock, 'tpl-ok') + '</div>' +
+        stockBar('المستهدف (' + toArDigits(r.coverDaysTarget) + ' يومًا)', r.targetStock, 'tpl-ok') + '</div>' +
         '<p class="note">طلب يومي ' + numHtml(r.dailyDemand) + ' وحدة، أمان ' + numHtml(r.safetyStock) +
         ' وحدة، تغطيتك ' + numHtml(r.daysCover) + ' يومًا، وقيمة الطلب المقترح ' + money(r.orderValue) +
         (r.eoq != null ? '، وكمية الطلب الاقتصادية ' + numHtml(r.eoq) + ' وحدة' : '') +
@@ -617,9 +660,63 @@
         '<div class="tpl-chart" role="img" aria-label="زيادة الطلب المطلوبة لتعويض كل درجة خصم كمية">' + tierRows + '</div>' +
         '<p class="note">ربح وحدتك الحالي ' + money(b.profitUnit) + ' على ' + numHtml(b.baseUnits) +
         ' وحدة شهريًا، وسعر التعادل ' + money(b.breakEven) + '، وحد الخصم قبله ' +
-        (b.maxDiscountPercent == null ? 'غير محسوب' : pctHtml(b.maxDiscountPercent)) + '.</p>',
+        (b.maxDiscountPercent == null ? 'غير محسوب' : arPctHtml(b.maxDiscountPercent)) + '.</p>',
         b.assumptions, b.limits) +
-      '</div><p class="note">' + esc(t.note) + '</p>';
+      '</div><p class="note">' + arRichText(t.note) + '</p>';
+  }
+
+
+  function renderOnePager(E, proj, plan) {
+    const box = $('#intelOnePager'); if (!box || !E.funderOnePager) return;
+    lastOnePager = E.funderOnePager(proj, plan, { summary: lastSummary, weeklyEntries: weekly(),
+      goalMonthlyNet: goalValue(), business: proj.business || proj.name || 'مشروعي' });
+    const op = lastOnePager;
+    if (!op.valid) {
+      box.innerHTML = '<div class="empty-state"><b>لا عرض بعد</b><p>' + esc(op.note) + '</p></div>';
+      return;
+    }
+    const money = n => '<span class="nowrap">' + numHtml(n) + ' ج.م</span>';
+    const kpis = [
+      ['صافي شهري متوقع', money(op.expectedNet)],
+      ['إيراد شهري متوقع', money(op.revenue)],
+      ['وسيط المحاكاة', money(op.summary.netP50)],
+      ['احتياطي لازم', money(op.planActual.pinch.reserveRecommended)],
+    ].map(([k, v]) => '<article class="onepager-kpi"><span>' + k + '</span><b>' + v + '</b></article>').join('');
+    const sections = op.sections.map(sec =>
+      '<section class="onepager-sec"><h4>' + arRichText(sec.title) + '</h4><table class="onepager-table"><tbody>' +
+      sec.rows.map(r => '<tr><th scope="row">' + esc(r.label) + '</th><td>' +
+        (r.value == null ? 'لا يوجد' : '<span class="nowrap">' + numHtml(r.value) + ' ' + esc(r.unit) + '</span>') +
+        (r.detail ? '<small>' + arRichText(r.detail) + '</small>' : '') + '</td></tr>').join('') +
+      '</tbody></table></section>').join('');
+    box.innerHTML =
+      '<div class="onepager-sheet" id="onePagerSheet">' +
+      '<header class="onepager-head"><div><h4>عرض ممول — صفحة واحدة</h4><p>' + esc(op.business) +
+      ' · كل الأرقام بالجنيه المصري ما لم تُذكر وحدة أخرى</p></div>' +
+      '<span class="badge badge-gold">قراري Qarari</span></header>' +
+      '<div class="onepager-kpis">' + kpis + '</div>' + sections +
+      '<section class="onepager-sec"><h4>مخاطر معلنة</h4>' +
+      (op.risks.length ? '<ul class="onepager-risks">' + op.risks.map(r => '<li>' + arRichText(r) + '</li>').join('') + '</ul>'
+        : '<p class="note ok">لا مخاطر فوق العتبات المعلنة في هذا التحليل.</p>') + '</section>' +
+      '<p class="note"><b>الافتراضات:</b> ' + arRichText(op.assumptions) + '</p>' +
+      '<p class="note"><b>الحدود:</b> ' + arRichText(op.limits) + '</p></div>' +
+      '<div class="actions onepager-actions">' +
+      '<button class="btn btn-primary btn-small" id="onePagerPrintBtn" type="button">اطبع / احفظ PDF</button>' +
+      '<button class="btn btn-ghost btn-small" id="onePagerCopyBtn" type="button">انسخ العرض نصًا</button></div>' +
+      '<p class="note">' + esc(op.note) + '</p>';
+    const printBtn = $('#onePagerPrintBtn');
+    if (printBtn) printBtn.addEventListener('click', () => {
+      document.body.classList.add('print-onepager');
+      const done = () => { document.body.classList.remove('print-onepager'); window.removeEventListener('afterprint', done); };
+      window.addEventListener('afterprint', done);
+      window.print();
+      setTimeout(done, 1000);
+    });
+    const copyBtn = $('#onePagerCopyBtn');
+    if (copyBtn) copyBtn.addEventListener('click', async () => {
+      const st = $('#intelStatus');
+      try { await navigator.clipboard.writeText(onePagerText(lastOnePager)); if (st) st.textContent = 'اتنسخ العرض الممول نصًا — الصقه في مستند أو رسالة.'; }
+      catch (_) { if (st) st.textContent = 'النسخ غير متاح هنا — استخدم الطباعة أو مذكرة القرار.'; }
+    });
   }
 
   async function runIntel() {
@@ -693,6 +790,7 @@
       renderWaterfall(E, p, plan);
       renderPlanActual(E, p, plan);
       renderTemplates(E, p, plan);
+      renderOnePager(E, p, plan);
       renderGuard(); const alerts = renderAlerts(); renderScenarios(); renderPlan(alerts); renderGoal();
       const saveBtn = $('#intelSaveScenBtn'); if (saveBtn) saveBtn.disabled = false;
     } catch (e) {
@@ -719,7 +817,7 @@
     if (memoBtn) memoBtn.addEventListener('click', () => {
       const p = project();
       const memo = decisionMemo({ business: p.business || p.name || 'مشروعي', summary: lastSummary, meta: lastMeta,
-        tornado: lastTornado, grid: lastGrid, stress: lastStress, waterfall: lastWaterfall, planActual: lastPlanActual, templates: lastTemplates, current: { price: num(p.sellPrice || p.price) || null, marketing: num(p.marketingBudget || p.marketing) || null, fixedMonthly: num(p.fixedMonthly) || null },
+        tornado: lastTornado, grid: lastGrid, stress: lastStress, waterfall: lastWaterfall, planActual: lastPlanActual, templates: lastTemplates, onePager: lastOnePager, current: { price: num(p.sellPrice || p.price) || null, marketing: num(p.marketingBudget || p.marketing) || null, fixedMonthly: num(p.fixedMonthly) || null },
         guard: inputGuard(p), alerts: JSON.parse(($('#intelPlan') || {}).dataset?.alerts || '[]') });
       const blob = new Blob([memo], { type: 'text/markdown;charset=utf-8' });
       const a = document.createElement('a');
@@ -730,7 +828,7 @@
     const copyBtn = $('#intelMemoCopyBtn');
     if (copyBtn) copyBtn.addEventListener('click', async () => {
       const p = project();
-      const memo = decisionMemo({ business: p.business || p.name || 'مشروعي', summary: lastSummary, meta: lastMeta, tornado: lastTornado, grid: lastGrid, stress: lastStress, waterfall: lastWaterfall, planActual: lastPlanActual, templates: lastTemplates,
+      const memo = decisionMemo({ business: p.business || p.name || 'مشروعي', summary: lastSummary, meta: lastMeta, tornado: lastTornado, grid: lastGrid, stress: lastStress, waterfall: lastWaterfall, planActual: lastPlanActual, templates: lastTemplates, onePager: lastOnePager,
         current: { price: num(p.sellPrice || p.price) || null, marketing: num(p.marketingBudget || p.marketing) || null, fixedMonthly: num(p.fixedMonthly) || null }, alerts: [] });
       try { await navigator.clipboard.writeText(memo); $('#intelStatus').textContent = 'اتنسخت مذكرة القرار — الصقها في واتساب أو مستند.'; }
       catch (_) { $('#intelStatus').textContent = 'النسخ غير متاح هنا — استخدم زر تنزيل المذكرة.'; }
