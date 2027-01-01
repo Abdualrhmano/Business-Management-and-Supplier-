@@ -2025,3 +2025,9 @@ html{scroll-padding-top:176px}
 .seasonal-stock-table{min-width:860px}.seasonal-stock-table th:nth-child(1){width:30%}.seasonal-stock-table th:nth-child(2){width:18%}.seasonal-stock-table th:nth-child(3){width:14%}.seasonal-stock-table th:nth-child(4){width:20%}.seasonal-stock-table th:nth-child(5){width:18%}
 .seasonal-stock-table td,.seasonal-marketing-table td{padding-inline:10px}
 .seasonal-stock-table td small,.seasonal-marketing-table td small{margin-top:3px}
+
+/* v66: أسعار منافسين تدخلها + إصلاح عيوب جهاز v65 (وسم توقيت مسطحة، تفسير نقد سالب، نجمة لا تنزل وحدها، حقول بأرقام مشرقية) */
+.intel-competitors-panel{grid-column:1/-1}
+.competitor-table{min-width:860px;table-layout:fixed;width:100%}.competitor-table th:nth-child(1){width:28%}.competitor-table th:nth-child(2){width:20%}.competitor-table th:nth-child(3){width:20%}.competitor-table th:nth-child(4){width:14%}.competitor-table th:nth-child(5){width:18%}.competitor-table td:first-child{min-width:0}
+.competitor-table td{padding-inline:10px}
+.competitor-table td small{margin-top:3px}

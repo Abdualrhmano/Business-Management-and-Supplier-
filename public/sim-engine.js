@@ -3212,6 +3212,9 @@
     const peak = monthRows.reduce((a, m) => (m.factor > a.factor ? m : a), monthRows[0]);
     const trough = monthRows.reduce((a, m) => (m.factor < a.factor ? m : a), monthRows[0]);
     return { valid: true, trials, seed, monthsCount, startMonth, flat,
+      cashExplanation: p.capital <= 0
+        ? 'احتمال نقد سالب ١٠٠٪ هنا لأن رأس مالك المعلن صفر والصرف والثابت يخرجان قبل إيراد الشهر في النموذج — ليس حكم خسارة؛ الصافي الموجب أو السالب منفصل عنه، وأدخل رأس مال حقيقيًا لقراءة سيولة أصدق.'
+        : null,
       seasonality: p.seasonality, monthRows, peak, trough,
       strategies, ranked, bestByScore: ranked[0] || null, safest,
       custom: custom.length > 0,
@@ -3240,7 +3243,172 @@
   }
 
 
-  const api = { SIM_LEVELS, levelById, createStreamingStats, planBounds, currentPlan, derivePlan, planToFields, simContext, createSimJob, runSimulation, lhsPlans, seedPlans, mutatePlans, createSearchJob, runSearch, planScore, morrisSensitivity, paretoFront, expectedMonthlyNet, SHOCK_ASSUMPTIONS, SHOCK_CATALOG, normalizeProjectModel, pipeline, explainDecision, valueOfInformation, comparePlansDetailed, calibrateFromWeekly, tailCopulaComparison, minimaxRegret, realOptions, sobolIndices, advancedProbability, decisionGrid, stressScenarios, contributionWaterfall, planVsActual, sectorTemplates, funderOnePager, decisionChain, supplierChannelCompare, staffingCapacity, expansionCompare, proactiveAlerts, timedOfferCompare, timedChannelCompare, seasonalInventoryPlan, seasonalMarketingPlan, ALERT_THRESHOLDS, createUniformSampler, CAUSE_DEFS, REGRET_SCENARIOS };
+  // ===== قطاع v66: أسعار منافسين تدخلها أنت باحتمالات =====
+  // لا جلب أسعار من الخارج ولا منافسون افتراضيون كحقائق سوق: كل سعر
+  // منافس يدخله المستخدم بنفسه ويبقى على جهازه. المقارنة بين التمييز
+  // بسعرك الحالي ومجاراة سعر كل منافس، بطلب من مرونتك المعلنة وربح وحدة
+  // عند السعر الجديد من حساب التسعير نفسه، واحتمالات شهر بمحاكاة بنفس
+  // البذرة لكل بديل. الترتيب إرشادي لا توصية سعر ملزمة.
+  function competitorPriceCompare(project, planInput, opts) {
+    const o = opts || {};
+    const p = Core.normalizeProject(project);
+    const plan = planInput || currentPlan(p);
+    const d = derivePlan(p, plan);
+    const finite = (v, fb) => Number.isFinite(Number(v)) && v !== '' && v != null ? Number(v) : fb;
+    if (!(d.sellPrice > 0) || !(d.expectedDemand > 0) || d.profitUnit == null) {
+      return { valid: false, hasCompetitors: false, competitors: [], alternatives: [], ranked: [],
+        note: 'لا مقارنة منافسين بعد: تحتاج سعر بيع وطلبًا شهريًا وربح وحدة قابلًا للحساب من نموذج مشروعك أولًا.' };
+    }
+    const elasticity = p.elasticity < 0 ? p.elasticity : -1.2;
+    const elasticitySource = p.elasticity < 0 ? 'مرونتك المدخلة' : 'افتراض معلن -1.2 (لم تدخل مرونة سالبة)';
+    const hijriApplied = p.hijriEnabled || /هجرية|رمضانية/.test(p.seasonality || '');
+    const avgFactor = hijriApplied
+      ? Core.hijriSeasonality(p).rows.reduce((a, r) => a + r.factor, 0) / 12 : 1;
+    const baseDemand = d.expectedDemand * avgFactor;
+    const capacity = p.capacity > 0 ? p.capacity : Infinity;
+    const holding = d.stockTarget * p.productCost * p.holdingRatePercent / 100 / 12;
+    const monthlyOutflow = d.marketingBudget + p.fixedMonthly;
+    const cv = clamp(finite(o.demandCv, 0.3), 0.05, 1);
+    const trials = clamp(Math.round(finite(o.trials, 8000) / 2) * 2, 100, 50000);
+    const seed = Math.round(finite(o.seed, 66066));
+    const rawList = Array.isArray(o.competitors) ? o.competitors : [];
+    const competitors = [];
+    let rejectedCount = 0;
+    for (const c of rawList.slice(0, 12)) {
+      if (!c || typeof c !== 'object' || !(Number(c.price) > 0) ||
+          !Number.isFinite(Number(c.price))) { rejectedCount++; continue; }
+      if (competitors.length >= 6) { rejectedCount++; continue; }
+      competitors.push({
+        name: String(c.name || ('منافس ' + (competitors.length + 1))).trim().slice(0, 80) ||
+          ('منافس ' + (competitors.length + 1)),
+        price: r2(clamp(Number(c.price), 0.01, 1e7)),
+        note: String(c.note || '').trim().slice(0, 120),
+      });
+    }
+    const profitUnitAt = price => {
+      const pc = Core.pricingCalc({ ...p, sellPrice: price });
+      return pc ? r2(pc.profit + d.mixDelta) : null;
+    };
+    const demandAt = price => {
+      const ratio = clamp(price / d.sellPrice, 0.01, 100);
+      const eff = elasticity * (1 + 0.9 * Math.max(0, ratio - 1));
+      return clamp(baseDemand * Math.pow(ratio, eff), 0, 1e7);
+    };
+    const runAlt = def => {
+      const demand = demandAt(def.price);
+      const profitUnit = profitUnitAt(def.price);
+      const sales = Math.min(demand, capacity);
+      const net = r2(sales * profitUnit - monthlyOutflow - holding);
+      const rng = Core.seededRng(seed);
+      const sigma = Math.sqrt(Math.log(1 + cv * cv));
+      let lossTrials = 0, cashNegTrials = 0, netSum = 0, salesSum = 0;
+      const nets = new Float64Array(trials);
+      for (let t = 0; t < trials; t += 2) {
+        let u = 0, v = 0;
+        while (u === 0) u = rng();
+        while (v === 0) v = rng();
+        const z = Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+        for (const sign of [1, -1]) {
+          const noise = Math.exp(sign * sigma * z - sigma * sigma / 2);
+          const simSales = Math.min(demand * noise, capacity);
+          const simNet = simSales * profitUnit - monthlyOutflow - holding;
+          // التسويق والثابت يخرجان قبل إيراد الشهر: النقد السالب يلتقط القاع
+          const minCash = Math.min(p.capital - monthlyOutflow, p.capital + simNet);
+          if (simNet < 0) lossTrials++;
+          if (minCash < 0) cashNegTrials++;
+          netSum += simNet; salesSum += simSales;
+          nets[t + (sign > 0 ? 0 : 1)] = simNet;
+        }
+      }
+      const sorted = [...nets].sort((a, b) => a - b);
+      const lossProbability = r2(lossTrials / trials * 100);
+      const cashNegativeProbability = r2(cashNegTrials / trials * 100);
+      const expectedNet = r2(netSum / trials);
+      const cashPenalty = (cashNegativeProbability / 100) * Math.max(1000, p.capital * 0.05);
+      const breakEvenUnits = profitUnit > 0
+        ? Math.ceil((monthlyOutflow + holding) / profitUnit) : null;
+      return { ...def, price: r2(def.price), demandUnits: r2(demand),
+        demandChangePercent: r2((demand / baseDemand - 1) * 100),
+        salesUnits: r2(sales), profitUnit, net, expectedNet,
+        expectedSalesUnits: r2(salesSum / trials),
+        medianNet: r2(sorted[Math.floor(trials / 2)]),
+        worst5Net: r2(sorted[Math.min(trials - 1, Math.floor(trials * 0.05))]),
+        lossProbability, cashNegativeProbability, breakEvenUnits,
+        breakEvenOverCapacity: breakEvenUnits != null &&
+          Number.isFinite(capacity) && breakEvenUnits > capacity,
+        score: r2(expectedNet - cashPenalty) };
+    };
+    const current = runAlt({ id: 'current', kind: 'current',
+      name: 'تمييز بسعرك الحالي', price: d.sellPrice, competitorName: null,
+      competitorNote: '', priceGap: 0, priceGapPercent: 0,
+      source: 'سعرك وطلبك ومرونتك كما أدخلتها في نموذج مشروعك' });
+    const alternatives = [current, ...competitors.map((c, i) => runAlt({
+      id: 'match-' + (i + 1), kind: 'match',
+      name: 'مجاراة «' + c.name + '»', price: c.price,
+      competitorName: c.name, competitorNote: c.note,
+      priceGap: r2(c.price - d.sellPrice),
+      priceGapPercent: r2((c.price / d.sellPrice - 1) * 100),
+      source: 'سعر منافس أدخلته أنت على جهازك' + (c.note ? ' — ملحوظتك: ' + c.note : '') +
+        '؛ ليس سعر سوق جلبناه ولا تحققنا منه',
+    }))];
+    for (const a of alternatives) {
+      a.deltaVsCurrent = r2(a.net - current.net);
+      a.expectedDeltaVsCurrent = r2(a.expectedNet - current.expectedNet);
+      a.verdict = a.kind === 'current'
+        ? (competitors.length
+          ? 'التمييز بسعرك الحالي هو خط الأساس: قارنه بمجاراة كل منافس أدناه لا بالفجوة وحدها.'
+          : 'خط أساسك الحالي بلا منافسين مدخلين بعد — أضف سعر منافس حقيقي رأيته بنفسك للمقارنة.')
+        : a.profitUnit <= 0
+          ? 'مجاراة هذا السعر تخسر في كل وحدة بهامشك الحالي — لا طلب إضافي يعوّضها قبل خفض تكلفة أو رفع قيمة.'
+          : a.deltaVsCurrent > 0.01
+            ? 'المجاراة تكسب عن سعرك الحالي داخل افتراضات مرونتك — جرّبها بطلب فعلي مقاس قبل تثبيتها، فالمنافس قد يرد.'
+            : a.deltaVsCurrent < -0.01
+              ? 'المجاراة لا تعوّض: الطلب الإضافي بمرونتك لا يغطي هامش الوحدة المفقود — التمييز بسعرك أقوى هنا.'
+              : 'المجاراة مساوية لسعرك الحالي عمليًا داخل افتراضاتك — قرّر بالخدمة والثقة لا بالسعر وحده.';
+    }
+    const ranked = [...alternatives].sort((a, b) => b.score - a.score);
+    ranked.forEach((a, i) => { a.rank = i + 1; });
+    const safest = [...alternatives].sort((a, b) =>
+      a.cashNegativeProbability - b.cashNegativeProbability ||
+      a.lossProbability - b.lossProbability)[0];
+    const prices = competitors.map(c => c.price).sort((a, b) => a - b);
+    const medianCompetitorPrice = prices.length
+      ? r2(prices.length % 2 ? prices[(prices.length - 1) / 2]
+        : (prices[prices.length / 2 - 1] + prices[prices.length / 2]) / 2) : null;
+    const cashExplanation = p.capital <= 0
+      ? 'احتمال نقد سالب ١٠٠٪ هنا لأن رأس مالك المعلن صفر والتسويق والثابت يخرجان قبل إيراد الشهر في النموذج — ليس حكم خسارة؛ الصافي الموجب أو السالب منفصل عنه، وأدخل رأس مال حقيقيًا لقراءة سيولة أصدق.'
+      : p.capital < monthlyOutflow
+        ? 'احتمال نقد سالب مرتفع لأن رأس مالك المعلن أقل من صرف التسويق والثابت الذي يخرج قبل إيراد الشهر في النموذج — راجع توقيت التحصيل والدفع قبل الحكم على السعر.'
+        : null;
+    return { valid: true, hasCompetitors: competitors.length > 0,
+      competitors, rejectedCount, alternatives, ranked,
+      bestByScore: ranked[0] || null, safest, current,
+      medianCompetitorPrice,
+      medianGapPercent: medianCompetitorPrice == null ? null
+        : r2((medianCompetitorPrice / d.sellPrice - 1) * 100),
+      trials, seed, cashExplanation,
+      currentBase: { sellPrice: r2(d.sellPrice), expectedDemand: r2(baseDemand),
+        profitUnit: d.profitUnit, elasticity, elasticitySource,
+        marketingMonthly: r2(d.marketingBudget), fixedMonthly: r2(p.fixedMonthly),
+        holdingMonthly: r2(holding), capital: r2(p.capital),
+        capacity: r2(p.capacity) },
+      criteria: 'الترتيب بدرجة معلنة: صافي شهري متوقع بالمحاكاة (مبيعات × ربح وحدة عند السعر − تسويق − ثابت − احتفاظ) ' +
+        'ناقص عقوبة احتمال النقد السالب (الأكبر من ١٠٠٠ ج.م أو ٥٪ من رأس مالك عند يقين النقد السالب).',
+      assumptions: 'أسعار المنافسين كما أدخلتها أنت فقط وتبقى على جهازك — لم نجلب سعرًا من السوق ولم نتحقق من أي اسم أو سعر. ' +
+        'طلب كل سعر من مرونتك ' + elasticity + ' (' + elasticitySource + ') باستجابة محدبة معلنة عند رفع السعر، ' +
+        'وربح الوحدة عند كل سعر من حساب تسعيرك نفسه (رسوم ومرتجعات وتكاليف ثابتة للوحدة)، ' +
+        'ومبيعات مقصوصة بطاقتك، وتسويق وثابت واحتفاظ كما في نموذجك، وتذبذب طلب معلن ' +
+        r2(cv * 100) + '%، وكل بديل يُحاكى ' + trials + ' احتمالًا بنفس البذرة.' +
+        (cashExplanation ? ' ' + cashExplanation : ''),
+      limits: 'ترتيب إرشادي داخل افتراضاتك لا توصية سعر ملزمة؛ لا يراعي جودة منافس أو خدمته أو شحنه أو ثقة عملائه أو رد فعله على تغيير سعرك، ' +
+        'وسعر منافس قديم أو لمنتج غير مطابق يجعل المقارنة مضللة — حدّث الأسعار التي رأيتها بنفسك وقس طلبك الفعلي بعد أي تغيير.',
+      note: competitors.length
+        ? 'مقارنة سعرك الحالي بأسعار ' + competitors.length + ' منافس أدخلتها أنت: فجوة سعر وطلب متوقع عند المجاراة وصافي واحتمالات لكل بديل.'
+        : 'لا أسعار منافسين مدخلة بعد — لن نختلق منافسين ولا أسعار سوق؛ أضف اسمًا وسعرًا رأيته بنفسك وستظهر المقارنة هنا.' };
+  }
+
+
+  const api = { SIM_LEVELS, levelById, createStreamingStats, planBounds, currentPlan, derivePlan, planToFields, simContext, createSimJob, runSimulation, lhsPlans, seedPlans, mutatePlans, createSearchJob, runSearch, planScore, morrisSensitivity, paretoFront, expectedMonthlyNet, SHOCK_ASSUMPTIONS, SHOCK_CATALOG, normalizeProjectModel, pipeline, explainDecision, valueOfInformation, comparePlansDetailed, calibrateFromWeekly, tailCopulaComparison, minimaxRegret, realOptions, sobolIndices, advancedProbability, decisionGrid, stressScenarios, contributionWaterfall, planVsActual, sectorTemplates, funderOnePager, decisionChain, supplierChannelCompare, staffingCapacity, expansionCompare, proactiveAlerts, timedOfferCompare, timedChannelCompare, seasonalInventoryPlan, seasonalMarketingPlan, competitorPriceCompare, ALERT_THRESHOLDS, createUniformSampler, CAUSE_DEFS, REGRET_SCENARIOS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.SimEngine = api;
 })(typeof window !== 'undefined' ? window : globalThis);
