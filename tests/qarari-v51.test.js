@@ -8,16 +8,16 @@ const html = read('public/index.html'), js = read('public/platform.js'),
 let passed = 0;
 function check(name, fn) { fn(); passed++; console.log('✓ ' + name); }
 
-check('ختم v75 وكسر كاش وعامل خدمة قراري', () => {
-  assert.ok(html.includes('>v75<') && html.includes('إصدار v75') && html.includes('محسّن v75'));
+check('ختم v76 وكسر كاش وعامل خدمة قراري', () => {
+  assert.ok(html.includes('>v76<') && html.includes('إصدار v76') && html.includes('محسّن v76'));
   for (const a of ['platform.css', 'ai-config.js', 'platform-core.js', 'platform.js', 'decision-ops.js', 'accessibility.js'])
-    assert.ok(html.includes(a + '?v=v75'), a);
-  assert.ok(sw.includes('qarari-shell-v75'), 'كاش قراري');
+    assert.ok(html.includes(a + '?v=v76'), a);
+  assert.ok(sw.includes('qarari-shell-v76'), 'كاش قراري');
   assert.ok(sw.includes('k !== CACHE'), 'الكاش القديم يُحذف عند التفعيل فالاسم الجديد آمن');
 });
 
 check('الاسم قراري Qarari في كل موضع يراه المستخدم', () => {
-  assert.ok(html.includes('<title>قراري —'), 'عنوان الصفحة بلا تكرار v75');
+  assert.ok(html.includes('<title>قراري —'), 'عنوان الصفحة بلا تكرار v76');
   assert.ok((html.match(/<strong>قراري<\/strong>/g) || []).length >= 2, 'علامة ترويسة وتذييل بلا تكرار');
   assert.ok(manifest.includes('"name": "Qarari') && manifest.includes('"short_name": "Qarari"'), 'manifest وPWA');
   for (const f of ['guide', 'privacy', 'terms', 'landing', 'pricing-guide', 'project-report-guide', 'whatsapp-messages-guide', 'shop'])

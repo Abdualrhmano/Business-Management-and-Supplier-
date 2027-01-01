@@ -114,7 +114,7 @@ check('5 كل مداخل التنقل تمر بالحارس وختم v20', () =>
   assert.ok((html.match(/href="#\//g) || []).length >= 20, 'روابط hash');
   assert.strictEqual((js.match(/jumpToY\(targetY\)/g) || []).length, 3, 'تعريف + قفزة قبل وبعد التبديل');
   assert.ok(js.includes('cancelRouteJump()') && js.includes('TawwarCancelRouteJump'), 'استثناء تمرير مقصود');
-  assert.ok(html.includes('>v75<') && html.includes('إصدار v75') && html.includes('platform.js?v=v75'));
+  assert.ok(html.includes('>v76<') && html.includes('إصدار v76') && html.includes('platform.js?v=v76'));
   return 'مدخل واحد محروس + v20';
 });
 console.log('route-jump-v17: ' + passed + '/' + passed + ' ناجح');

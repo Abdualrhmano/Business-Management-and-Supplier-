@@ -2109,7 +2109,7 @@ html{scroll-padding-top:var(--sticky-offset)}
 .capital-reserve-table td:last-child,.stock-lead-table td:last-child{min-width:0;overflow-wrap:anywhere}
 .capital-reserve-table td:last-child .nowrap,.stock-lead-table td:last-child .nowrap{white-space:normal;overflow-wrap:anywhere}
 
-/* v75 beginner start (English) */
+/* v76 beginner start (English) */
 .beginner-start{margin:22px 0;padding:20px;border:1px solid var(--line);border-radius:var(--r-lg);background:var(--surface)}
 .beginner-start h2{margin:0 0 14px}
 .beginner-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;list-style:none;margin:0;padding:0}
@@ -2124,14 +2124,14 @@ html{scroll-padding-top:var(--sticky-offset)}
 .beginner-glossary dd{margin:2px 0 0;color:var(--muted);line-height:1.55}
 @media(max-width:760px){.beginner-steps{grid-template-columns:1fr}.beginner-glossary dl{grid-template-columns:1fr}}
 
-/* v75 English LTR: top nav labels are wider; keep every label fully visible */
+/* v76 English LTR: top nav labels are wider; keep every label fully visible */
 html[dir="ltr"] .main-nav{justify-content:flex-start}
 html[dir="ltr"] .main-nav a{padding:8px 8px;font-size:.9rem}
 html[dir="ltr"] .brand-text small{white-space:nowrap}
 @media(max-width:1400px){html[dir="ltr"] .main-nav .nav-tier-2{display:none}}
 @media(max-width:1180px){html[dir="ltr"] .brand-text small{display:none}}
 
-/* v75 device fixes: English intel actions never clip/overlap; LTR tab fades; admin */
+/* v76 device fixes: English intel actions never clip/overlap; LTR tab fades; admin */
 .intel-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:10px;align-items:end}
 .intel-actions .btn{width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.3;height:auto;min-height:52px;padding-inline:10px}
 .intel-actions .intel-scen-label{display:flex;flex-direction:column;gap:5px;min-width:0;margin:0}
@@ -2153,3 +2153,19 @@ html[dir="ltr"] .tabbar-scroll-next .ui-icon{transform:rotate(180deg)}
 .admin-kpi{border:1px solid var(--line);border-radius:12px;padding:12px;min-width:0}
 .admin-kpi b{display:block;font-size:1.2rem;overflow-wrap:anywhere}
 .admin-kpi span{color:var(--muted)}
+
+/* v76 device notes: balanced KPI/action rows, no equal-height card blanks, no oval buttons */
+.admin-kpis{grid-template-columns:repeat(6,minmax(0,1fr))}
+@media(max-width:1099px){.admin-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:560px){.admin-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.admin-grid{align-items:start}
+.admin-card ul{overflow-wrap:break-word;word-break:normal;hyphens:none}
+.admin-card li{overflow-wrap:break-word}
+.intel-actions{grid-template-columns:repeat(5,minmax(0,1fr));align-items:end}
+.intel-actions .btn{border-radius:14px;white-space:nowrap;font-size:.92rem;padding-inline:8px;overflow-wrap:normal}
+@media(max-width:899px){.intel-actions{grid-template-columns:repeat(6,minmax(0,1fr))}.intel-actions>*{grid-column:span 2}.intel-actions #intelMemoBtn,.intel-actions #intelMemoCopyBtn{grid-column:span 3}.intel-actions .btn{white-space:normal}}
+@media(max-width:560px){.intel-actions{grid-template-columns:1fr 1fr}.intel-actions>*{grid-column:auto}.intel-actions #intelRunBtn{grid-column:1/-1}.intel-actions #intelMemoBtn,.intel-actions #intelMemoCopyBtn{grid-column:auto}.intel-actions .btn{white-space:normal}}
+
+.admin-kpis{align-items:start}
+
+@media(max-width:560px){.intel-actions .btn{font-size:.88rem;padding-inline:6px;white-space:nowrap}}

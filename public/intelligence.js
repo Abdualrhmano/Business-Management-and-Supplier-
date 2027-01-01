@@ -980,7 +980,7 @@
   function ensureSim() {
     if (root.SimEngine) return Promise.resolve(true);
     return new Promise(res => {
-      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v75';
+      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v76';
       sc.onload = () => res(!!root.SimEngine); sc.onerror = () => res(false);
       document.head.appendChild(sc);
     });
@@ -2718,7 +2718,7 @@
       lastMeta = { trials: adv.trials, weeklyObservations: (adv.calibration.observations && adv.calibration.observations.weeks) || 0, knownFields: known, totalFields: Math.max(known, 12) };
       const exp = explainProbability(lastSummary, lastMeta);
       status.className = 'note ok';
-      status.textContent = 'اكتمل التحليل: ' + fmt(adv.trials) + ' احتمال على جهازك.';
+      status.textContent = 'اكتمل التحليل: ' + fmt(adv.trials) + ' سيناريو احتمالي حُسب على جهازك.';
       out.innerHTML = '<p class="intel-verdict">' + bidiRichText(exp.verdict) + '</p>' +
         '<div class="intel-confidence" role="img" aria-label="ثقة النموذج ' + exp.confidence.score + ' من 100"><span>ثقة النموذج: <b>' + esc(exp.confidence.grade) + ' (' + toArDigits(exp.confidence.score) + '/' + toArDigits(100) + ')</b></span><span class="intel-meter"><i style="width:' + exp.confidence.score + '%"></i></span><small>' + bidiRichText(exp.confidence.reasons.join('؛ ')) + '</small></div>' +
         '<ul class="intel-lines">' + exp.lines.map(x => '<li>' + bidiRichText(x) + '</li>').join('') + '</ul>';
