@@ -1,16 +1,16 @@
-// v78: full English interface + beginner start + use-readiness
+// v79: full English interface + beginner start + use-readiness
 const assert = require('assert');
 const fs = require('fs');
 const read = p => fs.readFileSync(p, 'utf8');
 let passed = 0;
 function check(name, fn) { fn(); passed++; console.log('✓ ' + name); }
 
-check('v78 stamps, cache, service worker, i18n loaded everywhere', () => {
+check('v79 stamps, cache, service worker, i18n loaded everywhere', () => {
   const html = read('public/index.html'), sw = read('public/sw.js');
-  assert.ok(html.includes('>v78<') && html.includes('إصدار v78') && html.includes('محسّن v78'));
-  assert.ok(sw.includes('qarari-shell-v78') && sw.includes('i18n-en.js?v=v78'));
+  assert.ok(html.includes('>v79<') && html.includes('إصدار v79') && html.includes('محسّن v79'));
+  assert.ok(sw.includes('qarari-shell-v79') && sw.includes('i18n-en.js?v=v79'));
   for (const f of ['index.html','shop.html','guide.html','landing.html','privacy.html','terms.html','pricing-guide.html','project-report-guide.html','whatsapp-messages-guide.html'])
-    assert.ok(read('public/' + f).includes('i18n-en.js?v=v78'), f);
+    assert.ok(read('public/' + f).includes('i18n-en.js?v=v79'), f);
 });
 
 check('English dictionary covers extracted segments, no Arabic values', () => {
@@ -43,7 +43,7 @@ check('beginner start: 3 steps, example saves nothing, glossary', () => {
   assert.ok(html.includes('Words we use, in plain English'));
   assert.ok(html.includes('Break-even price') && html.includes('Negative-cash risk'));
   assert.ok(js.includes("querySelector('#beginnerExampleBtn')"));
-  const toggle = js.slice(js.indexOf('beginner example toggle'), js.indexOf('v78 admin/owner view'));
+  const toggle = js.slice(js.indexOf('beginner example toggle'), js.indexOf('v79 admin/owner view'));
   assert.ok(!toggle.includes('localStorage'), 'example toggle must not write storage');
   assert.ok(css.includes('.beginner-steps'));
 });
@@ -65,4 +65,4 @@ check('manifest English LTR, PWA fields present', () => {
   assert.ok(!/[\u0600-\u06FF]/.test(JSON.stringify(m)));
 });
 
-console.log('sector-v78 checks:', passed);
+console.log('sector-v79 checks:', passed);

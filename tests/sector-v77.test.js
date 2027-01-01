@@ -1,14 +1,14 @@
-// v78: fix v76 device notes (admin blank gaps + stale SW/cache, intel button/placeholder/status, home LTR alignment + case table)
+// v79: fix v76 device notes (admin blank gaps + stale SW/cache, intel button/placeholder/status, home LTR alignment + case table)
 const assert = require('assert');
 const fs = require('fs');
 const read = p => fs.readFileSync(p, 'utf8');
 let passed = 0;
 function check(name, fn) { fn(); passed++; console.log('✓ ' + name); }
 
-check('v78 stamps and cache', () => {
+check('v79 stamps and cache', () => {
   const html = read('public/index.html'), sw = read('public/sw.js');
-  assert.ok(html.includes('>v78<') && html.includes('إصدار v78') && html.includes('محسّن v78'));
-  assert.ok(sw.includes('qarari-shell-v78') && sw.includes('i18n-en.js?v=v78'));
+  assert.ok(html.includes('>v79<') && html.includes('إصدار v79') && html.includes('محسّن v79'));
+  assert.ok(sw.includes('qarari-shell-v79') && sw.includes('i18n-en.js?v=v79'));
   assert.ok(!html.includes('v76') && !sw.includes('v76'));
 });
 
@@ -21,12 +21,12 @@ check('admin masonry columns: no blank under short cards', () => {
 
 check('service worker update handover is per-version and stale caches cleaned', () => {
   const js = read('public/platform.js');
-  assert.ok(js.includes("sessionStorage.getItem('tawwar-sw-reloaded-v78')"), 'reload guard is per version, not once per session');
+  assert.ok(js.includes("sessionStorage.getItem('tawwar-sw-reloaded-v79')"), 'reload guard is per version, not once per session');
   assert.ok(js.includes("sw.postMessage({type:'SKIP_WAITING'})"), 'skip-waiting sent to installing worker itself');
-  const admin = js.slice(js.indexOf('v78 admin/owner view'));
+  const admin = js.slice(js.indexOf('v79 admin/owner view'));
   assert.ok(admin.includes('await reg.update()'), 'admin forces an update check');
   assert.ok(admin.includes("pending.addEventListener('statechange'"), 'admin waits for activation');
-  assert.ok(admin.includes("k.indexOf('qarari-shell-')===0&&k!=='qarari-shell-v78'"), 'stale shell caches identified');
+  assert.ok(admin.includes("k.indexOf('qarari-shell-')===0&&k!==CURRENT_CACHE"), 'stale shell caches identified');
   assert.ok(admin.includes('caches.delete(k)'), 'stale shell caches deleted once controlled');
   assert.ok(!admin.includes('localStorage.setItem') && !admin.includes('localStorage.removeItem'), 'admin never writes user data');
 });
@@ -68,4 +68,4 @@ check('dynamic Arabic leak segments from analyzed panels are in dictionary', () 
     assert.ok(dict[k] && !/[؀-ۿ]/.test(dict[k]), k);
 });
 
-console.log('sector-v78 checks:', passed);
+console.log('sector-v79 checks:', passed);

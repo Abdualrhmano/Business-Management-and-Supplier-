@@ -1,33 +1,43 @@
 // عامل خدمة «قراري»: هيكل فقط — شبكة أولًا حتى تظهر الدفعات الجديدة، وكاش بديل دون اتصال
-const CACHE = 'qarari-shell-v78';
+const CACHE = 'qarari-shell-v79';
 const SHELL = [
-  'index.html', 'i18n-en.js?v=v78', 'platform.css?v=v78', 'platform-core.js?v=v78', 'ai-config.js?v=v78', // محرك المحاكاة كسول: لا يدخل هيكل الفتح الأول
-  'platform.js?v=v78', 'decision-ops.js?v=v78', 'accessibility.js?v=v78', // ذكاء القرار كسول عند وجهته فقط
+  'index.html', 'i18n-en.js?v=v79', 'platform.css?v=v79', 'platform-core.js?v=v79', 'ai-config.js?v=v79', // محرك المحاكاة كسول: لا يدخل هيكل الفتح الأول
+  'platform.js?v=v79', 'decision-ops.js?v=v79', 'accessibility.js?v=v79', // ذكاء القرار كسول عند وجهته فقط
   'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png',
   'guide.html', 'privacy.html', 'terms.html', 'landing.html',
   'pricing-guide.html', 'project-report-guide.html', 'whatsapp-messages-guide.html'
 ];
 const SHELL_PATHS = new Set(SHELL.map(p => new URL(p, self.registration.scope).pathname));
-// v78: التفعيل أولًا والتخزين المسبق بعده. كان التثبيت ينتظر تخزين 17 ملفًا
-// من الشبكة قبل أن يصبح العامل الجديد فعّالًا، فعلى جهاز حقيقي بطيء بقي
-// العامل الجديد «منتظرًا» وبقي كاش النسخة السابقة بجانب كاش الحالية رغم
-// التحديثات المتكررة (كل تحديث يعيد فتح الصفحة قبل اكتمال التثبيت).
-// الآن: skipWaiting فورًا، وحذف الكاش القديم والمطالبة بالعملاء أول ما
-// يفعّل، ثم التخزين المسبق في الخلفية (والتخزين عند الاستخدام في fetch).
+// v79: التفعيل أولًا والتخزين المسبق بعده (إصلاح v78)، وكاش النسخة الحالية
+// يُنشأ قبل حذف القديم لا بعده. على جهاز المستخدم ظهر عامل نشط وتبويب غير
+// متحكم به (hard refresh يتجاوز العامل لهذا التحميل وحده) وكاش حالي غير
+// منشأ بعد لأن الأدمن حذف القديم قبل أن يكتمل تفعيل الجديد. الآن رسالة
+// ENSURE_SHELL تجعل العامل النشط يطالب بالعملاء وينشئ كاش النسخة الحالية
+// ويخزّن الهيكل ويحذف القديم، ويرد على الصفحة بالنتيجة، فلا تبقى حالة
+// «لا كاش حالي ولا قديم» المتناقضة ظاهريًا.
+async function ensureShell() {
+  const cache = await caches.open(CACHE); // إنشاء كاش النسخة الحالية أولًا
+  const keys = await caches.keys();
+  await Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)));
+  await self.clients.claim();
+  const results = await Promise.allSettled(SHELL.map(u => cache.add(u)));
+  return { cache: CACHE, stored: results.filter(r => r.status === 'fulfilled').length, shell: SHELL.length };
+}
 self.addEventListener('install', event => {
   event.waitUntil(self.skipWaiting());
 });
 self.addEventListener('activate', event => {
-  event.waitUntil((async () => {
-    const keys = await caches.keys();
-    await Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)));
-    await self.clients.claim();
-    const cache = await caches.open(CACHE);
-    await Promise.allSettled(SHELL.map(u => cache.add(u)));
-  })());
+  event.waitUntil(ensureShell());
 });
 self.addEventListener('message', event => {
-  if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
+  if (!event.data) return;
+  if (event.data.type === 'SKIP_WAITING') self.skipWaiting();
+  if (event.data.type === 'ENSURE_SHELL') {
+    const port = event.ports && event.ports[0];
+    event.waitUntil(ensureShell()
+      .then(r => { if (port) port.postMessage({ ok: true, cache: r.cache, stored: r.stored, shell: r.shell }); })
+      .catch(e => { if (port) port.postMessage({ ok: false, cache: CACHE, error: String(e && e.message || e) }); }));
+  }
 });
 self.addEventListener('fetch', event => {
   const req = event.request;

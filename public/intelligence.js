@@ -980,7 +980,7 @@
   function ensureSim() {
     if (root.SimEngine) return Promise.resolve(true);
     return new Promise(res => {
-      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v78';
+      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v79';
       sc.onload = () => res(!!root.SimEngine); sc.onerror = () => res(false);
       document.head.appendChild(sc);
     });
@@ -2838,7 +2838,7 @@
       });
     }
     renderGuard(); renderAlerts(); renderScenarios(); renderPlan(renderAlerts()); renderGoal();
-    // v78: no auto-run on entry — status and panels stay in the honest
+    // v79: no auto-run on entry — status and panels stay in the honest
     // "no analysis yet" state until the user presses Analyze.
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();

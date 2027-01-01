@@ -12,13 +12,13 @@ const plan = E.currentPlan(proj);
 let passed = 0;
 function check(name, fn) { fn(); passed++; console.log('✓ ' + name); }
 
-check('ختم v78 وكسر كاش وعامل خدمة ولوحة توظيف/طاقة', () => {
+check('ختم v79 وكسر كاش وعامل خدمة ولوحة توظيف/طاقة', () => {
   const html = read('public/index.html'), sw = read('public/sw.js'), css = read('public/platform.css');
-  assert.ok(html.includes('>v78<') && html.includes('إصدار v78') && html.includes('محسّن v78'));
-  assert.ok(html.includes('جديد v78') && html.includes('intelStaffing') && html.includes('توظيف/طاقة باحتمالات'));
-  assert.ok(sw.includes('qarari-shell-v78'));
+  assert.ok(html.includes('>v79<') && html.includes('إصدار v79') && html.includes('محسّن v79'));
+  assert.ok(html.includes('جديد v79') && html.includes('intelStaffing') && html.includes('توظيف/طاقة باحتمالات'));
+  assert.ok(sw.includes('qarari-shell-v79'));
   for (const a of ['platform.css', 'platform.js', 'decision-ops.js', 'accessibility.js'])
-    assert.ok(html.includes(a + '?v=v78'), a);
+    assert.ok(html.includes(a + '?v=v79'), a);
   assert.ok(css.includes('.intel-staffing-panel') && css.includes('.bidi-wrap'));
 });
 
