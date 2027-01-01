@@ -332,7 +332,7 @@
   function ensureSim() {
     if (simReady) return Promise.resolve(true);
     return new Promise(resolve => {
-      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v63';
+      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v64';
       sc.onload = () => { simReady = typeof root.SimEngine !== 'undefined'; resolve(simReady); };
       sc.onerror = () => resolve(false);
       document.head.appendChild(sc);

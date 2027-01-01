@@ -13,14 +13,14 @@ let passed = 0;
 function check(name, fn) { fn(); passed++; console.log('✓ ' + name); }
 const byId = (c, id) => c.alternatives.find(x => x.id === id);
 
-check('ختم v63 وكسر كاش وعامل خدمة ولوحة عروض زمنية', () => {
+check('ختم v64 وكسر كاش وعامل خدمة ولوحة عروض زمنية', () => {
   const html = read('public/index.html'), sw = read('public/sw.js'), css = read('public/platform.css');
-  assert.ok(html.includes('>v63<') && html.includes('إصدار v63') && html.includes('محسّن v63'));
-  assert.ok(html.includes('جديد v63') && html.includes('intelTimedOffers') &&
+  assert.ok(html.includes('>v64<') && html.includes('إصدار v64') && html.includes('محسّن v64'));
+  assert.ok(html.includes('جديد v64') && html.includes('intelTimedOffers') &&
     html.includes('مقارنة أسعار/عروض زمنية باحتمالات'));
-  assert.ok(sw.includes('qarari-shell-v63'));
+  assert.ok(sw.includes('qarari-shell-v64'));
   for (const a of ['platform.css', 'platform.js', 'decision-ops.js', 'accessibility.js'])
-    assert.ok(html.includes(a + '?v=v63'), a);
+    assert.ok(html.includes(a + '?v=v64'), a);
   assert.ok(css.includes('.intel-offers-panel') && css.includes('.offer-table'));
 });
 
@@ -157,7 +157,7 @@ check('عيوب جهاز v61: سوق لا يتيمة وأرقام نسب موح�
   const js = read('public/intelligence.js'), css = read('public/platform.css');
   assert.ok(js.includes("replace(/(راتب سوق|دراسة سوق)/g, '<span class=\"nowrap\">$1</span>')"));
   assert.ok(js.includes("String(n) === '0' ? '٠' : toArDigits(String(n))"));
-  assert.ok(js.includes("replace(/0%/g, '٠%')"));
+  assert.ok(js.includes("replace(/%/g, '٪')"));
   assert.ok(js.includes('pro-count-label nowrap'));
   assert.ok(css.includes('.pro-count{grid-template-columns:auto 1fr}'));
   assert.ok(css.includes('.pro-count-label{white-space:nowrap}'));

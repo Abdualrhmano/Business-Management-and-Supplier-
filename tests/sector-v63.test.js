@@ -13,14 +13,14 @@ let passed = 0;
 function check(name, fn) { fn(); passed++; console.log('✓ ' + name); }
 const byId = (c, id) => c.alternatives.find(x => x.id === id);
 
-check('ختم v63 وكسر كاش وعامل خدمة ولوحة قنوات بعمولات زمنية', () => {
+check('ختم v64 وكسر كاش وعامل خدمة ولوحة قنوات بعمولات زمنية', () => {
   const html = read('public/index.html'), sw = read('public/sw.js'), css = read('public/platform.css');
-  assert.ok(html.includes('>v63<') && html.includes('إصدار v63') && html.includes('محسّن v63'));
-  assert.ok(html.includes('جديد v63') && html.includes('intelTimedChannels') &&
+  assert.ok(html.includes('>v64<') && html.includes('إصدار v64') && html.includes('محسّن v64'));
+  assert.ok(html.includes('جديد v64') && html.includes('intelTimedChannels') &&
     html.includes('مقارنة قنوات بيع بعمولات زمنية باحتمالات'));
-  assert.ok(sw.includes('qarari-shell-v63'));
+  assert.ok(sw.includes('qarari-shell-v64'));
   for (const a of ['platform.css', 'platform.js', 'decision-ops.js', 'accessibility.js'])
-    assert.ok(html.includes(a + '?v=v63'), a);
+    assert.ok(html.includes(a + '?v=v64'), a);
   assert.ok(css.includes('.intel-channels-panel') && css.includes('.channel-table'));
 });
 
@@ -156,9 +156,9 @@ check('عيوب جهاز v62: نسب مشرقية وتسميات قصيرة وخ
   assert.ok(!html.includes('±10%') && html.includes('±١٠٪'));
   assert.ok(!html.includes('أسوأ 5%') && html.includes('أسوأ ٥٪'));
   // تسميات نموذج العرض قصيرة و% ملتصقة بتسميتها
-  assert.ok(js.includes('<span class="cmp-label">تغير السعر %</span>'));
-  assert.ok(js.includes('<span class="cmp-label">طلب ما بعد العرض %</span>'));
-  assert.ok(!js.includes('تغير طلب ما بعد العرض %'));
+  assert.ok(js.includes('<span class="cmp-label">تغير السعر ٪</span>'));
+  assert.ok(js.includes('<span class="cmp-label">طلب ما بعد العرض ٪</span>'));
+  assert.ok(!js.includes('تغير طلب ما بعد العرض'));
   assert.ok(css.includes('.cmp-form .cmp-label{white-space:nowrap}'));
   // خلايا جدول العروض أوسع ووحدة/شهر لا تنكسر
   assert.ok(css.includes('.offer-table{min-width:860px}'));

@@ -35,7 +35,7 @@ check('«مفعلة» لا تلفّ وفراغات ذكاء القرار ممل�
   assert.ok(css.includes('.intel-grid>article:last-child{grid-column:1/-1}'), 'alerts span');
 });
 check('النسخة v28 والأصول المرقّمة وعامل الخدمة', () => {
-  assert.ok(html.includes('>v63<') && html.includes('platform.css?v=v63') && html.includes('platform.js?v=v63'));
-  assert.ok(sw.includes('qarari-shell-v63'));
+  assert.ok(html.includes('>v64<') && html.includes('platform.css?v=v64') && html.includes('platform.js?v=v64'));
+  assert.ok(sw.includes('qarari-shell-v64'));
 });
 console.log('tabbar-edge v28: ' + passed + '/' + passed + ' ناجح');

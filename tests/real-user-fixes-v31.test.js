@@ -49,7 +49,7 @@ check('5 ذكاء القرار: 7/30/90 دائمًا ومنزلقات ماذا �
   const est = I.whatIfEstimate({ netP5: 1000, netP50: 5000, netP95: 9000 }, 5000, 6500);
   assert.strictEqual(est.delta, 1500); assert.strictEqual(est.netEstimate, 6500);
   assert.ok(est.lossEstimatePercent < 5 && est.note.includes('لا إعادة محاكاة'));
-  assert.ok(intel.includes("['price','السعر %'],['demand','الطلب %'],['cost','التكلفة %']") && intel.includes('intelWi-'));
+  assert.ok(intel.includes("['price','السعر ٪'],['demand','الطلب ٪'],['cost','التكلفة ٪']") && intel.includes('intelWi-'));
   assert.strictEqual(C.searchPlatform('ذكاء القرار')[0].route, '#/intelligence');
 });
 
@@ -91,9 +91,9 @@ check('11 معاينة الرسائل على قدر محتواها', () => {
   assert.ok(html.includes('msg-preview-panel'));
 });
 
-check('إصدار v63 أختام وكسر كاش وعامل خدمة', () => {
-  assert.ok(html.includes('>v63<') && html.includes('إصدار v63') && html.includes('محسّن v63'));
-  assert.ok(fs.readFileSync('public/sw.js', 'utf8').includes('qarari-shell-v63'));
+check('إصدار v64 أختام وكسر كاش وعامل خدمة', () => {
+  assert.ok(html.includes('>v64<') && html.includes('إصدار v64') && html.includes('محسّن v64'));
+  assert.ok(fs.readFileSync('public/sw.js', 'utf8').includes('qarari-shell-v64'));
   assert.ok(!html.includes('?v=v30'));
 });
 

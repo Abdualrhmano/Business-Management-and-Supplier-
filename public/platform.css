@@ -2008,3 +2008,12 @@ html{scroll-padding-top:var(--sticky-offset)}
 .cmp-form{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))}
 .cmp-form .cmp-label{white-space:nowrap}
 .cmp-form label small{color:var(--muted);font-weight:400}
+
+/* v64: خطة مخزون موسمية + إصلاح عيوب جهاز v63 (٪ عربية، شريط لاصق يقص مقدمة، عنوان عمود ينكسر) */
+.intel-seasonal-stock-panel{grid-column:1/-1}
+.seasonal-stock-table{min-width:860px;table-layout:fixed;width:100%}.seasonal-stock-table th:nth-child(1){width:24%}.seasonal-stock-table th:nth-child(2){width:19%}.seasonal-stock-table th:nth-child(3){width:15%}.seasonal-stock-table th:nth-child(4){width:22%}.seasonal-stock-table th:nth-child(5){width:20%}.seasonal-stock-table td:first-child{min-width:0}
+.seasonal-months-table{min-width:760px;table-layout:fixed;width:100%}.seasonal-months-table th:nth-child(1){width:16%}.seasonal-months-table th:nth-child(2){width:16%}.seasonal-months-table th:nth-child(3){width:16%}.seasonal-months-table th:nth-child(4){width:20%}.seasonal-months-table th:nth-child(5){width:16%}.seasonal-months-table th:nth-child(6){width:16%}
+.cmp-table th{white-space:nowrap}
+html{scroll-padding-top:176px}
+.result-panel{scroll-margin-top:176px}
+@media(max-width:860px){html{scroll-padding-top:158px}.result-panel{scroll-margin-top:158px}}

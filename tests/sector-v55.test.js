@@ -13,13 +13,13 @@ const r2 = n => Math.round(n * 100) / 100;
 let passed = 0;
 function check(name, fn) { fn(); passed++; console.log('✓ ' + name); }
 
-check('ختم v63 وكسر كاش وعامل خدمة ولوحة قوالب', () => {
+check('ختم v64 وكسر كاش وعامل خدمة ولوحة قوالب', () => {
   const html = read('public/index.html'), sw = read('public/sw.js');
-  assert.ok(html.includes('>v63<') && html.includes('إصدار v63') && html.includes('محسّن v63'));
-  assert.ok(html.includes('جديد v63') && html.includes('intelTemplates') && html.includes('قوالب قرار قطاعية'));
-  assert.ok(sw.includes('qarari-shell-v63'));
+  assert.ok(html.includes('>v64<') && html.includes('إصدار v64') && html.includes('محسّن v64'));
+  assert.ok(html.includes('جديد v64') && html.includes('intelTemplates') && html.includes('قوالب قرار قطاعية'));
+  assert.ok(sw.includes('qarari-shell-v64'));
   for (const a of ['platform.css', 'platform.js', 'decision-ops.js', 'accessibility.js'])
-    assert.ok(html.includes(a + '?v=v63'), a);
+    assert.ok(html.includes(a + '?v=v64'), a);
 });
 
 check('إعادة طلب: نقطة وأمان وكمية وقيمة متسقة حسابيًا', () => {
@@ -118,7 +118,7 @@ check('صغائر جهاز: وحدة لا يتيمة وأرقام موحدة و�
   assert.ok(css.includes('.intel-actions .btn{white-space:nowrap'));
   assert.ok(css.includes('.tpl-grid') && css.includes('.tpl-months'));
   const { fmt } = require('../public/intelligence.js');
-  assert.strictEqual(fmt(0), '0'); // صفر واضح يبقى
+  assert.strictEqual(fmt(0), '٠'); // صفر مشرقي موحد
 });
 
 check('واجهة ومذكرة تحملان القوالب وبحث يصلها', () => {

@@ -17,13 +17,13 @@ const r2 = n => Math.round(n * 100) / 100;
 let passed = 0;
 function check(name, fn) { fn(); passed++; console.log('✓ ' + name); }
 
-check('ختم v63 وكسر كاش وعامل خدمة ولوحة خطة/فعلي', () => {
+check('ختم v64 وكسر كاش وعامل خدمة ولوحة خطة/فعلي', () => {
   const html = read('public/index.html'), sw = read('public/sw.js');
-  assert.ok(html.includes('>v63<') && html.includes('إصدار v63') && html.includes('محسّن v63'));
-  assert.ok(html.includes('جديد v63') && html.includes('intelPlanActual') && html.includes('خطة مقابل فعلي ونقطة ضيق النقد'));
-  assert.ok(sw.includes('qarari-shell-v63'));
+  assert.ok(html.includes('>v64<') && html.includes('إصدار v64') && html.includes('محسّن v64'));
+  assert.ok(html.includes('جديد v64') && html.includes('intelPlanActual') && html.includes('خطة مقابل فعلي ونقطة ضيق النقد'));
+  assert.ok(sw.includes('qarari-shell-v64'));
   for (const a of ['platform.css', 'platform.js', 'decision-ops.js', 'accessibility.js'])
-    assert.ok(html.includes(a + '?v=v63'), a);
+    assert.ok(html.includes(a + '?v=v64'), a);
 });
 
 check('خطة أسبوعية ونسبة تحقق وانحراف متسقة حسابيًا', () => {
@@ -91,8 +91,8 @@ check('مدخلات شاذة: لا NaN/Infinity', () => {
 check('صغائر جهاز: صفر واضح وشريط شلال مرئي ومنزلقات تملأ العرض', () => {
   const js = read('public/intelligence.js'), css = read('public/platform.css');
   const { fmt, fmtSigned } = require('../public/intelligence.js');
-  assert.strictEqual(fmt(0), '0');
-  assert.strictEqual(fmtSigned(0), '0');
+  assert.strictEqual(fmt(0), '٠');
+  assert.strictEqual(fmtSigned(0), '٠');
   assert.ok(js.includes('Math.max(1.8,'));
   assert.ok(css.includes('.wf-bar{min-width:10px}'));
   assert.ok(css.includes('.intel-whatif{grid-template-columns:repeat(3,minmax(0,1fr))'));

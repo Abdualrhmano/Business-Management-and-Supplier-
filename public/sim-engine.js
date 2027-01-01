@@ -2851,7 +2851,204 @@
   }
 
 
-  const api = { SIM_LEVELS, levelById, createStreamingStats, planBounds, currentPlan, derivePlan, planToFields, simContext, createSimJob, runSimulation, lhsPlans, seedPlans, mutatePlans, createSearchJob, runSearch, planScore, morrisSensitivity, paretoFront, expectedMonthlyNet, SHOCK_ASSUMPTIONS, SHOCK_CATALOG, normalizeProjectModel, pipeline, explainDecision, valueOfInformation, comparePlansDetailed, calibrateFromWeekly, tailCopulaComparison, minimaxRegret, realOptions, sobolIndices, advancedProbability, decisionGrid, stressScenarios, contributionWaterfall, planVsActual, sectorTemplates, funderOnePager, decisionChain, supplierChannelCompare, staffingCapacity, expansionCompare, proactiveAlerts, timedOfferCompare, timedChannelCompare, ALERT_THRESHOLDS, createUniformSampler, CAUSE_DEFS, REGRET_SCENARIOS };
+  // ===== قطاع v64: خطة مخزون موسمية باحتمالات =====
+  // سياسات طلب معلنة (رشيقة/متوازنة/آمنة أو سياستك) عبر أشهر موسميتك كما
+  // اخترتها في نموذج المشروع (مسطحة صادقة إن كانت ثابتة): لكل شهر طلب
+  // متوقع بعامل الموسم، وكمية طلب ترفع المخزون لمستهدف تغطية + أمان،
+  // ومبيعات مقصوصة بالمخزون والطاقة، وتكلفة احتفاظ وطلب، ونقد لازم.
+  // الاحتمالات بمحاكاة طلب متذبذب (معامل تذبذب معلن) بنفس البذرة لكل
+  // سياسة: احتمال نفاد وفائض ومبيعات ضائعة متوقعة ونقد لازم عند 90%.
+  // لا أرقام سوق مختلقة ولا توصية شراء ملزمة.
+  function seasonalInventoryPlan(project, planInput, opts) {
+    const o = opts || {};
+    const p = Core.normalizeProject(project);
+    const plan = planInput || currentPlan(p);
+    const d = derivePlan(p, plan);
+    const finite = (v, fb) => Number.isFinite(Number(v)) && v !== '' && v != null ? Number(v) : fb;
+    if (!(d.sellPrice > 0) || !(d.expectedDemand > 0) || d.profitUnit == null) {
+      return { valid: false, policies: [], ranked: [],
+        note: 'لا خطة مخزون موسمية بعد: تحتاج سعر بيع وطلبًا شهريًا وربح وحدة قابلًا للحساب من نموذج مشروعك أولًا.' };
+    }
+    const monthsCount = clamp(Math.round(finite(o.months, 6)), 3, 12);
+    const startMonth = clamp(Math.round(finite(o.startMonth, 1)), 1, 12);
+    const factorsAll = Core.demandForecast(p).map(m => clamp(finite(m.factor, 1), 0.05, 4));
+    const flat = Math.max(...factorsAll) === Math.min(...factorsAll);
+    const monthRows = Array.from({ length: monthsCount }, (_, i) => {
+      const month = ((startMonth - 1 + i) % 12) + 1;
+      const factor = factorsAll[month - 1];
+      return { index: i + 1, month, factor: r2(factor),
+        expectedDemandUnits: r2(d.expectedDemand * factor) };
+    });
+    const lead = clamp(finite(p.leadTimeDays, 7) || 7, 0, 365);
+    const cv = clamp(finite(o.demandCv, 0.3), 0.05, 1);
+    const landed = Math.max(0, p.productCost + p.packaging);
+    const holdingMonthlyRate = Math.max(0, p.holdingRatePercent) / 1200;
+    const orderCost = clamp(finite(p.orderCost, 0), 0, 1e12);
+    const capacity = p.capacity > 0 ? p.capacity : Infinity;
+    const openingStock = clamp(finite(p.currentStock, 0), 0, 1e9);
+    const defaults = [
+      { id: 'lean', name: 'رشيقة: تغطية قصيرة (افتراضي معلن)', coverDays: 7,
+        serviceLevelPercent: 90,
+        source: 'حساسية افتراضية من مدخلاتك: طلب الشهر + تغطية إضافية 7 أيام بعده ومستوى خدمة 90% — ليست توصية مورد' },
+      { id: 'balanced', name: 'متوازنة: تغطية نصف شهر إضافية (افتراضي معلن)', coverDays: 15,
+        serviceLevelPercent: 95,
+        source: 'حساسية افتراضية من مدخلاتك: طلب الشهر + تغطية إضافية 15 يومًا بعده ومستوى خدمة 95% — ليست توصية مورد' },
+      { id: 'safe', name: 'آمنة: شراء قبل الذروة (افتراضي معلن)', coverDays: 30,
+        serviceLevelPercent: 98,
+        source: 'حساسية افتراضية من مدخلاتك: طلب الشهر + تغطية إضافية 30 يومًا بعده ومستوى خدمة 98% تبني مخزونًا قبل أشهر الذروة — ليست توصية مورد' },
+    ];
+    const custom = (Array.isArray(o.policies) ? o.policies : [])
+      .filter(a => a && typeof a === 'object').slice(0, 6)
+      .map((a, i) => ({ id: String(a.id || ('custom-policy-' + (i + 1))).slice(0, 40),
+        name: String(a.name || ('سياستك ' + (i + 1))).slice(0, 80),
+        coverDays: clamp(Math.round(finite(a.coverDays, 15)), 0, 90),
+        serviceLevelPercent: clamp(finite(a.serviceLevelPercent, 95), 50, 99.5),
+        source: 'سياسة أدخلتها أنت على جهازك' }));
+    const defs = custom.length ? [...defaults.slice(1, 2), ...custom] : defaults;
+    const trials = clamp(Math.round(finite(o.trials, 4000) / 2) * 2, 100, 50000);
+    const seed = Math.round(finite(o.seed, 64064));
+    // تشغيل سياسة واحدة على سلسلة طلب شهرية (حتمية أو محاكاة)
+    const runPolicy = (def, demandSeries) => {
+      let stock = openingStock, cash = Math.max(0, p.capital), minCash = cash;
+      let totalOrderQty = 0, totalPurchaseCash = 0, totalHoldingCost = 0,
+        totalOrderFees = 0, totalSales = 0, totalLost = 0, stockoutMonths = 0,
+        surplusMonths = 0, peakStockValue = stock * landed;
+      const rows = demandSeries.map((demand, i) => {
+        const mr = monthRows[i];
+        const daily = mr.expectedDemandUnits / 30;
+        const safety = Math.ceil(Math.max(0, invNorm(def.serviceLevelPercent / 100)) *
+          daily * cv * Math.sqrt(lead));
+        const target = Math.ceil(mr.expectedDemandUnits + daily * def.coverDays + safety);
+        const opening = stock;
+        const orderQty = Math.max(0, Math.ceil(target - opening));
+        const purchaseCash = orderQty * landed;
+        const orderFee = orderQty > 0 ? orderCost : 0;
+        const available = opening + orderQty;
+        const sales = Math.min(demand, available, capacity);
+        const lost = Math.max(0, demand - sales);
+        stock = available - sales;
+        const holdingCost = (opening + stock) / 2 * landed * holdingMonthlyRate;
+        // نقد تقريبي معلن: شراء واحتفاظ وطلب خارجًا، وإيراد مبيعات بعد المرتجعات داخلًا
+        // الشراء يخرج قبل إيراد الشهر: النقد اللازم يلتقط قاع ما قبل البيع
+        minCash = Math.min(minCash, cash - purchaseCash - orderFee);
+        cash += sales * d.sellPrice * (1 - clamp(p.returnRatePercent, 0, 95) / 100) -
+          purchaseCash - holdingCost - orderFee;
+        minCash = Math.min(minCash, cash);
+        totalOrderQty += orderQty; totalPurchaseCash += purchaseCash;
+        totalHoldingCost += holdingCost; totalOrderFees += orderFee;
+        totalSales += sales; totalLost += lost;
+        if (lost > 0.5) stockoutMonths++;
+        const nextDemand = i + 1 < monthRows.length
+          ? monthRows[i + 1].expectedDemandUnits : mr.expectedDemandUnits;
+        if (stock > Math.max(nextDemand * 1.5, safety * 3)) surplusMonths++;
+        peakStockValue = Math.max(peakStockValue, available * landed);
+        return { index: mr.index, month: mr.month, factor: mr.factor,
+          expectedDemandUnits: mr.expectedDemandUnits,
+          openingStock: Math.round(opening), safetyStock: safety,
+          targetStock: target, orderQty, purchaseCash: r2(purchaseCash),
+          salesUnits: r2(sales), lostUnits: r2(lost),
+          closingStock: Math.round(stock), holdingCost: r2(holdingCost),
+          cashBalance: r2(cash) };
+      });
+      return { rows, totalOrderQty, totalPurchaseCash: r2(totalPurchaseCash),
+        totalHoldingCost: r2(totalHoldingCost), totalOrderFees: r2(totalOrderFees),
+        totalSalesUnits: r2(totalSales), totalLostUnits: r2(totalLost),
+        stockoutMonths, surplusMonths, peakStockValue: r2(peakStockValue),
+        endingStock: Math.round(stock), minCash: r2(minCash),
+        cashNeeded: r2(Math.max(0, -minCash)),
+        contribution: r2(totalSales * d.profitUnit - totalHoldingCost - totalOrderFees) };
+    };
+    const policies = defs.map(def => {
+      const det = runPolicy(def, monthRows.map(m => m.expectedDemandUnits));
+      // محاكاة بنفس البذرة لكل سياسة: طلب لوغاريتمي طبيعي بمتوسط متوقع
+      // ومعامل التذبذب المعلن، أزواج متقابلة لتقليل التباين
+      const rng = Core.seededRng(seed);
+      let stockoutTrials = 0, surplusTrials = 0, lostSum = 0, holdingSum = 0,
+        contribSum = 0;
+      const cashNeeds = new Float64Array(trials);
+      const sigma = Math.sqrt(Math.log(1 + cv * cv));
+      for (let t = 0; t < trials; t += 2) {
+        const zs = monthRows.map(() => {
+          let u = 0, v = 0;
+          while (u === 0) u = rng();
+          while (v === 0) v = rng();
+          return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+        });
+        for (const sign of [1, -1]) {
+          const series = monthRows.map((m, i) =>
+            m.expectedDemandUnits * Math.exp(sign * sigma * zs[i] - sigma * sigma / 2));
+          const r = runPolicy(def, series);
+          if (r.stockoutMonths > 0) stockoutTrials++;
+          if (r.surplusMonths > 0) surplusTrials++;
+          lostSum += r.totalLostUnits; holdingSum += r.totalHoldingCost;
+          contribSum += r.contribution;
+          cashNeeds[t + (sign > 0 ? 0 : 1)] = r.cashNeeded;
+        }
+      }
+      const sortedCash = [...cashNeeds].sort((a, b) => a - b);
+      const cashNeededP90 = r2(sortedCash[Math.min(trials - 1, Math.floor(trials * 0.9))]);
+      const stockoutProbability = r2(stockoutTrials / trials * 100);
+      const surplusProbability = r2(surplusTrials / trials * 100);
+      const expectedContribution = r2(contribSum / trials);
+      const cashPenalty = (stockoutProbability / 100) *
+        Math.max(1000, Math.max(0, p.capital) * 0.05);
+      const score = r2(expectedContribution - cashPenalty);
+      return { id: def.id, name: def.name, source: def.source,
+        coverDays: def.coverDays, serviceLevelPercent: r2(def.serviceLevelPercent),
+        months: det.rows, totalOrderQty: det.totalOrderQty,
+        totalPurchaseCash: det.totalPurchaseCash,
+        totalHoldingCost: det.totalHoldingCost, totalOrderFees: det.totalOrderFees,
+        totalSalesUnits: det.totalSalesUnits, totalLostUnits: det.totalLostUnits,
+        stockoutMonths: det.stockoutMonths, surplusMonths: det.surplusMonths,
+        peakStockValue: det.peakStockValue, endingStock: det.endingStock,
+        cashNeeded: det.cashNeeded, contribution: det.contribution,
+        stockoutProbability, surplusProbability,
+        expectedLostUnits: r2(lostSum / trials),
+        expectedHoldingCost: r2(holdingSum / trials),
+        expectedContribution, cashNeededP90,
+        overCapital: p.capital > 0 && cashNeededP90 > p.capital,
+        score: Number.isFinite(score) ? score : null,
+        verdict: stockoutProbability >= 50
+          ? 'نفاد مرجح في أفق الخطة داخل تذبذب الطلب المعلن — ارفع التغطية أو مستوى الخدمة أو قصّر مهلة التوريد قبل موسم الذروة.'
+          : surplusProbability >= 50
+            ? 'فائض مرجح: مخزون راكد فوق طلب الشهر التالي في أغلب الاحتمالات — نقد مجمّد وتكلفة احتفاظ بلا مبيعات مقابلة.'
+            : 'توازن مقبول داخل افتراضاتك: نفاد وفائض تحت النصف في الاحتمالات — راقب الطلب الفعلي شهريًا وعدّل التغطية.' };
+    });
+    const ranked = [...policies].sort((a, b) =>
+      (b.score == null ? -Infinity : b.score) - (a.score == null ? -Infinity : a.score));
+    ranked.forEach((a, i) => { a.rank = i + 1; });
+    const safest = [...policies].sort((a, b) =>
+      a.stockoutProbability - b.stockoutProbability ||
+      a.cashNeededP90 - b.cashNeededP90)[0];
+    const peak = monthRows.reduce((a, m) => (m.factor > a.factor ? m : a), monthRows[0]);
+    const trough = monthRows.reduce((a, m) => (m.factor < a.factor ? m : a), monthRows[0]);
+    return { valid: true, trials, seed, monthsCount, startMonth, flat,
+      seasonality: p.seasonality, monthRows, peak, trough,
+      policies, ranked, bestByScore: ranked[0] || null, safest,
+      custom: custom.length > 0,
+      currentBase: { expectedDemand: r2(d.expectedDemand), profitUnit: d.profitUnit,
+        currentStock: Math.round(openingStock), leadTimeDays: lead,
+        landedUnitCost: r2(landed), holdingRatePercent: r2(p.holdingRatePercent),
+        orderCost: r2(orderCost), capital: r2(p.capital), capacity: r2(p.capacity) },
+      criteria: 'الترتيب بدرجة معلنة: مساهمة متوقعة على أفق ' + monthsCount +
+        ' أشهر (مبيعات × ربح وحدة − احتفاظ − رسوم طلب) ناقص عقوبة احتمال النفاد.',
+      assumptions: 'عوامل الموسمية من اختيارك في نموذج المشروع («' + p.seasonality + '»)' +
+        (flat ? ' وهي مسطحة كما أدخلتها فلا ذروة مختلقة' : '') +
+        '، وطلب كل شهر = طلب خطتك المتوقع × عامل الشهر، وطلب الشراء أول الشهر يصل داخل الشهر نفسه ' +
+        'بمهلة توريدك المعلنة (' + lead + ' يوم) تبسيطًا معلنًا، ومخزون أمان بمستوى خدمة السياسة ' +
+        'وتذبذب طلب معلن ' + r2(cv * 100) + '%، واحتفاظ ' + r2(p.holdingRatePercent) +
+        '% سنويًا من تكلفة الوحدة الواصلة، ومبيعات مقصوصة بالمخزون وطاقتك، وكل سياسة تُحاكى ' +
+        trials + ' احتمالًا بنفس البذرة.',
+      limits: 'ترتيب إرشادي داخل افتراضاتك لا توصية شراء ملزمة؛ لا يراعي صلاحية أو مساحة تخزين أو حدًا أدنى ' +
+        'عند المورد أو شروط دفع مؤجل، والنقد تقريبي بإيراد بعد مرتجعاتك المعلنة — قارن النقد اللازم ' +
+        'عند 90% بنقدك الفعلي قبل طلب كبير قبل الذروة.',
+      note: flat
+        ? 'خطة مخزون عبر أشهر بموسمية مسطحة كما أدخلتها: لا ذروة مختلقة، والفرق بين السياسات تغطية وأمان فقط.'
+        : 'خطة مخزون موسمية: شراء قبل الذروة مقابل أثناءها بنقد واحتمال نفاد وفائض لكل سياسة.' };
+  }
+
+
+  const api = { SIM_LEVELS, levelById, createStreamingStats, planBounds, currentPlan, derivePlan, planToFields, simContext, createSimJob, runSimulation, lhsPlans, seedPlans, mutatePlans, createSearchJob, runSearch, planScore, morrisSensitivity, paretoFront, expectedMonthlyNet, SHOCK_ASSUMPTIONS, SHOCK_CATALOG, normalizeProjectModel, pipeline, explainDecision, valueOfInformation, comparePlansDetailed, calibrateFromWeekly, tailCopulaComparison, minimaxRegret, realOptions, sobolIndices, advancedProbability, decisionGrid, stressScenarios, contributionWaterfall, planVsActual, sectorTemplates, funderOnePager, decisionChain, supplierChannelCompare, staffingCapacity, expansionCompare, proactiveAlerts, timedOfferCompare, timedChannelCompare, seasonalInventoryPlan, ALERT_THRESHOLDS, createUniformSampler, CAUSE_DEFS, REGRET_SCENARIOS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.SimEngine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

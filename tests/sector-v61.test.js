@@ -17,14 +17,14 @@ let passed = 0;
 function check(name, fn) { fn(); passed++; console.log('✓ ' + name); }
 const byId = (a, id) => a.alerts.find(x => x.id === id);
 
-check('ختم v63 وكسر كاش وعامل خدمة ولوحة تنبيهات استباقية', () => {
+check('ختم v64 وكسر كاش وعامل خدمة ولوحة تنبيهات استباقية', () => {
   const html = read('public/index.html'), sw = read('public/sw.js'), css = read('public/platform.css');
-  assert.ok(html.includes('>v63<') && html.includes('إصدار v63') && html.includes('محسّن v63'));
-  assert.ok(html.includes('جديد v63') && html.includes('intelProactiveAlerts') &&
+  assert.ok(html.includes('>v64<') && html.includes('إصدار v64') && html.includes('محسّن v64'));
+  assert.ok(html.includes('جديد v64') && html.includes('intelProactiveAlerts') &&
     html.includes('تنبيهات استباقية باحتمالات'));
-  assert.ok(sw.includes('qarari-shell-v63'));
+  assert.ok(sw.includes('qarari-shell-v64'));
   for (const a of ['platform.css', 'platform.js', 'decision-ops.js', 'accessibility.js'])
-    assert.ok(html.includes(a + '?v=v63'), a);
+    assert.ok(html.includes(a + '?v=v64'), a);
   assert.ok(css.includes('.intel-proactive-panel') && css.includes('.pro-alert'));
 });
 
@@ -192,7 +192,7 @@ check('التفاف جهاز v60: شهر والحالي وافتراضي معل�
   assert.ok(js.includes("'<span class=\"nowrap\">' + numHtml(a.paybackMonths) + ' شهر</span>'"));
   assert.ok(js.includes('<span class="nowrap">بالطلب الحالي</span>'));
   assert.ok(js.includes('<span class="nowrap">بالطلب المتوقع</span>'));
-  assert.ok(js.includes("const nameHtml = n => esc(toArDigits(n)).replace('(افتراضي معلن)'"));
+  assert.ok(js.includes("const nameHtml = n => esc(toArDigits(n).replace(/%/g, '٪')).replace('(افتراضي معلن)'"));
   assert.ok(js.includes("nameHtml(a.name)"));
 });
 

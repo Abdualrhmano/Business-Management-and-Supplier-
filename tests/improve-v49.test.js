@@ -7,18 +7,18 @@ const ops = read('public/decision-ops.js'), core = read('public/platform-core.js
 let passed = 0;
 function check(name, fn) { fn(); passed++; console.log('✓ ' + name); }
 
-check('ختم v63 وكسر كاش وعامل خدمة', () => {
-  assert.ok(html.includes('>v63<') && html.includes('إصدار v63') && html.includes('محسّن v63'));
+check('ختم v64 وكسر كاش وعامل خدمة', () => {
+  assert.ok(html.includes('>v64<') && html.includes('إصدار v64') && html.includes('محسّن v64'));
   for (const a of ['platform.css', 'ai-config.js', 'platform-core.js', 'platform.js', 'decision-ops.js', 'accessibility.js'])
-    assert.ok(html.includes(a + '?v=v63'), a);
-  assert.ok(sw.includes('qarari-shell-v63'));
+    assert.ok(html.includes(a + '?v=v64'), a);
+  assert.ok(sw.includes('qarari-shell-v64'));
 });
 
 check('لا صفر سالب في أي منسّق أرقام', () => {
   // رحلة التسعير: ربح سعر التعادل -0.00 كان يظهر «-0 ج.م»
   assert.ok(js.includes('const v = Math.round(n * 100) / 100; return (v === 0 ? 0 : v)'), 'pricing fmt');
   assert.strictEqual((js.match(/\(v === 0 \? 0 : v\)/g) || []).length >= 3, true, 'platform fmts');
-  assert.ok(intel.includes("Math.round(Number(n)) === 0 ? '0'"), 'intel fmt صفر واضح بلا -0');
+  assert.ok(intel.includes("Math.round(Number(n)) === 0 ? '٠'"), 'intel fmt صفر واضح بلا -0');
   assert.ok(ops.includes("(v === 0 ? 0 : v).toLocaleString"), 'ops fmtNum');
   assert.ok(core.includes("(Number(n) === 0 ? 0 : Number(n)).toLocaleString"), 'core money');
   assert.strictEqual((core.match(/Number\(v\)===0\?0:Number\(v\)/g) || []).length, 2, 'chart fmtV');
