@@ -2543,7 +2543,152 @@
   }
 
 
-  const api = { SIM_LEVELS, levelById, createStreamingStats, planBounds, currentPlan, derivePlan, planToFields, simContext, createSimJob, runSimulation, lhsPlans, seedPlans, mutatePlans, createSearchJob, runSearch, planScore, morrisSensitivity, paretoFront, expectedMonthlyNet, SHOCK_ASSUMPTIONS, SHOCK_CATALOG, normalizeProjectModel, pipeline, explainDecision, valueOfInformation, comparePlansDetailed, calibrateFromWeekly, tailCopulaComparison, minimaxRegret, realOptions, sobolIndices, advancedProbability, decisionGrid, stressScenarios, contributionWaterfall, planVsActual, sectorTemplates, funderOnePager, decisionChain, supplierChannelCompare, staffingCapacity, expansionCompare, proactiveAlerts, ALERT_THRESHOLDS, createUniformSampler, CAUSE_DEFS, REGRET_SCENARIOS };
+  // ===== قطاع v62: مقارنة أسعار/عروض زمنية باحتمالات =====
+  // خصم مؤقت أو تجربة سعر بمدة معلنة مقابل وضعك الحالي على أفق واحد
+  // (90 يومًا افتراضيًا): صافي أثناء العرض من مرونة سعرك المعلنة، وصافي
+  // ما بعد العرض بأثر طلب معلن (سحب طلب للأمام أو بقاء عملاء)، واحتمالات
+  // شهر العرض بمحاكاة بنفس البذرة لكل بديل. البدائل الافتراضية حساسية
+  // مشتقة من مدخلاتك لا دراسة سوق، والترتيب إرشادي لا توصية ملزمة.
+  function timedOfferCompare(project, planInput, opts) {
+    const o = opts || {};
+    const base = Core.normalizeProject(project);
+    const plan = planInput || currentPlan(base);
+    const d = derivePlan(base, plan);
+    const finite = (v, fb) => Number.isFinite(Number(v)) && v !== '' && v != null ? Number(v) : fb;
+    if (!(d.sellPrice > 0) || !(d.expectedDemand > 0) || d.profitUnit == null) {
+      return { valid: false, alternatives: [], ranked: [],
+        note: 'لا مقارنة عروض بعد: تحتاج سعر بيع وطلبًا شهريًا وربح وحدة قابلًا للحساب من نموذج مشروعك أولًا.' };
+    }
+    const horizonDays = clamp(Math.round(finite(o.horizonDays, 90)), 30, 180);
+    const elasticity = base.elasticity < 0 ? base.elasticity : -1.2;
+    const mktBase = base.marketingBudget > 0 ? base.marketingBudget
+      : Math.max(0, d.expectedDemand * Math.max(0, d.profitUnit) * 0.1);
+    const defaults = [
+      { id: 'current', name: 'سعرك الحالي بلا عرض', kind: 'حالي', priceChangePercent: 0,
+        durationDays: 0, extraMarketingCost: 0, demandBoostPercent: 0,
+        postDemandChangePercent: 0, source: 'مدخلاتك كما هي على كامل الأفق' },
+      { id: 'discount-10-14', name: 'خصم 10% لأسبوعين (افتراضي معلن)', kind: 'خصم مؤقت',
+        priceChangePercent: -10, durationDays: 14,
+        extraMarketingCost: r2(mktBase * 0.1), demandBoostPercent: 0,
+        postDemandChangePercent: -5,
+        source: 'حساسية افتراضية من مدخلاتك: خصم 10% لمدة 14 يومًا، طلب العرض من مرونتك المعلنة (' +
+          elasticity + ') وحدها بلا دفعة إضافية، تسويق إضافي 10% من ميزانيتك، وطلب ما بعد العرض −5% سحبًا للأمام — ليست دراسة سوق' },
+      { id: 'discount-20-7', name: 'خصم 20% لأسبوع (افتراضي معلن)', kind: 'خصم مؤقت',
+        priceChangePercent: -20, durationDays: 7,
+        extraMarketingCost: r2(mktBase * 0.15), demandBoostPercent: 0,
+        postDemandChangePercent: -8,
+        source: 'حساسية افتراضية من مدخلاتك: خصم 20% لمدة 7 أيام، طلب العرض من مرونتك المعلنة (' +
+          elasticity + ') وحدها بلا دفعة إضافية، تسويق إضافي 15% من ميزانيتك، وطلب ما بعد العرض −8% سحبًا للأمام — ليست دراسة سوق' },
+      { id: 'price-up-5-30', name: 'رفع سعر 5% لشهر تجربة (افتراضي معلن)', kind: 'تجربة سعر',
+        priceChangePercent: 5, durationDays: 30, extraMarketingCost: 0,
+        demandBoostPercent: 0, postDemandChangePercent: 0,
+        source: 'حساسية افتراضية من مدخلاتك: رفع سعر 5% لمدة 30 يومًا، طلب التجربة من مرونتك المعلنة (' +
+          elasticity + ')، بلا تسويق إضافي وطلب ما بعدها كما هو — ليست دراسة سوق' },
+    ];
+    const custom = (Array.isArray(o.alternatives) ? o.alternatives : [])
+      .filter(a => a && typeof a === 'object').slice(0, 6)
+      .map((a, i) => ({ id: String(a.id || ('custom-offer-' + (i + 1))).slice(0, 40),
+        name: String(a.name || ('عرضك ' + (i + 1))).slice(0, 80),
+        kind: ['خصم مؤقت', 'تجربة سعر', 'عرض زمني'].includes(a.kind) ? a.kind : 'عرض زمني',
+        priceChangePercent: clamp(finite(a.priceChangePercent, 0), -90, 200),
+        durationDays: clamp(Math.round(finite(a.durationDays, 14)), 1, horizonDays),
+        extraMarketingCost: clamp(finite(a.extraMarketingCost, 0), 0, 1e12),
+        demandBoostPercent: clamp(finite(a.demandBoostPercent, 0), -90, 500),
+        postDemandChangePercent: clamp(finite(a.postDemandChangePercent, 0), -90, 500),
+        source: 'عرض أدخلته أنت على جهازك' }));
+    const defs = custom.length ? [defaults[0], ...custom] : defaults;
+    const trials = clamp(Math.round(finite(o.trials, 8000) / 2) * 2, 100, 50000);
+    const seed = Math.round(finite(o.seed, 62062));
+    const baseNet = expectedMonthlyNet(base, plan);
+    const horizonMonths = horizonDays / 30;
+    const baseHorizonNet = r2(baseNet * horizonMonths);
+    const alternatives = defs.map(def => {
+      const priceChangePercent = clamp(finite(def.priceChangePercent, 0), -90, 200);
+      const durationDays = clamp(Math.round(finite(def.durationDays, 0)), 0, horizonDays);
+      const postDays = horizonDays - durationDays;
+      const extraMarketingCost = clamp(finite(def.extraMarketingCost, 0), 0, 1e12);
+      const demandBoostPercent = clamp(finite(def.demandBoostPercent, 0), -90, 500);
+      const postDemandChangePercent = clamp(finite(def.postDemandChangePercent, 0), -90, 500);
+      const offerPlan = { ...plan,
+        priceFactor: (Number(plan.priceFactor) || 1) * (1 + priceChangePercent / 100) };
+      const offerProject = { ...base,
+        monthlyDemand: Math.max(0, base.monthlyDemand * (1 + demandBoostPercent / 100)),
+        marketingBudget: base.marketingBudget +
+          (durationDays > 0 ? extraMarketingCost * 30 / durationDays : 0) };
+      const dOffer = derivePlan(offerProject, offerPlan);
+      const offerMonthlyNet = durationDays > 0
+        ? expectedMonthlyNet(offerProject, offerPlan) : baseNet;
+      const postProject = { ...base,
+        monthlyDemand: Math.max(0, base.monthlyDemand * (1 + postDemandChangePercent / 100)) };
+      const postMonthlyNet = expectedMonthlyNet(postProject, plan);
+      const horizonNet = r2(offerMonthlyNet * durationDays / 30 +
+        postMonthlyNet * postDays / 30);
+      const deltaVsCurrent = r2(horizonNet - baseHorizonNet);
+      const monthlyEquivalentNet = r2(horizonNet / horizonMonths);
+      // تعادل طلبات شهر العرض: مبيعات تعيد صافي شهر العرض لصافيك الحالي
+      const holdingOffer = dOffer.stockTarget * base.productCost *
+        base.holdingRatePercent / 100 / 12;
+      const breakEvenOfferUnits = durationDays === 0 ? null
+        : dOffer.profitUnit > 0
+          ? Math.ceil((baseNet + dOffer.marketingBudget + base.fixedMonthly + holdingOffer) /
+              dOffer.profitUnit)
+          : null;
+      const summary = runSimulation(durationDays > 0 ? offerProject : base,
+        durationDays > 0 ? offerPlan : plan, { trials, seed, light: true });
+      const cashPenalty = (summary.cashNegativeProbability / 100) *
+        Math.max(1000, Math.max(0, base.capital) * 0.05);
+      const score = r2(monthlyEquivalentNet - cashPenalty);
+      return { id: def.id, name: def.name, kind: def.kind, source: def.source,
+        priceChangePercent: r2(priceChangePercent), durationDays, postDays,
+        offerPrice: dOffer.sellPrice, offerDemandUnits: r2(dOffer.expectedDemand),
+        offerProfitUnit: dOffer.profitUnit,
+        demandChangePercent: r2((dOffer.expectedDemand / d.expectedDemand - 1) * 100),
+        extraMarketingCost: r2(extraMarketingCost), demandBoostPercent: r2(demandBoostPercent),
+        postDemandChangePercent: r2(postDemandChangePercent),
+        offerMonthlyNet, postMonthlyNet, horizonNet, deltaVsCurrent,
+        monthlyEquivalentNet, breakEvenOfferUnits,
+        breakEvenGrowthPercent: breakEvenOfferUnits == null ? null
+          : r2((breakEvenOfferUnits / d.expectedDemand - 1) * 100),
+        breakEvenOverCapacity: breakEvenOfferUnits != null && base.capacity > 0 &&
+          breakEvenOfferUnits > base.capacity,
+        medianNet: summary.netP50, worst5Net: summary.netP5,
+        lossProbability: summary.lossProbability,
+        cashNegativeProbability: summary.cashNegativeProbability,
+        score: Number.isFinite(score) ? score : null,
+        verdict: def.id === 'current'
+          ? 'بلا عرض: سعرك وصافيك واحتمالاتك كما في تحليلك الحالي على كامل الأفق.'
+          : dOffer.profitUnit != null && dOffer.profitUnit <= 0
+            ? 'ربح وحدة العرض غير موجب عند هذا السعر — كل بيعة إضافية تخسر، فلا طلب يعوّضه.'
+            : deltaVsCurrent > 0
+              ? 'يكسب على أفق ' + horizonDays + ' يومًا داخل افتراضات المرونة وأثر ما بعد العرض المعلنة — قسه فعليًا بطلبات أيام العرض قبل تعميمه.'
+              : 'لا يعوّض على أفق ' + horizonDays + ' يومًا: مكسب طلب العرض لا يغطي هامش السعر المتنازل عنه وأثر ما بعده داخل افتراضاتك.' };
+    });
+    const ranked = [...alternatives].sort((a, b) =>
+      (b.score == null ? -Infinity : b.score) - (a.score == null ? -Infinity : a.score));
+    ranked.forEach((a, i) => { a.rank = i + 1; });
+    const bestHorizon = [...alternatives].sort((a, b) => b.horizonNet - a.horizonNet)[0];
+    const safest = [...alternatives].sort((a, b) =>
+      a.cashNegativeProbability - b.cashNegativeProbability ||
+      a.lossProbability - b.lossProbability)[0];
+    return { valid: true, trials, seed, horizonDays, baseNet, baseHorizonNet,
+      alternatives, ranked, bestByScore: ranked[0] || null, bestHorizon, safest,
+      custom: custom.length > 0,
+      currentBase: { sellPrice: d.sellPrice, expectedDemand: r2(d.expectedDemand),
+        profitUnit: d.profitUnit, elasticity, marketingBudget: r2(base.marketingBudget),
+        capital: r2(base.capital), capacity: r2(base.capacity) },
+      criteria: 'الترتيب بدرجة معلنة: الصافي الشهري المكافئ على أفق ' + horizonDays +
+        ' يومًا (أثناء العرض وبعده معًا) ناقص عقوبة احتمال النقد السالب في شهر العرض.',
+      assumptions: 'كل بديل يُحاكى في شهر عرضه بنفس البذرة وعدد الاحتمالات (' + trials +
+        ')، وطلب العرض من مرونة سعرك المعلنة (' + elasticity +
+        ') وأي دفعة طلب إضافية معلنة في البديل، والتسويق الإضافي موزع على أيام العرض، ' +
+        'وما بعد العرض طلب متغير بالنسبة المعلنة في البديل حتى نهاية أفق ' + horizonDays +
+        ' يومًا، وبقية مدخلاتك ثابتة وسقف طاقتك كما هو. البدائل الافتراضية حساسية مشتقة من أرقامك لا دراسة سوق.',
+      limits: 'ترتيب إرشادي داخل افتراضاتك لا توصية خصم أو رفع سعر ملزمة؛ المرونة وأثر ما بعد العرض افتراضان يجب قياسهما ' +
+        'بطلبات فعلية أثناء العرض وبعده، وراجع مخزونك وطاقتك قبل عرض يرفع الطلب فوقهما.',
+      note: 'مقارنة أسعار/عروض زمنية على أفق واحد: صافي أثناء العرض وبعده واحتمالات وتعادل طلبات، لا بنسبة الخصم وحدها.' };
+  }
+
+  const api = { SIM_LEVELS, levelById, createStreamingStats, planBounds, currentPlan, derivePlan, planToFields, simContext, createSimJob, runSimulation, lhsPlans, seedPlans, mutatePlans, createSearchJob, runSearch, planScore, morrisSensitivity, paretoFront, expectedMonthlyNet, SHOCK_ASSUMPTIONS, SHOCK_CATALOG, normalizeProjectModel, pipeline, explainDecision, valueOfInformation, comparePlansDetailed, calibrateFromWeekly, tailCopulaComparison, minimaxRegret, realOptions, sobolIndices, advancedProbability, decisionGrid, stressScenarios, contributionWaterfall, planVsActual, sectorTemplates, funderOnePager, decisionChain, supplierChannelCompare, staffingCapacity, expansionCompare, proactiveAlerts, timedOfferCompare, ALERT_THRESHOLDS, createUniformSampler, CAUSE_DEFS, REGRET_SCENARIOS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.SimEngine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1994,3 +1994,9 @@ html{scroll-padding-top:var(--sticky-offset)}
 .pro-badge.pro-low{color:var(--a)}
 .pro-meta{font-weight:700}
 @media(max-width:560px){.pro-counts{grid-template-columns:1fr}.pro-list{grid-template-columns:1fr}}
+
+/* v62: عروض زمنية + إصلاح عيوب جهاز v61 (سوق يتيمة، خلط أرقام، عدد خطورة بعيد) */
+.intel-offers-panel{grid-column:1/-1}
+.offer-table{min-width:780px;table-layout:fixed;width:100%}.offer-table th:nth-child(1){width:24%}.offer-table th:nth-child(2){width:19%}.offer-table th:nth-child(3){width:19%}.offer-table th:nth-child(4){width:13%}.offer-table th:nth-child(5){width:25%}.offer-table td:first-child{min-width:0}
+.pro-count{grid-template-columns:auto 1fr}
+.pro-count-label{white-space:nowrap}
