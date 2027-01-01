@@ -6,11 +6,11 @@ const html = read('public/index.html'), js = read('public/platform.js'), core = 
 let passed = 0;
 function check(name, fn) { fn(); passed++; console.log('✓ ' + name); }
 
-check('ختم v59 وكسر كاش وعامل خدمة', () => {
-  assert.ok(html.includes('>v59<') && html.includes('إصدار v59') && html.includes('محسّن v59'));
+check('ختم v60 وكسر كاش وعامل خدمة', () => {
+  assert.ok(html.includes('>v60<') && html.includes('إصدار v60') && html.includes('محسّن v60'));
   for (const a of ['platform.css', 'ai-config.js', 'platform-core.js', 'platform.js', 'decision-ops.js', 'accessibility.js'])
-    assert.ok(html.includes(a + '?v=v59'), a);
-  assert.ok(sw.includes('qarari-shell-v59'));
+    assert.ok(html.includes(a + '?v=v60'), a);
+  assert.ok(sw.includes('qarari-shell-v60'));
 });
 
 check('مسودات الحقول محفوظة ومستعادة، بلا مفاتيح أو أسرار', () => {

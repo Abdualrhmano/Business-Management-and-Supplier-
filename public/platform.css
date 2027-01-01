@@ -1952,7 +1952,7 @@ html[data-theme="light"] .intel-heat-neg{color:#991b1b}
 .cmp-form label{display:grid;gap:4px;font-weight:700}
 .cmp-form .actions,.cmp-form .note{grid-column:1/-1}
 
-/* v59: توظيف/طاقة + إصلاح عيوب جهاز v58 */
+/* v60: توظيف/طاقة + إصلاح عيوب جهاز v58 */
 .intel-staffing-panel{grid-column:1/-1}
 .bidi-wrap{white-space:normal;overflow-wrap:anywhere}
 .chain-rows dd>b{display:inline;white-space:nowrap}
@@ -1962,3 +1962,12 @@ html[data-theme="light"] .intel-heat-neg{color:#991b1b}
 .result-panel,.chain-step,.intel-table-wrap{scroll-margin-top:var(--sticky-offset)}
 .cmp-table{min-width:760px}
 .cmp-table td:first-child,.cmp-table th:first-child{min-width:220px}
+
+/* v60: فرع ثانٍ/منتج جديد + إصلاح عيوب جهاز v60 */
+.intel-expansion-panel{grid-column:1/-1}
+.signed-num{white-space:nowrap;word-break:keep-all}
+.cmp-table td .wrap-ok{white-space:normal;overflow-wrap:anywhere}
+:root{--sticky-offset:214px}
+@media(max-width:640px){:root{--sticky-offset:194px}}
+html{scroll-padding-top:var(--sticky-offset)}
+.exp-table{min-width:780px;table-layout:fixed;width:100%}.exp-table th:nth-child(1){width:24%}.exp-table th:nth-child(2){width:19%}.exp-table th:nth-child(3){width:18%}.exp-table th:nth-child(4){width:14%}.exp-table th:nth-child(5){width:25%}.exp-table td:first-child{min-width:0}

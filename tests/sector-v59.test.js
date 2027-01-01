@@ -1,4 +1,4 @@
-// v59: توظيف/طاقة باحتمالات + عيوب جهاز v58
+// v60: توظيف/طاقة باحتمالات + عيوب جهاز v58
 const assert = require('assert');
 const fs = require('fs');
 const read = p => fs.readFileSync(p, 'utf8');
@@ -12,13 +12,13 @@ const plan = E.currentPlan(proj);
 let passed = 0;
 function check(name, fn) { fn(); passed++; console.log('✓ ' + name); }
 
-check('ختم v59 وكسر كاش وعامل خدمة ولوحة توظيف/طاقة', () => {
+check('ختم v60 وكسر كاش وعامل خدمة ولوحة توظيف/طاقة', () => {
   const html = read('public/index.html'), sw = read('public/sw.js'), css = read('public/platform.css');
-  assert.ok(html.includes('>v59<') && html.includes('إصدار v59') && html.includes('محسّن v59'));
-  assert.ok(html.includes('جديد v59') && html.includes('intelStaffing') && html.includes('توظيف/طاقة باحتمالات'));
-  assert.ok(sw.includes('qarari-shell-v59'));
+  assert.ok(html.includes('>v60<') && html.includes('إصدار v60') && html.includes('محسّن v60'));
+  assert.ok(html.includes('جديد v60') && html.includes('intelStaffing') && html.includes('توظيف/طاقة باحتمالات'));
+  assert.ok(sw.includes('qarari-shell-v60'));
   for (const a of ['platform.css', 'platform.js', 'decision-ops.js', 'accessibility.js'])
-    assert.ok(html.includes(a + '?v=v59'), a);
+    assert.ok(html.includes(a + '?v=v60'), a);
   assert.ok(css.includes('.intel-staffing-panel') && css.includes('.bidi-wrap'));
 });
 
@@ -147,8 +147,8 @@ check('عيوب جهاز v58: قوس يلتف وعتبة لا يتيمة ووح�
   assert.ok(js.includes('أسوأ ٥٪ بمبلغ') && !js.includes('أسوأ ٥%:'));
   assert.ok(js.includes('<span class="nowrap">فرق عن الحالي'));
   assert.ok(js.includes('<span class="nowrap">مهلة'));
-  assert.ok(css.includes('--sticky-offset:196px'));
-  assert.ok(read('public/platform.js').includes('wrap.offsetHeight : 0) + 34'));
+  assert.ok(css.includes('--sticky-offset:214px'));
+  assert.ok(read('public/platform.js').includes('wrap.offsetHeight : 0) + 52'));
   assert.ok(css.includes('.result-panel,.chain-step,.intel-table-wrap{scroll-margin-top:var(--sticky-offset)}'));
 });
 

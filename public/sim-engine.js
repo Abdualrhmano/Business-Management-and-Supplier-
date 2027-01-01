@@ -1978,7 +1978,7 @@
       note: 'مقارنة موردين/قنوات بصافي متوقع واحتمالات خسارة ونقد سالب لكل بديل، لا بسعر الشراء أو الرسوم وحدها.' };
   }
 
-  // ===== قطاع v59: توظيف/طاقة باحتمالات =====
+  // ===== قطاع v60: توظيف/طاقة باحتمالات =====
   // طاقة حالية من مدخلاتك (وحدة/شهر وطلب/يوم) وبدائل توظيف افتراضية معلنة
   // مشتقة من ربحك وطاقتك فقط — لا رواتب سوق مختلقة — أو بديلك الحقيقي
   // (راتب/طاقة إضافية/تدريب). كل بديل: صافي حتمي + محاكاة بنفس البذرة،
@@ -2091,7 +2091,127 @@
       note: 'توظيف/طاقة بصافي متوقع واحتمالات ونقطة تعادل طلبات للراتب وزمن استرداد التدريب، لا بالراتب وحده.' };
   }
 
-  const api = { SIM_LEVELS, levelById, createStreamingStats, planBounds, currentPlan, derivePlan, planToFields, simContext, createSimJob, runSimulation, lhsPlans, seedPlans, mutatePlans, createSearchJob, runSearch, planScore, morrisSensitivity, paretoFront, expectedMonthlyNet, SHOCK_ASSUMPTIONS, SHOCK_CATALOG, normalizeProjectModel, pipeline, explainDecision, valueOfInformation, comparePlansDetailed, calibrateFromWeekly, tailCopulaComparison, minimaxRegret, realOptions, sobolIndices, advancedProbability, decisionGrid, stressScenarios, contributionWaterfall, planVsActual, sectorTemplates, funderOnePager, decisionChain, supplierChannelCompare, staffingCapacity, createUniformSampler, CAUSE_DEFS, REGRET_SCENARIOS };
+  // ===== قطاع v60: فرع ثانٍ/منتج جديد باحتمالات =====
+  // بدائل توسع افتراضية معلنة مشتقة من مدخلاتك فقط (تكلفة فتح وثابت إضافي
+  // وطلب جديد وأكل من الحالي كنسب معلنة من ربحك وطلبك) — لا أرقام سوق —
+  // أو بديلك الحقيقي. كل بديل: صافي إضافي حتمي + محاكاة بنفس البذرة،
+  // تعادل طلبات للثابتات الجديدة، واسترداد تكلفة الفتح. لا توصية فتح ملزمة.
+  function expansionCompare(project, planInput, opts) {
+    const o = opts || {};
+    const base = Core.normalizeProject(project);
+    const plan = planInput || currentPlan(base);
+    const d = derivePlan(base, plan);
+    const finite = (v, fb) => Number.isFinite(Number(v)) && v !== '' && v != null ? Number(v) : fb;
+    if (!(d.sellPrice > 0) || !(d.expectedDemand > 0) || d.profitUnit == null) {
+      return { valid: false, alternatives: [], ranked: [],
+        note: 'لا مقارنة توسع بعد: تحتاج سعر بيع وطلبًا شهريًا وربح وحدة قابلًا للحساب من نموذج مشروعك أولًا.' };
+    }
+    const servedUnits = Math.min(d.expectedDemand, base.capacity > 0 ? base.capacity : d.expectedDemand);
+    const grossMonthlyProfit = Math.max(0, servedUnits * Math.max(0, d.profitUnit));
+    const mk = (id, name, kind, openShare, fixedShare, mktShare, demandShare, cannibal, source) => ({
+      id, name, kind,
+      openingCost: r2(grossMonthlyProfit * openShare),
+      extraFixedMonthly: r2(grossMonthlyProfit * fixedShare),
+      extraMarketingMonthly: r2((base.marketingBudget > 0 ? base.marketingBudget : grossMonthlyProfit * 0.2) * mktShare),
+      newDemandUnits: r2(d.expectedDemand * demandShare),
+      cannibalizationPercent: cannibal, source });
+    const defaults = [
+      { id: 'current', name: 'وضعك الحالي بلا توسع', kind: 'حالي', openingCost: 0,
+        extraFixedMonthly: 0, extraMarketingMonthly: 0, newDemandUnits: 0,
+        cannibalizationPercent: 0, source: 'مدخلاتك كما هي' },
+      mk('product-light', 'منتج جديد خفيف (افتراضي معلن)', 'منتج جديد', 1, 0.05, 0.1, 0.2, 10,
+        'حساسية افتراضية من مدخلاتك: فتح بقدر ربح شهر إجمالي، ثابت إضافي 5% منه، تسويق إضافي 10% من ميزانيتك، طلب جديد +20% من طلبك وأكل 10% منه من الحالي — ليست دراسة سوق'),
+      mk('branch-small', 'فرع ثانٍ صغير (افتراضي معلن)', 'فرع ثانٍ', 2, 0.2, 0.5, 0.5, 20,
+        'حساسية افتراضية من مدخلاتك: فتح بقدر ربح شهرين إجماليين، ثابت إضافي 20% من ربح شهر، تسويق إضافي 50% من ميزانيتك، طلب جديد +50% من طلبك وأكل 20% منه من الحالي — ليست دراسة سوق'),
+      mk('branch-big', 'فرع/منتج موسّع (افتراضي معلن)', 'فرع ثانٍ', 4, 0.4, 1, 1, 30,
+        'حساسية افتراضية من مدخلاتك: فتح بقدر ربح 4 أشهر إجمالية، ثابت إضافي 40% من ربح شهر، تسويق إضافي بقدر ميزانيتك، طلب جديد +100% من طلبك وأكل 30% منه من الحالي — ليست دراسة سوق'),
+    ];
+    const custom = (Array.isArray(o.alternatives) ? o.alternatives : [])
+      .filter(a => a && typeof a === 'object').slice(0, 6)
+      .map((a, i) => ({ id: String(a.id || ('custom-expansion-' + (i + 1))).slice(0, 40),
+        name: String(a.name || ('بديل توسعك ' + (i + 1))).slice(0, 80),
+        kind: ['فرع ثانٍ', 'منتج جديد'].includes(a.kind) ? a.kind : 'توسع',
+        openingCost: clamp(finite(a.openingCost, 0), 0, 1e12),
+        extraFixedMonthly: clamp(finite(a.extraFixedMonthly, 0), 0, 1e12),
+        extraMarketingMonthly: clamp(finite(a.extraMarketingMonthly, 0), 0, 1e12),
+        newDemandUnits: clamp(finite(a.newDemandUnits, 0), 0, 1e9),
+        cannibalizationPercent: clamp(finite(a.cannibalizationPercent, 0), 0, 100),
+        source: 'بديل توسع أدخلته أنت على جهازك' }));
+    const defs = custom.length ? [defaults[0], ...custom] : defaults;
+    const trials = clamp(Math.round(finite(o.trials, 8000) / 2) * 2, 100, 50000);
+    const seed = Math.round(finite(o.seed, 60060));
+    const baseNet = expectedMonthlyNet(base, plan);
+    const alternatives = defs.map(def => {
+      const openingCost = clamp(finite(def.openingCost, 0), 0, 1e12);
+      const extraFixedMonthly = clamp(finite(def.extraFixedMonthly, 0), 0, 1e12);
+      const extraMarketingMonthly = clamp(finite(def.extraMarketingMonthly, 0), 0, 1e12);
+      const newDemandUnits = clamp(finite(def.newDemandUnits, 0), 0, 1e9);
+      const cannibalizationPercent = clamp(finite(def.cannibalizationPercent, 0), 0, 100);
+      const cannibalizedUnits = r2(newDemandUnits * cannibalizationPercent / 100);
+      const netNewUnits = r2(newDemandUnits - cannibalizedUnits);
+      const totalDemandAfter = r2(d.expectedDemand + netNewUnits);
+      const demandScale = d.expectedDemand > 0 ? totalDemandAfter / d.expectedDemand : 1;
+      const capacityAfter = base.capacity > 0 ? r2(base.capacity + newDemandUnits) : null;
+      const q = { ...base,
+        monthlyDemand: Math.max(0, base.monthlyDemand * demandScale),
+        capacity: capacityAfter == null ? base.capacity : capacityAfter,
+        fixedMonthly: base.fixedMonthly + extraFixedMonthly,
+        marketingBudget: base.marketingBudget + extraMarketingMonthly,
+        capital: base.capital - openingCost };
+      const expectedNet = expectedMonthlyNet(q, plan);
+      const deltaVsCurrent = r2(expectedNet - baseNet);
+      const extraMonthlyCosts = r2(extraFixedMonthly + extraMarketingMonthly);
+      const breakEvenNetUnits = d.profitUnit > 0 && extraMonthlyCosts > 0
+        ? Math.ceil(extraMonthlyCosts / d.profitUnit) : (extraMonthlyCosts > 0 ? null : 0);
+      const breakEvenNewDemandUnits = breakEvenNetUnits == null || cannibalizationPercent >= 100
+        ? null : Math.ceil(breakEvenNetUnits / (1 - cannibalizationPercent / 100));
+      const overCapital = openingCost > 0 && openingCost > base.capital;
+      const summary = runSimulation(q, plan, { trials, seed, light: true });
+      const score = planScore(summary, q.capital);
+      return { id: def.id, name: def.name, kind: def.kind, source: def.source,
+        openingCost: r2(openingCost), extraFixedMonthly: r2(extraFixedMonthly),
+        extraMarketingMonthly: r2(extraMarketingMonthly), extraMonthlyCosts,
+        newDemandUnits: r2(newDemandUnits), cannibalizationPercent: r2(cannibalizationPercent),
+        cannibalizedUnits, netNewUnits, totalDemandAfter, capacityAfter,
+        capitalAfterOpening: r2(base.capital - openingCost), overCapital,
+        breakEvenNetUnits, breakEvenNewDemandUnits,
+        requiredDemandGrowthPercent: breakEvenNewDemandUnits == null ? null
+          : r2(breakEvenNewDemandUnits / d.expectedDemand * 100),
+        paybackMonths: deltaVsCurrent > 0 ? r2(openingCost / deltaVsCurrent) : null,
+        expectedNet, deltaVsCurrent, incrementalNet: deltaVsCurrent,
+        medianNet: summary.netP50, worst5Net: summary.netP5,
+        lossProbability: summary.lossProbability,
+        cashNegativeProbability: summary.cashNegativeProbability,
+        score: Number.isFinite(score) ? score : null,
+        verdict: def.id === 'current'
+          ? 'بلا توسع: صافيك واحتمالاتك كما في تحليلك الحالي.'
+          : deltaVsCurrent > 0 && overCapital
+            ? 'صافي إضافي موجب داخل افتراضاتك، لكن تكلفة الفتح فوق رأس مالك المعلن — السيولة أولًا قبل أي فتح.'
+            : deltaVsCurrent > 0
+              ? 'يغطي ثابتاته الجديدة من الطلب الصافي بعد الأكل داخل افتراضاتك — تحقق من الطلب الجديد فعليًا قبل الفتح.'
+              : 'لا يغطي ثابتاته الجديدة بالطلب الصافي بعد الأكل؛ يحتاج طلبًا جديدًا فوق المتوقع كما في تعادل الطلبات.' };
+    });
+    const ranked = [...alternatives].sort((a, b) =>
+      (b.score == null ? -Infinity : b.score) - (a.score == null ? -Infinity : a.score));
+    ranked.forEach((a, i) => { a.rank = i + 1; });
+    const bestExpected = [...alternatives].sort((a, b) => b.expectedNet - a.expectedNet)[0];
+    const safest = [...alternatives].sort((a, b) =>
+      a.cashNegativeProbability - b.cashNegativeProbability ||
+      a.lossProbability - b.lossProbability)[0];
+    return { valid: true, trials, seed, baseNet, alternatives, ranked,
+      bestByScore: ranked[0] || null, bestExpected, safest,
+      custom: custom.length > 0,
+      currentBase: { expectedDemand: r2(d.expectedDemand), servedUnits: r2(servedUnits),
+        profitUnit: d.profitUnit, grossMonthlyProfit: r2(grossMonthlyProfit),
+        capital: r2(base.capital), fixedMonthly: r2(base.fixedMonthly),
+        marketingBudget: r2(base.marketingBudget) },
+      criteria: 'الترتيب بدرجة معلنة: وسيط الصافي وأسوأ 5% وأفضل 5% بأوزان هدفك في نموذج المشروع، ناقص عقوبة احتمال النقد السالب — نفس درجة بحث أفضل خطة والمقارنات السابقة.',
+      assumptions: 'كل بديل يُحاكى بنفس البذرة وعدد الاحتمالات (' + trials + ')، والطلب الصافي بعد الأكل يُضاف لطلبك، والثابت والتسويق الإضافيان شهريان، وتكلفة الفتح تُخصم من رأس مالك مرة واحدة، وبقية مدخلاتك ثابتة. البدائل الافتراضية حساسية مشتقة من أرقامك لا دراسة سوق أو موقع.',
+      limits: 'ترتيب إرشادي داخل افتراضاتك لا توصية فتح أو إطلاق ملزمة؛ الطلب الجديد والأكل من الحالي افتراضان يجب إثباتهما بتجربة/طلبات مسبقة، وتحقق من الإيجار والتراخيص والمخزون والتشغيل قبل أي التزام.',
+      note: 'فرع ثانٍ/منتج جديد بصافي إضافي بعد الأكل من الحالي واحتمالات وتعادل طلبات واسترداد تكلفة فتح، لا بحجم الطلب الجديد وحده.' };
+  }
+
+  const api = { SIM_LEVELS, levelById, createStreamingStats, planBounds, currentPlan, derivePlan, planToFields, simContext, createSimJob, runSimulation, lhsPlans, seedPlans, mutatePlans, createSearchJob, runSearch, planScore, morrisSensitivity, paretoFront, expectedMonthlyNet, SHOCK_ASSUMPTIONS, SHOCK_CATALOG, normalizeProjectModel, pipeline, explainDecision, valueOfInformation, comparePlansDetailed, calibrateFromWeekly, tailCopulaComparison, minimaxRegret, realOptions, sobolIndices, advancedProbability, decisionGrid, stressScenarios, contributionWaterfall, planVsActual, sectorTemplates, funderOnePager, decisionChain, supplierChannelCompare, staffingCapacity, expansionCompare, createUniformSampler, CAUSE_DEFS, REGRET_SCENARIOS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.SimEngine = api;
 })(typeof window !== 'undefined' ? window : globalThis);
