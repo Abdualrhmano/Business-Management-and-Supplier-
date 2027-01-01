@@ -79,11 +79,11 @@ check('بطاقات قديمة بارتفاع طبيعي في عمودين صر�
 });
 
 check('أختام v39 وكسر كاش وعامل خدمة', () => {
-  assert.ok(html.includes('>v81<') && html.includes('إصدار v81') && html.includes('مصلّح v71'));
+  assert.ok(html.includes('>v82<') && html.includes('إصدار v82') && html.includes('مصلّح v71'));
   for (const a of ['platform.css', 'platform.js', 'platform-core.js',  'accessibility.js']) {
-    assert.ok(html.includes(a + '?v=v81'), a);
+    assert.ok(html.includes(a + '?v=v82'), a);
   }
-  assert.ok(sw.includes('qarari-shell-v81'));
+  assert.ok(sw.includes('qarari-shell-v82'));
   assert.ok(platformJs.includes("register('sw.js'"));
 });
 

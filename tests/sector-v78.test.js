@@ -1,14 +1,14 @@
-// v81: fix v77 device notes (SW not controlling + old cache beside current, beginner cards centered)
+// v82: fix v77 device notes (SW not controlling + old cache beside current, beginner cards centered)
 const assert = require('assert');
 const fs = require('fs');
 const read = p => fs.readFileSync(p, 'utf8');
 let passed = 0;
 function check(name, fn) { fn(); passed++; console.log('✓ ' + name); }
 
-check('v81 stamps and cache', () => {
+check('v82 stamps and cache', () => {
   const html = read('public/index.html'), sw = read('public/sw.js');
-  assert.ok(html.includes('>v81<') && html.includes('إصدار v81') && html.includes('محسّن v81'));
-  assert.ok(sw.includes('qarari-shell-v81') && sw.includes('i18n-en.js?v=v81'));
+  assert.ok(html.includes('>v82<') && html.includes('إصدار v82') && html.includes('محسّن v82'));
+  assert.ok(sw.includes('qarari-shell-v82') && sw.includes('i18n-en.js?v=v82'));
   assert.ok(!html.includes('v77') && !sw.includes('v77'));
 });
 
@@ -29,12 +29,12 @@ check('registration is immediate with a stable script URL', () => {
   const reg = js.slice(js.indexOf("if('serviceWorker' in navigator"), js.indexOf('وجهة إعدادات النموذج'));
   assert.ok(!reg.includes("addEventListener('load'"), 'no waiting for window load');
   assert.ok(reg.includes("if(reg.waiting) reg.waiting.postMessage({type:'SKIP_WAITING'})"), 'waiting worker driven at once');
-  assert.ok(js.includes("sessionStorage.getItem('tawwar-sw-reloaded-v81')"), 'per-version reload guard');
+  assert.ok(js.includes("sessionStorage.getItem('tawwar-sw-reloaded-v82')"), 'per-version reload guard');
 });
 
 check('admin drives activation, deletes stale caches unconditionally, honest state', () => {
   const js = read('public/platform.js');
-  const admin = js.slice(js.indexOf('v81 admin/owner view'));
+  const admin = js.slice(js.indexOf('v82 admin/owner view'));
   assert.ok(admin.includes("navigator.serviceWorker.register('sw.js',{updateViaCache:'none'})"), 'admin registers stable URL');
   assert.ok(admin.includes('await reg.update()'), 'admin forces update check');
   assert.ok(!admin.includes('refresh once'), 'no useless refresh advice');
@@ -57,4 +57,4 @@ check('beginner step cards left-aligned like sector/destination cards', () => {
   assert.ok(css.includes('.beginner-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px;justify-content:flex-start}'));
 });
 
-console.log('sector-v81 checks:', passed);
+console.log('sector-v82 checks:', passed);

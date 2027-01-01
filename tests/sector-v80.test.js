@@ -1,4 +1,4 @@
-// v81: shipped example numbers must never silently become a tester's own
+// v82: shipped example numbers must never silently become a tester's own
 // saved project/report/simulation; example view is explicit and unsaved.
 const assert = require('assert');
 const fs = require('fs');
@@ -6,10 +6,10 @@ const read = p => fs.readFileSync(p, 'utf8');
 let passed = 0;
 function check(name, fn) { fn(); passed++; console.log('✓ ' + name); }
 
-check('v81 stamps and cache', () => {
+check('v82 stamps and cache', () => {
   const html = read('public/index.html'), sw = read('public/sw.js');
-  assert.ok(html.includes('>v81<'));
-  assert.ok(sw.includes('qarari-shell-v81') && sw.includes('i18n-en.js?v=v81'));
+  assert.ok(html.includes('>v82<'));
+  assert.ok(sw.includes('qarari-shell-v82') && sw.includes('i18n-en.js?v=v82'));
   assert.ok(!html.includes('v79') && !sw.includes('qarari-shell-v79'));
 });
 
@@ -46,4 +46,4 @@ check('generated report headings have English dictionary entries', () => {
     assert.ok(i18n.includes(pair), pair);
 });
 
-console.log('sector-v81 checks:', passed);
+console.log('sector-v82 checks:', passed);

@@ -16,16 +16,16 @@ const weeks = cap.map((v, i) => ({ week: 'أسبوع ' + (i + 1), orders: 70,
 let passed = 0;
 function check(name, fn) { fn(); passed++; console.log('✓ ' + name); }
 
-check('ختم v81 وكسر كاش وعامل خدمة ولوحة حساسية', () => {
+check('ختم v82 وكسر كاش وعامل خدمة ولوحة حساسية', () => {
   const html = read('public/index.html'), sw = read('public/sw.js'),
     css = read('public/platform.css');
-  assert.ok(html.includes('>v81<') && html.includes('إصدار v81') && html.includes('محسّن v81'));
-  assert.ok(html.includes('جديد v81') && html.includes('intelCapitalReserve') &&
+  assert.ok(html.includes('>v82<') && html.includes('إصدار v82') && html.includes('محسّن v82'));
+  assert.ok(html.includes('جديد v82') && html.includes('intelCapitalReserve') &&
     html.includes('حساسية رأس المال والاحتياطي من فعليّك الأسبوعي'));
   assert.ok(html.includes('name="capitalActual"') && html.includes('name="reserveActual"'));
-  assert.ok(sw.includes('qarari-shell-v81'));
+  assert.ok(sw.includes('qarari-shell-v82'));
   for (const a of ['platform.css', 'platform.js', 'decision-ops.js', 'accessibility.js'])
-    assert.ok(html.includes(a + '?v=v81'), a);
+    assert.ok(html.includes(a + '?v=v82'), a);
   assert.ok(css.includes('.intel-capital-reserve-panel') && css.includes('.capital-reserve-table'));
 });
 

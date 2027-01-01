@@ -17,13 +17,13 @@ const r2 = n => Math.round(n * 100) / 100;
 let passed = 0;
 function check(name, fn) { fn(); passed++; console.log('✓ ' + name); }
 
-check('ختم v81 وكسر كاش وعامل خدمة ولوحة خطة/فعلي', () => {
+check('ختم v82 وكسر كاش وعامل خدمة ولوحة خطة/فعلي', () => {
   const html = read('public/index.html'), sw = read('public/sw.js');
-  assert.ok(html.includes('>v81<') && html.includes('إصدار v81') && html.includes('محسّن v81'));
-  assert.ok(html.includes('جديد v81') && html.includes('intelPlanActual') && html.includes('خطة مقابل فعلي ونقطة ضيق النقد'));
-  assert.ok(sw.includes('qarari-shell-v81'));
+  assert.ok(html.includes('>v82<') && html.includes('إصدار v82') && html.includes('محسّن v82'));
+  assert.ok(html.includes('جديد v82') && html.includes('intelPlanActual') && html.includes('خطة مقابل فعلي ونقطة ضيق النقد'));
+  assert.ok(sw.includes('qarari-shell-v82'));
   for (const a of ['platform.css', 'platform.js', 'decision-ops.js', 'accessibility.js'])
-    assert.ok(html.includes(a + '?v=v81'), a);
+    assert.ok(html.includes(a + '?v=v82'), a);
 });
 
 check('خطة أسبوعية ونسبة تحقق وانحراف متسقة حسابيًا', () => {

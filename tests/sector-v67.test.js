@@ -17,14 +17,14 @@ const weeks = prices.map((pr, i) => {
 let passed = 0;
 function check(name, fn) { fn(); passed++; console.log('✓ ' + name); }
 
-check('ختم v81 وكسر كاش وعامل خدمة ولوحة معايرة', () => {
+check('ختم v82 وكسر كاش وعامل خدمة ولوحة معايرة', () => {
   const html = read('public/index.html'), sw = read('public/sw.js'), css = read('public/platform.css');
-  assert.ok(html.includes('>v81<') && html.includes('إصدار v81') && html.includes('محسّن v81'));
-  assert.ok(html.includes('جديد v81') && html.includes('intelCalibration') &&
+  assert.ok(html.includes('>v82<') && html.includes('إصدار v82') && html.includes('محسّن v82'));
+  assert.ok(html.includes('جديد v82') && html.includes('intelCalibration') &&
     html.includes('معايرة المرونة والطلب من فعليّك الأسبوعي'));
-  assert.ok(sw.includes('qarari-shell-v81'));
+  assert.ok(sw.includes('qarari-shell-v82'));
   for (const a of ['platform.css', 'platform.js', 'decision-ops.js', 'accessibility.js'])
-    assert.ok(html.includes(a + '?v=v81'), a);
+    assert.ok(html.includes(a + '?v=v82'), a);
   assert.ok(css.includes('.intel-calibration-panel') && css.includes('.calibration-table'));
   assert.ok(html.includes('name="price"') && html.includes('لمعايرة المرونة'));
 });
