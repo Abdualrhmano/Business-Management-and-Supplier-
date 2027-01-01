@@ -83,10 +83,10 @@ const html = read('public/index.html'), js = read('public/platform.js'), sw = re
 for (const id of ['homeDashboard', 'homeDashboardBody', 'scenarioPanel', 'scenarioCompare', 'calcPriceAlert', 'reportPriceAlert'])
   assert.ok(html.includes('id="' + id + '"'), id + ' in html');
 assert.ok((html.match(/<script defer /g) || []).length === 6, 'six deferred scripts incl i18n-en; intelligence lazy v45');
-assert.ok(html.includes('platform.css?v=v77') && html.includes('platform.js?v=v77'), 'cache bust dash2');
-assert.ok(sw.includes('qarari-shell-v77'), 'sw v6');
+assert.ok(html.includes('platform.css?v=v78') && html.includes('platform.js?v=v78'), 'cache bust dash2');
+assert.ok(sw.includes('qarari-shell-v78'), 'sw v6');
 assert.ok(js.includes('dashboardSummary') && js.includes('compareScenarios') && js.includes('breakEvenAlert'), 'ui wired');
-assert.ok(js.includes("sc.src = 'sim-engine.js?v=v77'"), 'sim engine still lazy');
+assert.ok(js.includes("sc.src = 'sim-engine.js?v=v78'"), 'sim engine still lazy');
 assert.ok(!html.includes('<script src="sim-engine.js"'), 'sim engine not in initial html');
 const ids = [...html.matchAll(/ id="([^"]+)"/g)].map(m => m[1]);
 assert.strictEqual(ids.length, new Set(ids).size, 'no duplicate ids');

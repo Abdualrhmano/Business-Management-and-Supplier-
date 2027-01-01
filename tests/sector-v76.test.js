@@ -1,14 +1,14 @@
-// v77: fix v75 device notes (admin rows/blanks/numbers/load/SW cache, intel action row, status wording)
+// v78: fix v75 device notes (admin rows/blanks/numbers/load/SW cache, intel action row, status wording)
 const assert = require('assert');
 const fs = require('fs');
 const read = p => fs.readFileSync(p, 'utf8');
 let passed = 0;
 function check(name, fn) { fn(); passed++; console.log('✓ ' + name); }
 
-check('v77 stamps and cache', () => {
+check('v78 stamps and cache', () => {
   const html = read('public/index.html'), sw = read('public/sw.js');
-  assert.ok(html.includes('>v77<') && html.includes('إصدار v77') && html.includes('محسّن v77'));
-  assert.ok(sw.includes('qarari-shell-v77') && sw.includes('i18n-en.js?v=v77'));
+  assert.ok(html.includes('>v78<') && html.includes('إصدار v78') && html.includes('محسّن v78'));
+  assert.ok(sw.includes('qarari-shell-v78') && sw.includes('i18n-en.js?v=v78'));
   assert.ok(!html.includes('v75') && !sw.includes('v75'));
 });
 
@@ -22,14 +22,14 @@ check('admin KPI row balanced, cards not equal-height blanks, model name not bro
 
 check('admin numbers explained, load honest, cache consistent with version', () => {
   const js = read('public/platform.js');
-  const admin = js.slice(js.indexOf('v77 admin/owner view'));
+  const admin = js.slice(js.indexOf('v78 admin/owner view'));
   assert.ok(admin.includes('notInBackup'), 'breakdown computed');
   assert.ok(admin.includes('so the two numbers differ by design'));
   assert.ok(admin.includes('<span>saved data keys</span>'));
   assert.ok(admin.includes('load timing not reported'));
   assert.ok(admin.includes("if(loadMs!=null&&loadMs<1)loadMs=null"), 'never 0 ms');
-  assert.ok(admin.includes('qarari-shell-v77 (current)'));
-  assert.ok(admin.includes('older cache still present'));
+  assert.ok(admin.includes('qarari-shell-v78 (current)'));
+  assert.ok(admin.includes('only the current cache remains'));
   assert.ok(admin.includes("postMessage({type:'SKIP_WAITING'})"), 'waits for new SW activation');
   assert.ok(!admin.includes('localStorage.setItem') && !admin.includes('localStorage.removeItem'));
 });
@@ -53,4 +53,4 @@ check('RTL arrows flip in English interface', () => {
   assert.ok(i18n.includes("out.replace(/\\u2190/g, '\\u2192')"), 'arrow flip in translateText');
 });
 
-console.log('sector-v77 checks:', passed);
+console.log('sector-v78 checks:', passed);
