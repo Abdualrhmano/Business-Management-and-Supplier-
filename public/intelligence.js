@@ -607,6 +607,50 @@
       L.push('- ' + cr.assumptions);
       L.push('- ' + cr.limits);
     }
+    if (i.feesShipping && i.feesShipping.valid) {
+      const fs2 = i.feesShipping;
+      L.push(''); L.push('## حساسية الرسوم والشحن من فعليّك الأسبوعي');
+      L.push('- ' + fs2.note);
+      L.push('- رسومك النسبية الحالية ' + fs2.currentBase.feePercent +
+        '% والثابتة ' + fmt(fs2.currentBase.feeFixed) + ' ج.م وشحنك ' +
+        fmt(fs2.currentBase.shipping) + ' ج.م للبيعة وربح وحدتك ' +
+        fmt(fs2.currentBase.profitUnit) + ' ج.م عند طلب ' +
+        fmt(fs2.currentBase.expectedDemand) + ' وحدة/شهر.');
+      fs2.scenarios.forEach(s2 => L.push('- ' + s2.name + ': رسوم نسبية ' +
+        s2.feePercent + '% وثابتة ' + fmt(s2.feeFixed) + ' ج.م وشحن ' +
+        fmt(s2.shipping) + ' ج.م وربح وحدة ' + (s2.profitUnit == null ? 'غير محسوب' : fmt(s2.profitUnit) + ' ج.م') +
+        '، صافي شهري ' + (s2.net == null ? 'غير محسوب' : fmt(s2.net) +
+        ' ج.م (فرق عن الحالي ' + fmtSigned(s2.deltaVsCurrent) + ')') +
+        '، صافي متوقع بالمحاكاة ' + (s2.expectedNet == null ? 'غير محسوب' : fmt(s2.expectedNet) + ' ج.م') +
+        '، احتمال خسارة ' + (s2.lossProbability == null ? 'غير محسوب' : s2.lossProbability + '%') +
+        ' ونقد سالب ' + (s2.cashNegativeProbability == null ? 'غير محسوب' : s2.cashNegativeProbability + '%') +
+        '. ' + s2.verdict + ' مصدرها: ' + s2.source + '.'));
+      if (fs2.feePercent.proposed != null) L.push('- رسوم نسبية مشاهدة: متوسط ' +
+        fs2.feePercent.observedMean + '% من ' + fs2.feePercent.weeks +
+        ' أسبوعًا، ومقترحة منكمشة نحو مدخلاتك: ' + fs2.feePercent.proposed +
+        '% (فرق ' + fmtSigned(fs2.feePercent.deltaPoints) + ' نقطة).');
+      if (fs2.feeFixed.proposed != null) L.push('- رسوم ثابتة مشاهدة: متوسط ' +
+        fmt(fs2.feeFixed.observedMean) + ' ج.م من ' + fs2.feeFixed.weeks +
+        ' أسبوعًا، ومقترحة منكمشة نحو مدخلاتك: ' + fmt(fs2.feeFixed.proposed) +
+        ' ج.م (فرق ' + fmtSigned(fs2.feeFixed.deltaPercent) + '%).');
+      if (fs2.shipping.proposed != null) L.push('- شحن مشاهد: متوسط ' +
+        fmt(fs2.shipping.observedMean) + ' ج.م للبيعة من ' + fs2.shipping.weeks +
+        ' أسبوعًا، ومقترح منكمش نحو مدخلاتك: ' + fmt(fs2.shipping.proposed) +
+        ' ج.م (فرق ' + fmtSigned(fs2.shipping.deltaPercent) + '%).');
+      if (fs2.flip.feeIncreasePointsToZeroProfit != null) L.push(
+        '- حدّا انقلاب الربح: زيادة رسوم نسبية +' +
+        fs2.flip.feeIncreasePointsToZeroProfit + ' نقطة أو شحن +' +
+        fs2.flip.shippingIncreasePercentToZeroProfit +
+        '% تصفّر ربح وحدتك عند سعرك الحالي؛ كل نقطة رسوم إضافية تخصم ' +
+        fmt(Math.abs(fs2.flip.netPerFeePoint)) +
+        ' ج.م من صافيك الشهري، وكل جنيه شحن إضافي يخصم ' +
+        fmt(Math.abs(fs2.flip.netPerShippingPound)) + ' ج.م.');
+      if (fs2.proposal) L.push('- ' + fs2.proposal.instruction);
+      if (fs2.cashExplanation) L.push('- ' + fs2.cashExplanation);
+      L.push('- ' + fs2.criteria);
+      L.push('- ' + fs2.assumptions);
+      L.push('- ' + fs2.limits);
+    }
     if (i.onePager && i.onePager.valid) {
       L.push(''); L.push('## عرض ممول — صفحة واحدة');
       i.onePager.sections.forEach(sec => {
@@ -684,14 +728,17 @@
   // عزل اتجاه الرقم الموقّع حتى لا تنفصل إشارته أو تنعكس في نص RTL
   // ar-EG يسبق السالب بعلامة اتجاه عربية (U+061C) تقلب ترتيب الإشارة داخل عزل LTR؛ تُحذف هنا
   const cleanNum = t => String(t).replace(/[\u061c\u200e\u200f]/g, '');
-  const signedHtml = n => '<span class="signed-num" dir="ltr">' + esc(cleanNum(fmtSigned(n))) + '</span>';
+  // صفر مشرقي ٠ يبدو نقطة تعداد بخط الجهاز (عيب جهاز v68) حتى مكبرًا بقياس
+  // لقطة مقارنة: الصفر المنفرد وحده يظهر 0 لاتينيًا واضحًا، وبقية الأرقام مشرقية
+  const zeroWrap = t => t === '٠' ? '<span class="zero-digit">0</span>' : t;
+  const signedHtml = n => '<span class="signed-num" dir="ltr">' + zeroWrap(esc(cleanNum(fmtSigned(n)))) + '</span>';
   // نسبة موقّعة داخل عزل اتجاه واحد: الإشارة قبل الرقم و% ملتصقة به، فلا % يتيمة أول سطر ولا «20%+»
   const signedPctHtml = n => '<span class="signed-num" dir="ltr">' +
-    esc(cleanNum(fmtSigned(n)) === '0' ? '٠' : cleanNum(fmtSigned(n))) + '٪</span>';
+    zeroWrap(esc(cleanNum(fmtSigned(n)) === '0' ? '٠' : cleanNum(fmtSigned(n)))) + '٪</span>';
   // نسبة بأرقام مشرقية موحدة (جهاز v61: «0%» و«46.06%» لاتينية بجوار مشرقية)
   const pctHtml = n => '<span class="signed-num" dir="ltr">' +
-    esc(String(n) === '0' ? '٠' : toArDigits(String(n))) + '٪</span>';
-  const numHtml = n => '<span class="signed-num" dir="ltr">' + esc(cleanNum(fmt(n))) + '</span>';
+    zeroWrap(esc(String(n) === '0' ? '٠' : toArDigits(String(n)))) + '٪</span>';
+  const numHtml = n => '<span class="signed-num" dir="ltr">' + zeroWrap(esc(cleanNum(fmt(n)))) + '</span>';
   const isolateSignedText = t => bidiRichText(t); // أرقام مشرقية موحدة (جهاز v62: −30% لاتينية)
 
   // توحيد أرقام اللوحات: مشرقية كاملة بصفرها وعلامة ٪ العربية
@@ -725,17 +772,18 @@
       // قوس طويل (سيناريو صعب) لا يُحبس nowrap فيتداخل مع العمود المجاور (جهاز v58)
       const cls = m.startsWith('(') ? 'bidi-iso bidi-wrap' : 'bidi-iso';
       return '<bdi class="' + cls + '">' + inner + '</bdi>';
-    }).replace(/(راتب سوق|دراسة سوق)/g, '<span class="nowrap">$1</span>');
+    }).replace(/(راتب سوق|دراسة سوق)/g, '<span class="nowrap">$1</span>')
+      .replace(/(?<![٠-٩٫])٠(?![٠-٩٫])/g, '<span class="zero-digit">0</span>');
   };
   const arPctHtml = n => '<span class="signed-num" dir="ltr">' +
-    esc(String(n) === '0' ? '٠' : toArDigits(String(n))) + '٪</span>';
+    zeroWrap(esc(String(n) === '0' ? '٠' : toArDigits(String(n)))) + '٪</span>';
   // «(افتراضي معلن)» لا تنكسر وحدها لسطر ثانٍ في عمود البديل (جهاز v60)
   // وأرقام الاسم مشرقية موحدة مع بقية اللوحة (جهاز v61: «خصم 10%» لاتينية)
   const nameHtml = n => esc(toArDigits(n).replace(/%/g, '٪')).replace('(افتراضي معلن)', '<span class="nowrap">(افتراضي معلن)</span>');
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v == null ? d : v; } catch (_) { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };
   const SCEN_KEY = 'platform-scenarios-v1';
-  let lastSummary = null, lastMeta = null, lastTornado = null, lastGrid = null, lastStress = null, lastWaterfall = null, lastPlanActual = null, lastTemplates = null, lastOnePager = null, lastChain = null, lastCompare = null, lastStaffing = null, lastExpansion = null, lastProactive = null, lastOffers = null, lastChannels = null, lastSeasonalStock = null, lastSeasonalMarketing = null, lastCompetitors = null, lastCalibration = null, lastCostReturns = null;
+  let lastSummary = null, lastMeta = null, lastTornado = null, lastGrid = null, lastStress = null, lastWaterfall = null, lastPlanActual = null, lastTemplates = null, lastOnePager = null, lastChain = null, lastCompare = null, lastStaffing = null, lastExpansion = null, lastProactive = null, lastOffers = null, lastChannels = null, lastSeasonalStock = null, lastSeasonalMarketing = null, lastCompetitors = null, lastCalibration = null, lastCostReturns = null, lastFeesShipping = null;
   const GOAL_KEY = 'platform-goal-net-v1';
   const ALT_KEY = 'platform-alternatives-v1';
   const HIRE_KEY = 'platform-hiring-v1';
@@ -750,7 +798,7 @@
   function ensureSim() {
     if (root.SimEngine) return Promise.resolve(true);
     return new Promise(res => {
-      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v68';
+      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v69';
       sc.onload = () => res(!!root.SimEngine); sc.onerror = () => res(false);
       document.head.appendChild(sc);
     });
@@ -1902,6 +1950,112 @@
       foot;
   }
 
+  function renderFeesShipping(E, proj, plan) {
+    const box = $('#intelFeesShipping'); if (!box || !E.feesShippingSensitivity) return;
+    lastFeesShipping = E.feesShippingSensitivity(proj, plan, { weeklyEntries: weekly() });
+    const c = lastFeesShipping;
+    if (!c.valid) {
+      box.innerHTML = '<div class="empty-state"><b>لا حساسية بعد</b><p>' + bidiRichText(c.note) + '</p></div>';
+      return;
+    }
+    const money = n => '<bdi class="bidi-iso">' + numHtml(n) + ' ج.م</bdi>';
+    const cb = c.currentBase;
+    const head = '<p class="note">' + bidiRichText(c.note) + ' رسومك النسبية الحالية ' +
+      arPctHtml(cb.feePercent) + ' والثابتة ' + money(cb.feeFixed) +
+      ' وشحنك ' + money(cb.shipping) + ' للبيعة وربح وحدتك ' + money(cb.profitUnit) +
+      ' عند طلب ' + numHtml(cb.expectedDemand) + ' وحدة/شهر. كل سيناريو محاكاة ' +
+      numHtml(c.trials) + ' احتمالًا بنفس البذرة.</p>';
+    const foot = (c.cashExplanation ? '<p class="note"><b>تفسير النقد السالب:</b> ' + bidiRichText(c.cashExplanation) + '</p>' : '') +
+      '<p class="note"><b>معيار الاقتراح:</b> ' + bidiRichText(c.criteria) + '</p>' +
+      '<p class="note"><b>الافتراضات:</b> ' + bidiRichText(c.assumptions) + '</p>' +
+      '<p class="note"><b>الحدود:</b> ' + bidiRichText(c.limits) + '</p>';
+    const maxAbs = Math.max(1, ...c.scenarios.map(s => Math.abs(s.expectedNet || 0)));
+    const rows = c.scenarios.map(s =>
+      '<tr' + (s.id === 'proposed' ? ' class="intel-winner"' : '') + '><td><b>' +
+      (s.id === 'proposed' ? '★ ' : '') + nameHtml(s.name) + '</b>' +
+      '<small>' + bidiRichText(s.verdict) + '</small>' +
+      '<small>' + bidiRichText(s.source) + '</small></td>' +
+      '<td>' + (s.expectedNet == null ? 'غير محسوب' : money(s.expectedNet)) +
+      (s.net == null ? '' : '<small><span class="nowrap">حتمي ' + money(s.net) + '</span></small>') +
+      (s.deltaVsCurrent == null ? '' :
+        '<small><span class="nowrap">فرق عن الحالي ' + signedHtml(s.deltaVsCurrent) + ' ج.م</span></small>') +
+      (s.expectedNet == null ? '' :
+        '<span class="cmp-track" aria-hidden="true"><span class="cmp-bar' +
+        (s.expectedNet < 0 ? ' cmp-neg' : '') + '" style="width:' +
+        Math.max(2, Math.abs(s.expectedNet) / maxAbs * 100).toFixed(1) + '%"></span></span>') +
+      '</td>' +
+      '<td><span class="nowrap">رسوم نسبية ' + arPctHtml(s.feePercent) + '</span>' +
+      '<small><span class="nowrap">ثابتة ' + money(s.feeFixed) + '</span></small>' +
+      '<small><span class="nowrap">شحن ' + money(s.shipping) + '</span></small>' +
+      '<small><span class="nowrap">ربح وحدة ' +
+      (s.profitUnit == null ? 'غير محسوب' : money(s.profitUnit)) + '</span></small></td>' +
+      '<td>' + (s.lossProbability == null ? 'غير محسوب'
+        : '<span class="nowrap">خسارة ' + arPctHtml(s.lossProbability) + '</span>' +
+          '<small><span class="nowrap">نقد سالب ' + arPctHtml(s.cashNegativeProbability) + '</span></small>' +
+          '<small><span class="nowrap">أسوأ ٥٪ ' + money(s.worst5Net) + '</span></small>') +
+      '</td>' +
+      '<td>' + (s.medianNet == null ? 'غير محسوب'
+        : '<span class="nowrap">وسيط ' + money(s.medianNet) + '</span>') + '</td></tr>').join('');
+    const dimLine = (label, dim, unit, deltaHtml) => '<p class="note"><b>' + label +
+      ':</b> حالي ' + (unit === 'ج.م' ? money(dim.current) : arPctHtml(dim.current)) +
+      '، أسابيع مسجلة ' + numHtml(dim.weeks) + ' من ' +
+      numHtml(c.thresholds.minWeeks) + ' لازمة' +
+      (dim.observedMean == null ? ' — لا مشاهدات بعد.'
+        : '، مشاهد متوسط ' + (unit === 'ج.م' ? money(dim.observedMean) : arPctHtml(dim.observedMean)) +
+          (dim.ci95 ? ' (ثقة ٩٥٪ ' +
+            (unit === 'ج.م' ? money(dim.ci95.low) + '–' + money(dim.ci95.high)
+              : arPctHtml(dim.ci95.low) + '–' + arPctHtml(dim.ci95.high)) + ')' : '') +
+          (dim.proposed == null ? ' — لا اقتراح قبل اكتمال الأسابيع.'
+            : '، ومقترح منكمش نحو مدخلاتك <b>' +
+              (unit === 'ج.م' ? money(dim.proposed) : arPctHtml(dim.proposed)) +
+              '</b> (' + deltaHtml + ').')) + '</p>';
+    const flipLine = '<p class="note"><b>حدّا انقلاب الربح:</b> ' +
+      (c.flip.feeIncreasePointsToZeroProfit == null
+        ? 'ربح وحدتك غير موجب أصلًا فلا حد انقلاب موجب. '
+        : 'زيادة رسوم نسبية +' + numHtml(c.flip.feeIncreasePointsToZeroProfit) +
+          ' نقطة أو شحن +' + arPctHtml(c.flip.shippingIncreasePercentToZeroProfit) +
+          ' تصفّر ربح وحدتك عند سعرك الحالي. ') +
+      'كل نقطة رسوم إضافية تخصم ' + money(Math.abs(c.flip.netPerFeePoint)) +
+      ' من صافيك الشهري، وكل جنيه شحن إضافي يخصم ' +
+      money(Math.abs(c.flip.netPerShippingPound)) + ' عند طلبك الحالي.</p>';
+    const weekRows = c.rows.map(r =>
+      '<tr><td>' + esc(r.week) + '</td>' +
+      '<td><span class="nowrap">' + numHtml(r.orders) + ' طلب</span></td>' +
+      '<td>' + (r.feePercent == null ? 'بلا رسوم مسجلة' : arPctHtml(r.feePercent)) +
+      '<small>' + esc(r.feeSource) + '</small></td>' +
+      '<td>' + (r.feeFixed == null ? 'بلا ثابتة مسجلة' : money(r.feeFixed)) + '</td>' +
+      '<td>' + (r.shipping == null ? 'بلا شحن مسجل' : money(r.shipping)) +
+      '<small>' + esc(r.shippingSource) + '</small></td></tr>').join('');
+    box.innerHTML = head +
+      (c.status === 'insufficient'
+        ? '<div class="empty-state"><b>لا معايرة مختلقة بعد</b><p>سجّل رسوم وشحن الأسبوع في التسجيل الأسبوعي — ' +
+          numHtml(c.thresholds.minWeeks) +
+          ' أسابيع لكل بُعد — وسيظهر مقترح من فعليّك هنا؛ سيناريوهات الحساسية حول مدخلاتك الحالية معروضة أسفل من الآن.</p>' +
+          '<div class="actions"><a class="btn btn-primary btn-small" href="#/weekly">سجّل أسبوعك</a></div></div>'
+        : '') +
+      '<div class="intel-table-wrap" role="region" aria-label="حساسية الرسوم والشحن من فعليك الأسبوعي" tabindex="0">' +
+      '<table class="intel-table cmp-table fees-shipping-table"><caption>صافي مدخلاتك الحالية مقابل حساسية رسوم نسبية ±٢ نقطة وشحن ±٢٥٪ والمقترح من أسابيعك المسجلة: صافي ورسوم وشحن وخسارة ونقد سالب (ج.م)</caption>' +
+      '<thead><tr><th>السيناريو</th><th>صافي متوقع</th><th>رسوم وشحن</th><th>احتمال خسارة</th><th>وسيط</th></tr></thead>' +
+      '<tbody>' + rows + '</tbody></table></div>' +
+      dimLine('الرسوم النسبية', c.feePercent, '٪',
+        c.feePercent.deltaPoints == null ? '' :
+          'فرق ' + signedHtml(c.feePercent.deltaPoints) + ' نقطة') +
+      dimLine('الرسوم الثابتة للبيعة', c.feeFixed, 'ج.م',
+        c.feeFixed.deltaPercent == null ? '' : 'فرق ' + signedPctHtml(c.feeFixed.deltaPercent)) +
+      dimLine('الشحن للبيعة', c.shipping, 'ج.م',
+        c.shipping.deltaPercent == null ? '' : 'فرق ' + signedPctHtml(c.shipping.deltaPercent)) +
+      flipLine +
+      (c.proposal
+        ? '<p class="note ok"><b>اقتراح بموافقتك فقط:</b> ' +
+          bidiRichText(c.proposal.instruction) + '</p>' : '') +
+      (c.rows.length
+        ? '<div class="intel-table-wrap" role="region" aria-label="أسابيعك المسجلة المستخدمة في حساسية الرسوم والشحن" tabindex="0">' +
+          '<table class="intel-table cmp-table fees-shipping-weeks-table"><caption>أسابيعك المسجلة المستخدمة: طلبات ورسوم نسبية وثابتة وشحن للبيعة</caption>' +
+          '<thead><tr><th>الأسبوع</th><th>طلبات</th><th>رسوم نسبية</th><th>رسوم ثابتة</th><th>شحن للبيعة</th></tr></thead>' +
+          '<tbody>' + weekRows + '</tbody></table></div>' : '') +
+      foot;
+  }
+
   function renderOnePager(E, proj, plan) {
     const box = $('#intelOnePager'); if (!box || !E.funderOnePager) return;
     lastOnePager = E.funderOnePager(proj, plan, { summary: lastSummary, weeklyEntries: weekly(),
@@ -2041,6 +2195,7 @@
       renderCompetitors(E, p, plan);
       renderCalibration(E, p, plan);
       renderCostReturns(E, p, plan);
+      renderFeesShipping(E, p, plan);
       renderOnePager(E, p, plan);
       renderGuard(); const alerts = renderAlerts(); renderScenarios(); renderPlan(alerts); renderGoal();
       const saveBtn = $('#intelSaveScenBtn'); if (saveBtn) saveBtn.disabled = false;
@@ -2068,7 +2223,7 @@
     if (memoBtn) memoBtn.addEventListener('click', () => {
       const p = project();
       const memo = decisionMemo({ business: p.business || p.name || 'مشروعي', summary: lastSummary, meta: lastMeta,
-        tornado: lastTornado, grid: lastGrid, stress: lastStress, waterfall: lastWaterfall, planActual: lastPlanActual, templates: lastTemplates, chain: lastChain, compare: lastCompare, staffing: lastStaffing, expansion: lastExpansion, proactive: lastProactive, offers: lastOffers, channels: lastChannels, seasonalStock: lastSeasonalStock, seasonalMarketing: lastSeasonalMarketing, competitors: lastCompetitors, calibration: lastCalibration, costReturns: lastCostReturns, onePager: lastOnePager, current: { price: num(p.sellPrice || p.price) || null, marketing: num(p.marketingBudget || p.marketing) || null, fixedMonthly: num(p.fixedMonthly) || null },
+        tornado: lastTornado, grid: lastGrid, stress: lastStress, waterfall: lastWaterfall, planActual: lastPlanActual, templates: lastTemplates, chain: lastChain, compare: lastCompare, staffing: lastStaffing, expansion: lastExpansion, proactive: lastProactive, offers: lastOffers, channels: lastChannels, seasonalStock: lastSeasonalStock, seasonalMarketing: lastSeasonalMarketing, competitors: lastCompetitors, calibration: lastCalibration, costReturns: lastCostReturns, feesShipping: lastFeesShipping, onePager: lastOnePager, current: { price: num(p.sellPrice || p.price) || null, marketing: num(p.marketingBudget || p.marketing) || null, fixedMonthly: num(p.fixedMonthly) || null },
         guard: inputGuard(p), alerts: JSON.parse(($('#intelPlan') || {}).dataset?.alerts || '[]') });
       const blob = new Blob([memo], { type: 'text/markdown;charset=utf-8' });
       const a = document.createElement('a');
@@ -2079,7 +2234,7 @@
     const copyBtn = $('#intelMemoCopyBtn');
     if (copyBtn) copyBtn.addEventListener('click', async () => {
       const p = project();
-      const memo = decisionMemo({ business: p.business || p.name || 'مشروعي', summary: lastSummary, meta: lastMeta, tornado: lastTornado, grid: lastGrid, stress: lastStress, waterfall: lastWaterfall, planActual: lastPlanActual, templates: lastTemplates, chain: lastChain, compare: lastCompare, staffing: lastStaffing, expansion: lastExpansion, proactive: lastProactive, offers: lastOffers, channels: lastChannels, seasonalStock: lastSeasonalStock, seasonalMarketing: lastSeasonalMarketing, competitors: lastCompetitors, calibration: lastCalibration, costReturns: lastCostReturns, onePager: lastOnePager,
+      const memo = decisionMemo({ business: p.business || p.name || 'مشروعي', summary: lastSummary, meta: lastMeta, tornado: lastTornado, grid: lastGrid, stress: lastStress, waterfall: lastWaterfall, planActual: lastPlanActual, templates: lastTemplates, chain: lastChain, compare: lastCompare, staffing: lastStaffing, expansion: lastExpansion, proactive: lastProactive, offers: lastOffers, channels: lastChannels, seasonalStock: lastSeasonalStock, seasonalMarketing: lastSeasonalMarketing, competitors: lastCompetitors, calibration: lastCalibration, costReturns: lastCostReturns, feesShipping: lastFeesShipping, onePager: lastOnePager,
         current: { price: num(p.sellPrice || p.price) || null, marketing: num(p.marketingBudget || p.marketing) || null, fixedMonthly: num(p.fixedMonthly) || null }, alerts: [] });
       try { await navigator.clipboard.writeText(memo); $('#intelStatus').textContent = 'اتنسخت مذكرة القرار — الصقها في واتساب أو مستند.'; }
       catch (_) { $('#intelStatus').textContent = 'النسخ غير متاح هنا — استخدم زر تنزيل المذكرة.'; }

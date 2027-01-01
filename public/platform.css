@@ -2063,3 +2063,10 @@ html{scroll-padding-top:var(--sticky-offset)}
 @media(max-width:640px){:root{--sticky-offset:170px}}
 .topbar-inner{padding-block:6px}
 .topbar .btn{min-height:44px;padding-block:8px}
+
+/* v69: صفر مشرقي بارز لا نقطة تعداد (عيب جهاز v68) ولوحة رسوم/شحن */
+.zero-digit{font-size:1.25em;font-weight:700;line-height:.8;vertical-align:-0.04em}
+.intel-fees-shipping-panel{grid-column:1/-1}
+.fees-shipping-table{min-width:860px;table-layout:fixed;width:100%}.fees-shipping-table th:nth-child(1){width:28%}.fees-shipping-table th:nth-child(2){width:20%}.fees-shipping-table th:nth-child(3){width:20%}.fees-shipping-table th:nth-child(4){width:16%}.fees-shipping-table th:nth-child(5){width:16%}.fees-shipping-table td:first-child{min-width:0}
+.fees-shipping-table td{padding-inline:10px}
+.fees-shipping-table td small{margin-top:3px}

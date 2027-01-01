@@ -3798,8 +3798,229 @@
             returns.weeks + ' أسبوعًا، بموافقتك فقط وبلا تطبيق تلقائي.' };
   }
 
+  // ===== حساسية الرسوم والشحن من الفعلي الأسبوعي بحدود صدق (v69) =====
+  // من أسابيعك المسجلة فقط: رسوم نسبية وثابتة وشحن للبيعة مشاهدة منكمشة
+  // نحو مدخلاتك، وسيناريوهات حساسية معلنة (رسوم ±٢ نقطة، شحن ±٢٥٪)
+  // وحدّا انقلاب الربح. اقتراح بموافقتك فقط — لا تطبيق تلقائي ولا
+  // معايرة مختلقة عند قلة البيانات.
+  function feesShippingSensitivity(project, planInput, opts) {
+    const o = opts || {};
+    const p = Core.normalizeProject(project);
+    const plan = planInput || currentPlan(p);
+    const d = derivePlan(p, plan);
+    const finite = (v, fb) => Number.isFinite(Number(v)) && v !== '' && v != null ? Number(v) : fb;
+    if (!(d.sellPrice > 0) || !(d.expectedDemand > 0) || d.profitUnit == null) {
+      return { valid: false, status: 'invalid', weeks: 0, rows: [], proposal: null,
+        applied: false, requiresApproval: true,
+        note: 'لا حساسية بعد: تحتاج سعر بيع وطلبًا شهريًا وربح وحدة قابلًا للحساب من نموذج مشروعك أولًا.' };
+    }
+    const MIN_WEEKS = 4, K = 4; // حد أسابيع ووزن أولي معلنان
+    const raw = Array.isArray(o.weeklyEntries) ? o.weeklyEntries : [];
+    const rows = [];
+    let rejectedCount = 0;
+    const given = v => v != null && v !== '' && Number.isFinite(Number(v)) && Number(v) >= 0;
+    for (const e of raw.slice(-52)) {
+      if (!e || typeof e !== 'object') { rejectedCount++; continue; }
+      let orders = Number(e.orders) > 0 ? Number(e.orders) : 0;
+      const sales = Number(e.sales) > 0 ? Number(e.sales) : 0;
+      if (!(orders > 0) && sales > 0) orders = sales / d.sellPrice;
+      let feePercent = null, feeSource = 'بلا رسوم مسجلة';
+      if (given(e.feePercent)) {
+        feePercent = clamp(Number(e.feePercent), 0, 90);
+        feeSource = 'نسبة سجلتها';
+      } else if (sales > 0 && given(e.feesTotal)) {
+        feePercent = clamp(Number(e.feesTotal) / sales * 100, 0, 90);
+        feeSource = 'مستنتجة إجمالي رسوم÷مبيعات';
+      }
+      const feeFixed = given(e.feeFixed) ? clamp(Number(e.feeFixed), 0, 1e7) : null;
+      let shipping = null, shippingSource = 'بلا شحن مسجل';
+      if (given(e.shippingPerUnit)) {
+        shipping = clamp(Number(e.shippingPerUnit), 0, 1e7);
+        shippingSource = 'شحن للبيعة سجلته';
+      } else if (given(e.shipping) && e.shipping !== 0) {
+        shipping = clamp(Number(e.shipping), 0, 1e7);
+        shippingSource = 'شحن للبيعة سجلته';
+      } else if (orders > 0 && given(e.shippingTotal)) {
+        shipping = clamp(Number(e.shippingTotal) / orders, 0, 1e7);
+        shippingSource = 'مستنتج إجمالي شحن÷طلبات';
+      }
+      if (feePercent == null && feeFixed == null && shipping == null) { rejectedCount++; continue; }
+      rows.push({ week: String(e.week || ('أسبوع ' + (rows.length + 1))).slice(0, 60),
+        orders: r2(clamp(orders, 0, 1e7)),
+        feePercent: feePercent == null ? null : r2(feePercent), feeSource,
+        feeFixed: feeFixed == null ? null : r2(feeFixed),
+        shipping: shipping == null ? null : r2(shipping), shippingSource });
+    }
+    const stats = arr => {
+      const n = arr.length;
+      if (!n) return { n: 0, mean: null, sd: null };
+      const mean = arr.reduce((a, x) => a + x, 0) / n;
+      const sd = n > 1 ? Math.sqrt(arr.reduce((a, x) => a + (x - mean) ** 2, 0) / (n - 1)) : null;
+      return { n, mean, sd };
+    };
+    const dim = (current, obs, lo, hi) => {
+      const st = stats(obs);
+      const ready = st.n >= MIN_WEEKS;
+      return { ready, weeks: st.n, current: r2(current),
+        observedMean: st.mean == null ? null : r2(st.mean),
+        observedSd: st.sd == null ? null : r2(st.sd),
+        ci95: ready && st.sd != null
+          ? { low: r2(clamp(st.mean - 1.96 * st.sd / Math.sqrt(st.n), lo, hi)),
+              high: r2(clamp(st.mean + 1.96 * st.sd / Math.sqrt(st.n), lo, hi)) } : null,
+        proposed: ready ? r2(clamp((K * current + st.n * st.mean) / (K + st.n), lo, hi)) : null };
+    };
+    const feePercentDim = dim(p.feePercent,
+      rows.filter(r => r.feePercent != null).map(r => r.feePercent), 0, 90);
+    feePercentDim.deltaPoints = feePercentDim.proposed == null ? null
+      : r2(feePercentDim.proposed - p.feePercent);
+    const feeFixedDim = dim(p.feeFixed,
+      rows.filter(r => r.feeFixed != null).map(r => r.feeFixed), 0, 1e7);
+    feeFixedDim.deltaPercent = feeFixedDim.proposed == null || !(p.feeFixed > 0) ? null
+      : r2((feeFixedDim.proposed / p.feeFixed - 1) * 100);
+    const shippingDim = dim(p.shipping,
+      rows.filter(r => r.shipping != null).map(r => r.shipping), 0, 1e7);
+    shippingDim.deltaPercent = shippingDim.proposed == null || !(p.shipping > 0) ? null
+      : r2((shippingDim.proposed / p.shipping - 1) * 100);
+    const readyCount = [feePercentDim, feeFixedDim, shippingDim].filter(x => x.ready).length;
+    const status = readyCount === 3 ? 'full' : readyCount > 0 ? 'partial' : 'insufficient';
+    const trials = clamp(Math.round(finite(o.trials, 8000) / 2) * 2, 100, 50000);
+    const seed = Math.round(finite(o.seed, 69069));
+    const cv = clamp(finite(o.demandCv, 0.3), 0.05, 1);
+    const monthlyOutflow = d.marketingBudget + p.fixedMonthly;
+    const capacity = p.capacity > 0 ? p.capacity : Infinity;
+    const salesBase = Math.min(d.expectedDemand, capacity);
+    const holding = d.stockTarget * p.productCost * p.holdingRatePercent / 100 / 12;
+    const profitUnitFor = (feePercent, feeFixed, shipping) => {
+      const pc = Core.pricingCalc({ ...p, sellPrice: d.sellPrice,
+        feePercent, feeFixed, shipping });
+      return pc ? r2(pc.profit + d.mixDelta) : null;
+    };
+    const scenario = (id, name, feePercent, feeFixed, shipping, source) => {
+      const profitUnit = profitUnitFor(feePercent, feeFixed, shipping);
+      if (profitUnit == null) return { id, name, feePercent: r2(feePercent),
+        feeFixed: r2(feeFixed), shipping: r2(shipping), profitUnit: null, net: null,
+        expectedNet: null, medianNet: null, worst5Net: null,
+        lossProbability: null, cashNegativeProbability: null, source,
+        verdict: 'ربح الوحدة غير قابل للحساب عند هذه التركيبة — الرسوم والمرتجعات تلتهم السعر كله.' };
+      const net = r2(salesBase * profitUnit - monthlyOutflow - holding);
+      const rng = Core.seededRng(seed);
+      const sigma = Math.sqrt(Math.log(1 + cv * cv));
+      let loss = 0, cashNeg = 0, sum = 0;
+      const nets = new Float64Array(trials);
+      for (let t = 0; t < trials; t += 2) {
+        let u = 0, v = 0;
+        while (u === 0) u = rng();
+        while (v === 0) v = rng();
+        const z = Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+        for (const sign of [1, -1]) {
+          const noise = Math.exp(sign * sigma * z - sigma * sigma / 2);
+          const simSales = Math.min(d.expectedDemand * noise, capacity);
+          const sn = simSales * profitUnit - monthlyOutflow - holding;
+          const minCash = Math.min(p.capital - monthlyOutflow, p.capital + sn);
+          if (sn < 0) loss++;
+          if (minCash < 0) cashNeg++;
+          sum += sn; nets[t + (sign > 0 ? 0 : 1)] = sn;
+        }
+      }
+      const sorted = [...nets].sort((a, b) => a - b);
+      return { id, name, feePercent: r2(feePercent), feeFixed: r2(feeFixed),
+        shipping: r2(shipping), profitUnit, net,
+        expectedNet: r2(sum / trials),
+        medianNet: r2(sorted[Math.floor(trials / 2)]),
+        worst5Net: r2(sorted[Math.min(trials - 1, Math.floor(trials * 0.05))]),
+        lossProbability: r2(loss / trials * 100),
+        cashNegativeProbability: r2(cashNeg / trials * 100), source, verdict: '' };
+    };
+    const scenarios = [
+      scenario('current', 'مدخلاتك الحالية', p.feePercent, p.feeFixed, p.shipping,
+        'رسوم وشحن نموذج مشروعك كما هي'),
+      scenario('fees-down', 'رسوم نسبية أقل نقطتين', Math.max(0, p.feePercent - 2),
+        p.feeFixed, p.shipping, 'سيناريو حساسية معلن لا عرض قناة'),
+      scenario('fees-up', 'رسوم نسبية أعلى نقطتين', Math.min(90, p.feePercent + 2),
+        p.feeFixed, p.shipping, 'سيناريو حساسية معلن لا توقع عمولة'),
+      scenario('shipping-down', 'شحن أقل ٢٥٪', p.feePercent, p.feeFixed,
+        p.shipping * 0.75, 'سيناريو حساسية معلن لا عرض شركة شحن'),
+      scenario('shipping-up', 'شحن أعلى ٢٥٪', p.feePercent, p.feeFixed,
+        p.shipping * 1.25, 'سيناريو حساسية معلن لا توقع أسعار شحن'),
+    ];
+    if (status !== 'insufficient') {
+      scenarios.push(scenario('proposed', 'مقترح من فعليّك الأسبوعي',
+        feePercentDim.ready ? feePercentDim.proposed : p.feePercent,
+        feeFixedDim.ready ? feeFixedDim.proposed : p.feeFixed,
+        shippingDim.ready ? shippingDim.proposed : p.shipping,
+        'من أسابيعك المسجلة منكمشًا نحو مدخلاتك — اقتراح بموافقتك فقط'));
+    }
+    const current = scenarios[0];
+    for (const s of scenarios) {
+      s.deltaVsCurrent = s.net == null || current.net == null ? null
+        : r2(s.net - current.net);
+      if (!s.verdict) s.verdict = s.id === 'current'
+        ? 'خط أساسك الحالي: قارن به حساسية الرسوم والشحن والمقترح من فعليّك.'
+        : s.profitUnit <= 0
+          ? 'عند هذه التركيبة تخسر كل وحدة — لا طلب إضافي يعوّض قبل خفض رسوم أو شحن أو رفع سعر.'
+          : s.deltaVsCurrent > 0.01
+            ? 'يكسب عن الحالي داخل افتراضاتك — تحقق أنه قابل للتحقيق فعلًا لا رقمًا على ورق.'
+            : s.deltaVsCurrent < -0.01
+              ? 'يخسر عن الحالي داخل افتراضاتك — هذا حجم ما يجب أن تحميه من تدهور الرسوم أو الشحن.'
+              : 'مساوٍ للحالي عمليًا داخل افتراضاتك.';
+    }
+    const flip = {
+      feeIncreasePointsToZeroProfit: d.profitUnit > 0
+        ? r2(d.profitUnit * 100 / d.sellPrice) : null,
+      shippingIncreasePercentToZeroProfit: d.profitUnit > 0 && p.shipping > 0
+        ? r2(d.profitUnit / p.shipping * 100) : null,
+      netPerFeePoint: r2(-salesBase * d.sellPrice / 100),
+      netPerShippingPound: r2(-salesBase),
+    };
+    const proposal = status === 'insufficient' ? null : {
+      feePercent: feePercentDim.ready ? feePercentDim.proposed : null,
+      feeFixed: feeFixedDim.ready ? feeFixedDim.proposed : null,
+      shipping: shippingDim.ready ? shippingDim.proposed : null,
+      requiresApproval: true, applied: false,
+      instruction: 'اقتراح فقط بموافقتك: راجعه ثم عدّل ' +
+        [feePercentDim.ready ? 'رسومك النسبية' : null,
+         feeFixedDim.ready ? 'رسومك الثابتة' : null,
+         shippingDim.ready ? 'شحنك للبيعة' : null].filter(Boolean).join(' و') +
+        ' بنفسك في نموذج المشروع إن اقتنعت — لم نطبّق شيئًا على مدخلاتك.',
+    };
+    const cashExplanation = p.capital <= 0
+      ? 'احتمال نقد سالب ١٠٠٪ هنا لأن رأس مالك المعلن صفر والتسويق والثابت يخرجان قبل إيراد الشهر في النموذج — ليس حكم خسارة، وأدخل رأس مال حقيقيًا لقراءة سيولة أصدق.'
+      : null;
+    return { valid: true, status, weeks: rows.length, rejectedCount, rows,
+      trials, seed,
+      thresholds: { minWeeks: MIN_WEEKS, priorWeightWeeks: K },
+      currentBase: { sellPrice: r2(d.sellPrice), expectedDemand: r2(d.expectedDemand),
+        profitUnit: d.profitUnit, feePercent: r2(p.feePercent),
+        feeFixed: r2(p.feeFixed), shipping: r2(p.shipping), capital: r2(p.capital) },
+      feePercent: feePercentDim, feeFixed: feeFixedDim, shipping: shippingDim,
+      scenarios, current, flip, proposal,
+      applied: false, requiresApproval: true, cashExplanation,
+      criteria: 'المقترح متوسط موزون معلن لكل بُعد وحده: مدخلاتك الحالية بوزن ٤ أسابيع تمتزج بمتوسط مشاهداتك، ' +
+        'وسيناريوهات الحساسية رسوم نسبية ±٢ نقطة وشحن ±٢٥٪ حول الحالي، وكل سيناريو يُحاكى ' +
+        trials + ' احتمالًا بنفس البذرة وتذبذب طلب معلن ' + r2(cv * 100) + '٪، ' +
+        'وحدّا الانقلاب من خطية ربح الوحدة في الرسوم والشحن.',
+      assumptions: 'من أسابيعك المسجلة فقط على جهازك — لا بيانات سوق خارجية. رسوم الأسبوع وشحنه كما سجلتهما، ' +
+        'أو مستنتجين إجمالي رسوم÷مبيعات وإجمالي شحن÷طلبات. لا اقتراح لأي بُعد قبل ٤ أسابيع مسجلة فيه، ' +
+        'والبُعد غير الجاهز يبقى على مدخلاتك الحالية في سيناريو المقترح.' +
+        (cashExplanation ? ' ' + cashExplanation : ''),
+      limits: 'اقتراح إرشادي بموافقتك فقط ولا يُطبَّق تلقائيًا؛ رسوم أسبوع قد تشمل تسوية مؤجلة وشحن قد يختلف بمناطق الطلبات، ' +
+        'فالمشاهد ارتباط بأسابيعك لا حقيقة ثابتة — راجع الأسابيع الشاذة قبل اعتماد المقترح.',
+      note: status === 'insufficient'
+        ? 'لا معايرة مختلقة بعد: أسابيع برسوم نسبية مسجلة ' + feePercentDim.weeks +
+          ' وبرسوم ثابتة ' + feeFixedDim.weeks + ' وبشحن ' + shippingDim.weeks +
+          ' من ٤ لازمة لكل بُعد — سجّل رسوم وشحن الأسبوع في التسجيل الأسبوعي وسيظهر المقترح هنا، ' +
+          'وسيناريوهات الحساسية حول الحالي معروضة من الآن.'
+        : status === 'partial'
+          ? 'بعض الأبعاد قابل للمعايرة من فعليّك وبعضها لا بعد: رسوم نسبية ' +
+            feePercentDim.weeks + ' أسبوعًا وثابتة ' + feeFixedDim.weeks +
+            ' وشحن ' + shippingDim.weeks + ' من ٤ لازمة لكل بُعد.'
+          : 'معايرة كاملة من فعليّك: رسوم نسبية ' + feePercentDim.weeks +
+            ' أسبوعًا وثابتة ' + feeFixedDim.weeks + ' وشحن ' + shippingDim.weeks +
+            ' أسبوعًا، بموافقتك فقط وبلا تطبيق تلقائي.' };
+  }
 
-  const api = { SIM_LEVELS, levelById, createStreamingStats, planBounds, currentPlan, derivePlan, planToFields, simContext, createSimJob, runSimulation, lhsPlans, seedPlans, mutatePlans, createSearchJob, runSearch, planScore, morrisSensitivity, paretoFront, expectedMonthlyNet, SHOCK_ASSUMPTIONS, SHOCK_CATALOG, normalizeProjectModel, pipeline, explainDecision, valueOfInformation, comparePlansDetailed, calibrateFromWeekly, tailCopulaComparison, minimaxRegret, realOptions, sobolIndices, advancedProbability, decisionGrid, stressScenarios, contributionWaterfall, planVsActual, sectorTemplates, funderOnePager, decisionChain, supplierChannelCompare, staffingCapacity, expansionCompare, proactiveAlerts, timedOfferCompare, timedChannelCompare, seasonalInventoryPlan, seasonalMarketingPlan, competitorPriceCompare, elasticityCalibration, costReturnsSensitivity, ALERT_THRESHOLDS, createUniformSampler, CAUSE_DEFS, REGRET_SCENARIOS };
+
+  const api = { SIM_LEVELS, levelById, createStreamingStats, planBounds, currentPlan, derivePlan, planToFields, simContext, createSimJob, runSimulation, lhsPlans, seedPlans, mutatePlans, createSearchJob, runSearch, planScore, morrisSensitivity, paretoFront, expectedMonthlyNet, SHOCK_ASSUMPTIONS, SHOCK_CATALOG, normalizeProjectModel, pipeline, explainDecision, valueOfInformation, comparePlansDetailed, calibrateFromWeekly, tailCopulaComparison, minimaxRegret, realOptions, sobolIndices, advancedProbability, decisionGrid, stressScenarios, contributionWaterfall, planVsActual, sectorTemplates, funderOnePager, decisionChain, supplierChannelCompare, staffingCapacity, expansionCompare, proactiveAlerts, timedOfferCompare, timedChannelCompare, seasonalInventoryPlan, seasonalMarketingPlan, competitorPriceCompare, elasticityCalibration, costReturnsSensitivity, feesShippingSensitivity, ALERT_THRESHOLDS, createUniformSampler, CAUSE_DEFS, REGRET_SCENARIOS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.SimEngine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

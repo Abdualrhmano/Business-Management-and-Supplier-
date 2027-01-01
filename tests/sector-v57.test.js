@@ -12,13 +12,13 @@ const plan = E.currentPlan(proj);
 let passed = 0;
 function check(name, fn) { fn(); passed++; console.log('✓ ' + name); }
 
-check('ختم v68 وكسر كاش وعامل خدمة ولوحة سلسلة', () => {
+check('ختم v69 وكسر كاش وعامل خدمة ولوحة سلسلة', () => {
   const html = read('public/index.html'), sw = read('public/sw.js'), css = read('public/platform.css');
-  assert.ok(html.includes('>v68<') && html.includes('إصدار v68') && html.includes('محسّن v68'));
-  assert.ok(html.includes('جديد v68') && html.includes('intelChain') && html.includes('سلاسل قرار مركبة'));
-  assert.ok(sw.includes('qarari-shell-v68'));
+  assert.ok(html.includes('>v69<') && html.includes('إصدار v69') && html.includes('محسّن v69'));
+  assert.ok(html.includes('جديد v69') && html.includes('intelChain') && html.includes('سلاسل قرار مركبة'));
+  assert.ok(sw.includes('qarari-shell-v69'));
   for (const a of ['platform.css', 'platform.js', 'decision-ops.js', 'accessibility.js'])
-    assert.ok(html.includes(a + '?v=v68'), a);
+    assert.ok(html.includes(a + '?v=v69'), a);
   assert.ok(css.includes('.chain-list') && css.includes('.chain-step') && css.includes('.onepager-sections'));
 });
 

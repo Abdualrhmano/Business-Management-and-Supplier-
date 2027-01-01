@@ -856,7 +856,7 @@
     function ensureSim() {
       if (simReady) return Promise.resolve(true);
       if (!simLoading) simLoading = new Promise(resolve => {
-        const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v68';
+        const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v69';
         sc.onload = () => { simReady = typeof SimEngine !== 'undefined'; resolve(simReady); };
         sc.onerror = () => { simLoading = null; resolve(false); };
         document.head.appendChild(sc);
@@ -1031,7 +1031,7 @@
         }
       };
       try {
-        if (!worker) worker = new Worker('sim-worker.js?v=v68');
+        if (!worker) worker = new Worker('sim-worker.js?v=v69');
         worker.onmessage = e => {
           const msg = e.data || {};
           if (msg.type === 'progress') onProgress(msg);
@@ -1119,7 +1119,7 @@
     e.preventDefault();
     const o = Object.fromEntries(new FormData(form).entries());
     if (!(Number(o.orders) > 0) && !(Number(o.sales) > 0)) { $('#weeklyStatus').textContent = 'دخّل طلبات أو مبيعات الأسبوع على الأقل.'; return; }
-    const list = load(); list.push({ week: o.week || ('أسبوع ' + (list.length + 1)), sales: Number(o.sales) || 0, orders: Number(o.orders) || 0, cash: Number(o.cash) || 0, spend: Number(o.spend) || 0, productCost: Number(o.productCost) || 0, returns: o.returns === '' || o.returns == null ? null : Number(o.returns) || 0, price: Number(o.price) > 0 ? Number(o.price) : null, at: new Date().toISOString() });
+    const list = load(); list.push({ week: o.week || ('أسبوع ' + (list.length + 1)), sales: Number(o.sales) || 0, orders: Number(o.orders) || 0, cash: Number(o.cash) || 0, spend: Number(o.spend) || 0, productCost: Number(o.productCost) || 0, returns: o.returns === '' || o.returns == null ? null : Number(o.returns) || 0, price: Number(o.price) > 0 ? Number(o.price) : null, feePercent: o.feePercent === '' || o.feePercent == null ? null : Number(o.feePercent) || 0, feeFixed: o.feeFixed === '' || o.feeFixed == null ? null : Number(o.feeFixed) || 0, shippingPerUnit: o.shippingPerUnit === '' || o.shippingPerUnit == null ? null : Number(o.shippingPerUnit) || 0, at: new Date().toISOString() });
     save(list.slice(-52)); form.reset();
     $('#weeklyStatus').className = 'note ok'; $('#weeklyStatus').textContent = 'اتسجل الأسبوع في متصفحك.';
     render();
@@ -1797,7 +1797,7 @@
         if(!hadController || sessionStorage.getItem('tawwar-sw-reloaded')) return;
         sessionStorage.setItem('tawwar-sw-reloaded','1'); location.reload();
       });
-      navigator.serviceWorker.register('sw.js?v=v68',{updateViaCache:'none'}).then(reg=>{
+      navigator.serviceWorker.register('sw.js?v=v69',{updateViaCache:'none'}).then(reg=>{
         reg.update().catch(()=>{});
         reg.addEventListener('updatefound',()=>{ const sw=reg.installing; if(!sw) return;
           sw.addEventListener('statechange',()=>{ if(sw.state==='installed' && navigator.serviceWorker.controller){
@@ -2232,14 +2232,14 @@
   function loadScriptOnce(src){ if(!lazyLibs[src])lazyLibs[src]=new Promise((res,rej)=>{
     const sc=document.createElement('script'); sc.src=src; sc.onload=()=>res(true); sc.onerror=()=>rej(new Error('تعذر تحميل مكتبة القراءة — تحتاج اتصالًا أول مرة فقط، أو الصق النص/CSV بدلًا من ذلك')); document.head.appendChild(sc); }); return lazyLibs[src]; }
   async function xlsxToCsvText(file){
-    await loadScriptOnce('vendor/xlsx.full.min.js?v=v68');
+    await loadScriptOnce('vendor/xlsx.full.min.js?v=v69');
     const wb=XLSX.read(await file.arrayBuffer(),{type:'array'});
     const ws=wb.Sheets[wb.SheetNames[0]];
     return XLSX.utils.sheet_to_csv(ws);
   }
   async function pdfToText(file){
-    await loadScriptOnce('vendor/pdf.min.js?v=v68');
-    pdfjsLib.GlobalWorkerOptions.workerSrc='vendor/pdf.worker.min.js?v=v68';
+    await loadScriptOnce('vendor/pdf.min.js?v=v69');
+    pdfjsLib.GlobalWorkerOptions.workerSrc='vendor/pdf.worker.min.js?v=v69';
     const doc=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;
     let out='';
     for(let i=1;i<=Math.min(doc.numPages,10);i++){ const page=await doc.getPage(i);
@@ -2825,7 +2825,7 @@
   function ensureSim() {
     if (simReady) return Promise.resolve(true);
     return new Promise(resolve => {
-      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v68';
+      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v69';
       sc.onload = () => { simReady = typeof SimEngine !== 'undefined'; resolve(simReady); };
       sc.onerror = () => resolve(false);
       document.head.appendChild(sc);
@@ -3068,7 +3068,7 @@
     if (loaded || location.hash !== '#/intelligence') return;
     loaded = true;
     const sc = document.createElement('script');
-    sc.src = 'intelligence.js?v=v68';
+    sc.src = 'intelligence.js?v=v69';
     sc.onerror = () => { loaded = false; const st = document.querySelector('#intelStatus');
       if (st) st.textContent = 'تعذّر تحميل ذكاء القرار — حدّث الصفحة وحاول مجددًا.'; };
     document.head.appendChild(sc);
