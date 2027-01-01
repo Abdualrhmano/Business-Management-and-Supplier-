@@ -2026,8 +2026,21 @@ html{scroll-padding-top:176px}
 .seasonal-stock-table td,.seasonal-marketing-table td{padding-inline:10px}
 .seasonal-stock-table td small,.seasonal-marketing-table td small{margin-top:3px}
 
-/* v66: أسعار منافسين تدخلها + إصلاح عيوب جهاز v65 (وسم توقيت مسطحة، تفسير نقد سالب، نجمة لا تنزل وحدها، حقول بأرقام مشرقية) */
+/* v67: أسعار منافسين تدخلها + إصلاح عيوب جهاز v65 (وسم توقيت مسطحة، تفسير نقد سالب، نجمة لا تنزل وحدها، حقول بأرقام مشرقية) */
 .intel-competitors-panel{grid-column:1/-1}
 .competitor-table{min-width:860px;table-layout:fixed;width:100%}.competitor-table th:nth-child(1){width:28%}.competitor-table th:nth-child(2){width:20%}.competitor-table th:nth-child(3){width:20%}.competitor-table th:nth-child(4){width:14%}.competitor-table th:nth-child(5){width:18%}.competitor-table td:first-child{min-width:0}
 .competitor-table td{padding-inline:10px}
 .competitor-table td small{margin-top:3px}
+
+/* v67: معايرة مرونة/طلب من الفعلي + إصلاح عيوب جهاز v66 (شريط لاصق يحجب عناوين، وسم توقيت ضعيف البروز) */
+.intel-calibration-panel{grid-column:1/-1}
+.calibration-table{min-width:860px;table-layout:fixed;width:100%}.calibration-table th:nth-child(1){width:28%}.calibration-table th:nth-child(2){width:20%}.calibration-table th:nth-child(3){width:20%}.calibration-table th:nth-child(4){width:14%}.calibration-table th:nth-child(5){width:18%}.calibration-table td:first-child{min-width:0}
+.calibration-table td{padding-inline:10px}
+.calibration-table td small{margin-top:3px}
+.calibration-weeks-table{min-width:760px;table-layout:fixed;width:100%}.calibration-weeks-table th:nth-child(1){width:24%}.calibration-weeks-table th:nth-child(2){width:19%}.calibration-weeks-table th:nth-child(3){width:19%}.calibration-weeks-table th:nth-child(4){width:19%}.calibration-weeks-table th:nth-child(5){width:19%}
+.timing-tag{display:inline-block;padding:2px 10px;border-radius:999px;border:1px solid var(--gold,#d4a017);color:var(--gold,#d4a017);font-weight:800;white-space:nowrap}
+:root{--sticky-offset:222px}
+html{scroll-padding-top:var(--sticky-offset)}
+.section,.panel,.result-panel,h1,h2,h3{scroll-margin-top:var(--sticky-offset)}
+@media(max-width:860px){:root{--sticky-offset:202px}}
+@media(max-width:640px){:root{--sticky-offset:194px}}

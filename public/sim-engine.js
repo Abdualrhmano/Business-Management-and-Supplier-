@@ -3243,7 +3243,7 @@
   }
 
 
-  // ===== قطاع v66: أسعار منافسين تدخلها أنت باحتمالات =====
+  // ===== قطاع v67: أسعار منافسين تدخلها أنت باحتمالات =====
   // لا جلب أسعار من الخارج ولا منافسون افتراضيون كحقائق سوق: كل سعر
   // منافس يدخله المستخدم بنفسه ويبقى على جهازه. المقارنة بين التمييز
   // بسعرك الحالي ومجاراة سعر كل منافس، بطلب من مرونتك المعلنة وربح وحدة
@@ -3408,7 +3408,192 @@
   }
 
 
-  const api = { SIM_LEVELS, levelById, createStreamingStats, planBounds, currentPlan, derivePlan, planToFields, simContext, createSimJob, runSimulation, lhsPlans, seedPlans, mutatePlans, createSearchJob, runSearch, planScore, morrisSensitivity, paretoFront, expectedMonthlyNet, SHOCK_ASSUMPTIONS, SHOCK_CATALOG, normalizeProjectModel, pipeline, explainDecision, valueOfInformation, comparePlansDetailed, calibrateFromWeekly, tailCopulaComparison, minimaxRegret, realOptions, sobolIndices, advancedProbability, decisionGrid, stressScenarios, contributionWaterfall, planVsActual, sectorTemplates, funderOnePager, decisionChain, supplierChannelCompare, staffingCapacity, expansionCompare, proactiveAlerts, timedOfferCompare, timedChannelCompare, seasonalInventoryPlan, seasonalMarketingPlan, competitorPriceCompare, ALERT_THRESHOLDS, createUniformSampler, CAUSE_DEFS, REGRET_SCENARIOS };
+  // ===== معايرة المرونة/الطلب من الفعلي الأسبوعي بحدود صدق (v67) =====
+  // من أسابيعك المسجلة فقط: طلب شهري مشاهد من الطلبات، ومرونة من انحدار
+  // لوغاريتمي سعر/طلب إن تغيّر السعر فعلًا عبر أسابيع كافية. اقتراح بموافقتك
+  // فقط — لا تطبيق تلقائي على مدخلاتك ولا معايرة مختلقة عند قلة البيانات.
+  function elasticityCalibration(project, planInput, opts) {
+    const o = opts || {};
+    const p = Core.normalizeProject(project);
+    const plan = planInput || currentPlan(p);
+    const d = derivePlan(p, plan);
+    const finite = (v, fb) => Number.isFinite(Number(v)) && v !== '' && v != null ? Number(v) : fb;
+    if (!(d.sellPrice > 0) || !(d.expectedDemand > 0) || d.profitUnit == null) {
+      return { valid: false, status: 'invalid', weeks: 0, rows: [], proposal: null,
+        applied: false, requiresApproval: true,
+        note: 'لا معايرة بعد: تحتاج سعر بيع وطلبًا شهريًا وربح وحدة قابلًا للحساب من نموذج مشروعك أولًا.' };
+    }
+    const WEEKS_PER_MONTH = 4.33;
+    const MIN_DEMAND_WEEKS = 4, MIN_ELASTICITY_WEEKS = 6, MIN_PRICE_SPREAD = 0.05;
+    const priorElasticity = p.elasticity < 0 ? p.elasticity : -1.2;
+    const elasticitySource = p.elasticity < 0 ? 'مرونتك المدخلة' : 'افتراض معلن -1.2 (لم تدخل مرونة سالبة)';
+    const raw = Array.isArray(o.weeklyEntries) ? o.weeklyEntries : [];
+    const rows = [];
+    let rejectedCount = 0;
+    for (const e of raw.slice(-52)) {
+      if (!e || typeof e !== 'object') { rejectedCount++; continue; }
+      let orders = Number(e.orders) > 0 ? Number(e.orders) : 0;
+      const sales = Number(e.sales) > 0 ? Number(e.sales) : 0;
+      if (!(orders > 0) && sales > 0 && d.sellPrice > 0) orders = sales / d.sellPrice;
+      if (!(orders > 0) || !Number.isFinite(orders)) { rejectedCount++; continue; }
+      let price = Number(e.price) > 0 ? Number(e.price)
+        : (sales > 0 ? sales / orders : null);
+      if (price != null && (!Number.isFinite(price) || price <= 0)) price = null;
+      rows.push({ week: String(e.week || ('أسبوع ' + (rows.length + 1))).slice(0, 60),
+        orders: r2(clamp(orders, 0, 1e7)), sales: r2(sales),
+        price: price == null ? null : r2(clamp(price, 0.01, 1e7)),
+        priceSource: Number(e.price) > 0 ? 'سعر سجلته' : (price != null ? 'مستنتج مبيعات÷طلبات' : 'بلا سعر'),
+        monthlyDemand: r2(clamp(orders, 0, 1e7) * WEEKS_PER_MONTH) });
+    }
+    const weeks = rows.length;
+    const stats = arr => {
+      const n = arr.length;
+      if (!n) return { n: 0, mean: null, sd: null };
+      const mean = arr.reduce((a, x) => a + x, 0) / n;
+      const sd = n > 1 ? Math.sqrt(arr.reduce((a, x) => a + (x - mean) ** 2, 0) / (n - 1)) : null;
+      return { n, mean, sd };
+    };
+    const demandObs = rows.map(r => r.monthlyDemand);
+    const ds = stats(demandObs);
+    const K = 4; // وزن الأولي بأسابيع معلن
+    const demandReady = weeks >= MIN_DEMAND_WEEKS;
+    const proposedDemand = demandReady
+      ? r2((K * d.expectedDemand + weeks * ds.mean) / (K + weeks)) : null;
+    const demandCi = demandReady && ds.sd != null
+      ? { low: r2(Math.max(0, ds.mean - 1.96 * ds.sd / Math.sqrt(weeks))),
+          high: r2(ds.mean + 1.96 * ds.sd / Math.sqrt(weeks)) } : null;
+    // مرونة: انحدار ln(طلبات) على ln(سعر) لأسابيع بسعر معروف
+    const priced = rows.filter(r => r.price > 0);
+    const prices = priced.map(r => r.price);
+    const priceMean = prices.length ? prices.reduce((a, x) => a + x, 0) / prices.length : null;
+    const priceSpread = prices.length && priceMean > 0
+      ? r2((Math.max(...prices) - Math.min(...prices)) / priceMean * 100) / 100 : 0;
+    const distinctPrices = new Set(prices.map(x => Math.round(x * 100))).size;
+    let regression = null;
+    if (priced.length >= 3 && distinctPrices >= 3) {
+      const xs = priced.map(r => Math.log(r.price)), ys = priced.map(r => Math.log(r.orders));
+      const n = xs.length, xm = xs.reduce((a, x) => a + x, 0) / n, ym = ys.reduce((a, y) => a + y, 0) / n;
+      let sxy = 0, sxx = 0, syy = 0;
+      xs.forEach((x, i) => { sxy += (x - xm) * (ys[i] - ym); sxx += (x - xm) ** 2; syy += (ys[i] - ym) ** 2; });
+      if (sxx > 0) {
+        const slope = sxy / sxx, intercept = ym - slope * xm;
+        let sse = 0; xs.forEach((x, i) => { sse += (ys[i] - intercept - slope * x) ** 2; });
+        const se = n > 2 ? Math.sqrt(sse / (n - 2) / sxx) : null;
+        regression = { n, slope: r2(slope), intercept: r2(intercept),
+          se: se == null ? null : r2(se),
+          r2: syy > 0 ? r2(sxy * sxy / (sxx * syy)) : null,
+          ciLow: se == null ? null : r2(slope - 1.96 * se),
+          ciHigh: se == null ? null : r2(slope + 1.96 * se) };
+      }
+    }
+    const elasticityReasons = [];
+    if (priced.length < MIN_ELASTICITY_WEEKS)
+      elasticityReasons.push('أسابيع بسعر معروف ' + priced.length + ' من ' + MIN_ELASTICITY_WEEKS + ' لازمة على الأقل');
+    if (distinctPrices < 3)
+      elasticityReasons.push('أسعار مميزة ' + distinctPrices + ' من ٣ لازمة على الأقل');
+    if (priceSpread < MIN_PRICE_SPREAD)
+      elasticityReasons.push('مدى تغير السعر ' + r2(priceSpread * 100) + '٪ أقل من ٥٪ لازمة لتمييز أثر السعر عن الضجيج');
+    if (regression && !(regression.slope >= -4 && regression.slope <= -0.1))
+      elasticityReasons.push('ميل الانحدار ' + regression.slope + ' خارج مدى مرونة معقول [-٤، -٠٫١] — غالبًا عوامل أخرى حرّكت الطلب');
+    const elasticityReady = !elasticityReasons.length && !!regression;
+    const wEl = elasticityReady ? priced.length / (priced.length + 6) : 0;
+    const proposedElasticity = elasticityReady
+      ? r2(clamp(wEl * regression.slope + (1 - wEl) * priorElasticity, -4, -0.1)) : null;
+    const status = !demandReady ? 'insufficient'
+      : elasticityReady ? 'full' : 'demand-only';
+    // محاكاة صافي: مدخلاتك الحالية مقابل الطلب المقترح، نفس البذرة
+    const trials = clamp(Math.round(finite(o.trials, 8000) / 2) * 2, 100, 50000);
+    const seed = Math.round(finite(o.seed, 67067));
+    const cv = clamp(finite(o.demandCv, 0.3), 0.05, 1);
+    const holding = d.stockTarget * p.productCost * p.holdingRatePercent / 100 / 12;
+    const monthlyOutflow = d.marketingBudget + p.fixedMonthly;
+    const capacity = p.capacity > 0 ? p.capacity : Infinity;
+    const simNet = demand => {
+      const sales = Math.min(demand, capacity);
+      const net = r2(sales * d.profitUnit - monthlyOutflow - holding);
+      const rng = Core.seededRng(seed);
+      const sigma = Math.sqrt(Math.log(1 + cv * cv));
+      let loss = 0, cashNeg = 0, sum = 0;
+      const nets = new Float64Array(trials);
+      for (let t = 0; t < trials; t += 2) {
+        let u = 0, v = 0;
+        while (u === 0) u = rng();
+        while (v === 0) v = rng();
+        const z = Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+        for (const sign of [1, -1]) {
+          const noise = Math.exp(sign * sigma * z - sigma * sigma / 2);
+          const simSales = Math.min(demand * noise, capacity);
+          const sn = simSales * d.profitUnit - monthlyOutflow - holding;
+          const minCash = Math.min(p.capital - monthlyOutflow, p.capital + sn);
+          if (sn < 0) loss++;
+          if (minCash < 0) cashNeg++;
+          sum += sn; nets[t + (sign > 0 ? 0 : 1)] = sn;
+        }
+      }
+      const sorted = [...nets].sort((a, b) => a - b);
+      return { demandUnits: r2(demand), net, expectedNet: r2(sum / trials),
+        medianNet: r2(sorted[Math.floor(trials / 2)]),
+        worst5Net: r2(sorted[Math.min(trials - 1, Math.floor(trials * 0.05))]),
+        lossProbability: r2(loss / trials * 100),
+        cashNegativeProbability: r2(cashNeg / trials * 100) };
+    };
+    const current = simNet(d.expectedDemand);
+    const proposed = proposedDemand == null ? null : simNet(proposedDemand);
+    if (proposed) proposed.deltaVsCurrent = r2(proposed.net - current.net);
+    const demandAtPrice = (elasticity, ratio) =>
+      r2((proposedDemand == null ? d.expectedDemand : proposedDemand) * Math.pow(ratio, elasticity));
+    const priceSensitivity = [0.9, 1.1].map(ratio => ({
+      ratio, price: r2(d.sellPrice * ratio),
+      demandPriorElasticity: demandAtPrice(priorElasticity, ratio),
+      demandProposedElasticity: proposedElasticity == null ? null
+        : demandAtPrice(proposedElasticity, ratio) }));
+    const proposal = demandReady ? {
+      monthlyDemand: proposedDemand,
+      elasticity: proposedElasticity,
+      requiresApproval: true, applied: false,
+      instruction: 'اقتراح فقط بموافقتك: راجعه ثم عدّل طلبك الشهري' +
+        (proposedElasticity == null ? '' : ' ومرونتك') +
+        ' بنفسك في نموذج المشروع إن اقتنعت — لم نطبّق شيئًا على مدخلاتك.',
+    } : null;
+    const cashExplanation = p.capital <= 0
+      ? 'احتمال نقد سالب ١٠٠٪ هنا لأن رأس مالك المعلن صفر والتسويق والثابت يخرجان قبل إيراد الشهر في النموذج — ليس حكم خسارة، وأدخل رأس مال حقيقيًا لقراءة سيولة أصدق.'
+      : null;
+    return { valid: true, status, weeks, rejectedCount, rows, trials, seed,
+      thresholds: { minDemandWeeks: MIN_DEMAND_WEEKS,
+        minElasticityWeeks: MIN_ELASTICITY_WEEKS, minPriceSpreadPercent: 5,
+        priorWeightWeeks: K },
+      currentBase: { sellPrice: r2(d.sellPrice), expectedDemand: r2(d.expectedDemand),
+        profitUnit: d.profitUnit, elasticity: priorElasticity, elasticitySource,
+        capital: r2(p.capital) },
+      demand: { ready: demandReady, observedMonthlyMean: ds.mean == null ? null : r2(ds.mean),
+        observedMonthlySd: ds.sd == null ? null : r2(ds.sd),
+        observedCvPercent: ds.mean > 0 && ds.sd != null ? r2(ds.sd / ds.mean * 100) : null,
+        ci95: demandCi, proposed: proposedDemand,
+        deltaPercent: proposedDemand == null ? null
+          : r2((proposedDemand / d.expectedDemand - 1) * 100) },
+      elasticity: { ready: elasticityReady, pricedWeeks: priced.length,
+        distinctPrices, priceSpreadPercent: r2(priceSpread * 100),
+        regression, proposed: proposedElasticity, reasons: elasticityReasons },
+      current, proposed, priceSensitivity, proposal,
+      applied: false, requiresApproval: true, cashExplanation,
+      criteria: 'الطلب المقترح متوسط موزون معلن: مدخلاتك الحالية بوزن ٤ أسابيع تمتزج بمتوسط طلبك الشهري المشاهد، ' +
+        'والمرونة المقترحة ميل انحدار لوغاريتمي (طلبات مقابل سعر) منكمش نحو مرونتك الحالية بوزن الأسابيع، ' +
+        'وصافي الحالية والمقترحة يُحاكيان ' + trials + ' احتمالًا بنفس البذرة وتذبذب طلب معلن ' + r2(cv * 100) + '٪.',
+      assumptions: 'من أسابيعك المسجلة فقط على جهازك — لا بيانات سوق خارجية. سعر الأسبوع كما سجلته أو مستنتج مبيعات÷طلبات، ' +
+        'وطلب شهري مشاهد = طلبات الأسبوع × ٤٫٣٣. لا اقتراح طلب قبل ٤ أسابيع، ولا اقتراح مرونة قبل ٦ أسابيع بسعر معروف ' +
+        'و٣ أسعار مميزة ومدى سعر ٥٪ على الأقل وميل داخل [-٤، -٠٫١].' +
+        (cashExplanation ? ' ' + cashExplanation : ''),
+      limits: 'اقتراح إرشادي بموافقتك فقط ولا يُطبَّق تلقائيًا؛ أسابيع قليلة أو موسم أو حملة أو نفاد مخزون قد تحرّك الطلب لا السعر، ' +
+        'فالمرونة المشاهدة ارتباط لا سببية مؤكدة — قارنها بتجربة سعر مقاسة قبل تثبيتها.',
+      note: status === 'insufficient'
+        ? 'لا معايرة مختلقة بعد: أسابيع صالحة مسجلة ' + weeks + ' من ٤ لازمة لاقتراح طلب — سجّل أسابيعك في التسجيل الأسبوعي وستظهر المعايرة هنا.'
+        : status === 'demand-only'
+          ? 'طلبك قابل للمعايرة من ' + weeks + ' أسبوعًا، لكن المرونة لا تُقترح بعد: ' + elasticityReasons.join('؛ ') + '.'
+          : 'معايرة كاملة من ' + weeks + ' أسبوعًا: طلب ومرونة مقترحان من فعليّك، بموافقتك فقط وبلا تطبيق تلقائي.' };
+  }
+
+
+  const api = { SIM_LEVELS, levelById, createStreamingStats, planBounds, currentPlan, derivePlan, planToFields, simContext, createSimJob, runSimulation, lhsPlans, seedPlans, mutatePlans, createSearchJob, runSearch, planScore, morrisSensitivity, paretoFront, expectedMonthlyNet, SHOCK_ASSUMPTIONS, SHOCK_CATALOG, normalizeProjectModel, pipeline, explainDecision, valueOfInformation, comparePlansDetailed, calibrateFromWeekly, tailCopulaComparison, minimaxRegret, realOptions, sobolIndices, advancedProbability, decisionGrid, stressScenarios, contributionWaterfall, planVsActual, sectorTemplates, funderOnePager, decisionChain, supplierChannelCompare, staffingCapacity, expansionCompare, proactiveAlerts, timedOfferCompare, timedChannelCompare, seasonalInventoryPlan, seasonalMarketingPlan, competitorPriceCompare, elasticityCalibration, ALERT_THRESHOLDS, createUniformSampler, CAUSE_DEFS, REGRET_SCENARIOS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.SimEngine = api;
 })(typeof window !== 'undefined' ? window : globalThis);
