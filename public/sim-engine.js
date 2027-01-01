@@ -625,6 +625,56 @@
     return { method: 'Morris (آثار أولية) على صافي شهري متوقع حتمي، مضاعفات 0.7–1.3 لكل رافعة، ' + trajectories + ' مسارًا ببذرة ثابتة؛ μ* الأكبر = رافعة أقوى، وσ الكبيرة = تفاعلات/لا خطية. ترتيب إرشادي داخل افتراضاتك لا قياس سوق.',
       trajectories, ranked };
   }
+
+  // ===== قطاع v52: خريطة قرار ثنائية (سعر × طلب) وسيناريوهات ضغط مسماة =====
+  // مستوحاة من أنماط عامة في منصات التخطيط (جدول ثنائي المتغير وسيناريوهات
+  // مسماة) بلا نسخ: الحساب كله expectedMonthlyNet الحتمي على مدخلات المستخدم.
+  function decisionGrid(project, planInput, opts) {
+    const o = opts || {};
+    const base = Core.normalizeProject(project);
+    const plan = planInput || currentPlan(base);
+    const steps = Array.isArray(o.steps) && o.steps.length ? o.steps : [-20, -10, 0, 10, 20];
+    const baseNet = expectedMonthlyNet(base, plan);
+    const rows = steps.map(demandPct => ({
+      demandPct,
+      cells: steps.map(pricePct => {
+        const q = { ...base, monthlyDemand: Math.max(0, base.monthlyDemand * (1 + demandPct / 100)) };
+        const pl = { ...plan, priceFactor: (plan.priceFactor || 1) * (1 + pricePct / 100) };
+        const net = expectedMonthlyNet(q, pl);
+        return { pricePct, demandPct, net, delta: r2(net - baseNet), profitable: net >= 0 };
+      })
+    }));
+    const flat = rows.flatMap(r => r.cells);
+    const best = flat.reduce((a, c) => (c.net > a.net ? c : a), flat[0]);
+    const worst = flat.reduce((a, c) => (c.net < a.net ? c : a), flat[0]);
+    const profitableShare = r2(flat.filter(c => c.profitable).length / flat.length * 100);
+    const at = (dp, pp) => { const r = rows.find(x => x.demandPct === dp); const c = r && r.cells.find(x => x.pricePct === pp); return c ? c.net : null; };
+    // أثر التفاعل: رفع السعر والطلب معًا مقابل مجموع أثريهما منفردين
+    const interaction = (at(10, 10) != null && at(0, 10) != null && at(10, 0) != null)
+      ? r2(at(10, 10) - at(0, 10) - at(10, 0) + baseNet) : null;
+    return { steps, rows, baseNet, best, worst, profitableShare, interaction,
+      note: 'صافي شهري متوقع حتمي عند كل تركيبة سعر/طلب، بقية المدخلات ثابتة ومرونة السعر كما أدخلتها؛ خريطة قرار داخل افتراضاتك لا توقع سوق.' };
+  }
+  function stressScenarios(project, planInput) {
+    const base = Core.normalizeProject(project);
+    const plan = planInput || currentPlan(base);
+    const defs = [
+      { id: 'bear', label: 'صعب', detail: 'طلب −30%، تكلفة +15%، مرتجعات +5 نقاط، تسويق +10%',
+        apply: q => { q.monthlyDemand *= 0.7; q.productCost *= 1.15; q.returnRatePercent = clamp(q.returnRatePercent + 5, 0, 90); q.marketingBudget *= 1.1; } },
+      { id: 'base', label: 'الأساس', detail: 'مدخلاتك كما هي', apply: () => {} },
+      { id: 'bull', label: 'جيد', detail: 'طلب +20%، تكلفة −5%، سعر +5%',
+        apply: (q, pl) => { q.monthlyDemand *= 1.2; q.productCost *= 0.95; pl.priceFactor = (pl.priceFactor || 1) * 1.05; } },
+    ];
+    const baseNet = expectedMonthlyNet(base, plan);
+    const scenarios = defs.map(d => {
+      const q = { ...base }; const pl = { ...plan }; d.apply(q, pl);
+      const net = expectedMonthlyNet(q, pl);
+      return { id: d.id, label: d.label, detail: d.detail, net, delta: r2(net - baseNet) };
+    });
+    return { baseNet, scenarios,
+      note: 'سيناريوهات ضغط حتمية مركبة على الصافي المتوقع، لا احتمالات لها بذاتها؛ الاحتمالات من المحاكاة.' };
+  }
+
   // ===== جبهة باريتو ثلاثية: ربح (P50) / مخاطرة (نقد سالب) / سيولة (نقد P10 وأشهر سالبة) =====
   function paretoFront(entries) {
     const liq = e => e.summary.cashP10 == null ? -Infinity : e.summary.cashP10;
@@ -1316,7 +1366,7 @@
     };
   }
 
-  const api = { SIM_LEVELS, levelById, createStreamingStats, planBounds, currentPlan, derivePlan, planToFields, simContext, createSimJob, runSimulation, lhsPlans, seedPlans, mutatePlans, createSearchJob, runSearch, planScore, morrisSensitivity, paretoFront, expectedMonthlyNet, SHOCK_ASSUMPTIONS, SHOCK_CATALOG, normalizeProjectModel, pipeline, explainDecision, valueOfInformation, comparePlansDetailed, calibrateFromWeekly, tailCopulaComparison, minimaxRegret, realOptions, sobolIndices, advancedProbability, createUniformSampler, CAUSE_DEFS, REGRET_SCENARIOS };
+  const api = { SIM_LEVELS, levelById, createStreamingStats, planBounds, currentPlan, derivePlan, planToFields, simContext, createSimJob, runSimulation, lhsPlans, seedPlans, mutatePlans, createSearchJob, runSearch, planScore, morrisSensitivity, paretoFront, expectedMonthlyNet, SHOCK_ASSUMPTIONS, SHOCK_CATALOG, normalizeProjectModel, pipeline, explainDecision, valueOfInformation, comparePlansDetailed, calibrateFromWeekly, tailCopulaComparison, minimaxRegret, realOptions, sobolIndices, advancedProbability, decisionGrid, stressScenarios, createUniformSampler, CAUSE_DEFS, REGRET_SCENARIOS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.SimEngine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

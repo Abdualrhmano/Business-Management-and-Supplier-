@@ -1793,7 +1793,7 @@ html[data-theme="light"][data-a11y-contrast="high"]{--tabbar-fade:#fff}
   .view-bar strong{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.35}
 }
 
-/* ===== v51: قراري — شكل أنظف وأكثر احترافية =====
+/* ===== v52: قراري — شكل أنظف وأكثر احترافية =====
    قبل: 9 قيم انحناء ظاهرة و131 ظلًا مميزًا في مسح 128 لقطة، وبنفسجي
    خارج هوية السماوي/الذهبي. البنفسجي استُبدل بدرجات سماوية في الملف،
    وهنا تُوحَّد الانحناءات الشاذة على سلم 12/16/22 والظلال على درجتين. */
@@ -1801,3 +1801,11 @@ html[data-theme="light"][data-a11y-contrast="high"]{--tabbar-fade:#fff}
 input,select,textarea,.field,.note,.badge-soft{border-radius:var(--r-sm)}
 .btn,.chip,.tab,.pill{border-radius:999px}
 .card,.panel{box-shadow:var(--shadow-sm)}
+
+/* v52: خريطة قرار سعر×طلب وسيناريوهات ضغط */
+.intel-grid-panel{grid-column:1/-1}
+.intel-heatmap td,.intel-heatmap th{text-align:center;white-space:nowrap}
+.intel-heat{font-weight:700;border-radius:8px}
+.intel-heat-current{outline:2px solid var(--gold,#f5c542);outline-offset:-2px}
+.intel-stress{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:12px}
+@media(max-width:760px){.intel-stress{grid-template-columns:1fr}}

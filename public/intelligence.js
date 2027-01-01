@@ -305,6 +305,14 @@
       L.push('## أقوى عوامل الحساسية');
       i.tornado.rows.slice(0, 4).forEach(r => L.push('- ' + r.label + ': أثر ±10% بين ' + tornadoRange(r) + ' ج.م شهريًا'));
     }
+    if (i.stress && i.stress.scenarios) {
+      L.push(''); L.push('## سيناريوهات ضغط مركبة (صافي متوقع)');
+      i.stress.scenarios.forEach(x => L.push('- ' + x.label + ' (' + x.detail + '): ' + fmt(x.net) + ' ج.م'));
+    }
+    if (i.grid) {
+      L.push(''); L.push('## خريطة قرار سعر × طلب');
+      L.push('- خلايا رابحة ' + i.grid.profitableShare + '% من الخريطة، وأفضل تركيبة سعر ' + i.grid.best.pricePct + '% وطلب ' + i.grid.best.demandPct + '% بصافي ' + fmt(i.grid.best.net) + ' ج.م، وأثر تفاعل +10%/+10% هو ' + fmtSigned(i.grid.interaction) + ' ج.م فوق مجموع الأثرين منفردين.');
+    }
     L.push('');
     L.push('## خطة العمل');
     plan.tasks.forEach(t => L.push('- [' + t.horizon + '] ' + t.title + ' — ' + t.why + ' (مقياس نجاح: ' + t.metric + ')'));
@@ -353,14 +361,14 @@
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v == null ? d : v; } catch (_) { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };
   const SCEN_KEY = 'platform-scenarios-v1';
-  let lastSummary = null, lastMeta = null, lastTornado = null;
+  let lastSummary = null, lastMeta = null, lastTornado = null, lastGrid = null, lastStress = null;
   const GOAL_KEY = 'platform-goal-net-v1';
   function goalValue() { const el = $('#intelGoalInput'); const v = el ? el.value : load(GOAL_KEY, ''); return v === '' || v == null || !Number.isFinite(Number(v)) ? null : Number(v); }
 
   function ensureSim() {
     if (root.SimEngine) return Promise.resolve(true);
     return new Promise(res => {
-      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v51';
+      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v52';
       sc.onload = () => res(!!root.SimEngine); sc.onerror = () => res(false);
       document.head.appendChild(sc);
     });
@@ -420,6 +428,29 @@
       '<div class="intel-goal-stats">' + out.rows.map(r =>
         '<article class="intel-goal-stat"><span>' + esc(r.label) + '</span><b>' + esc(r.value) + '</b><small>' + esc(r.detail) + '</small></article>').join('') +
       '</div><p class="note">' + esc(out.note) + '</p>';
+  }
+
+  function renderDecisionGrid(E, proj, plan) {
+    const box = $('#intelDecisionGrid'); if (!box || !E.decisionGrid) return;
+    lastGrid = E.decisionGrid(proj, plan);
+    lastStress = E.stressScenarios(proj, plan);
+    const g = lastGrid, maxAbs = Math.max(1, ...g.rows.flatMap(r => r.cells.map(c => Math.abs(c.net))));
+    const cell = c => {
+      const a = Math.min(0.5, Math.abs(c.net) / maxAbs * 0.5).toFixed(2);
+      const bg = c.net >= 0 ? 'rgba(34,211,238,' + a + ')' : 'rgba(245,158,11,' + a + ')';
+      const cur = c.pricePct === 0 && c.demandPct === 0;
+      return '<td class="intel-heat' + (cur ? ' intel-heat-current' : '') + '" style="background:' + bg + '" title="سعر ' + c.pricePct + '% وطلب ' + c.demandPct + '%">' + fmt(c.net) + (cur ? ' ★' : '') + '</td>';
+    };
+    box.innerHTML =
+      '<p class="note">كل خلية صافي شهري متوقع (ج.م) عند سعر وطلب معًا — ★ وضعك الحالي. الخلايا الرابحة ' + g.profitableShare + '% من الخريطة، وأفضلها سعر ' + signedHtml(g.best.pricePct) + '% وطلب ' + signedHtml(g.best.demandPct) + '% بصافي ' + fmt(g.best.net) + ' ج.م.</p>' +
+      '<div class="intel-table-wrap" role="region" aria-label="خريطة قرار سعر في طلب" tabindex="0"><table class="intel-table intel-heatmap"><caption>الصافي الشهري المتوقع (ج.م): الصفوف تغير الطلب والأعمدة تغير السعر</caption><thead><tr><th>طلب \\ سعر</th>' +
+      g.steps.map(x => '<th>' + (x > 0 ? '+' : '') + x + '%</th>').join('') + '</tr></thead><tbody>' +
+      g.rows.map(r => '<tr><th>' + (r.demandPct > 0 ? '+' : '') + r.demandPct + '%</th>' + r.cells.map(cell).join('') + '</tr>').join('') +
+      '</tbody></table></div>' +
+      '<p class="note">أثر تفاعل رفع السعر والطلب 10% معًا فوق مجموع أثريهما منفردين: <b>' + signedHtml(g.interaction) + ' ج.م</b> — التفاعل الذي لا تراه حساسية عامل واحد.</p>' +
+      '<div class="intel-stress">' + lastStress.scenarios.map(x =>
+        '<article class="intel-goal-stat"><span>سيناريو ' + esc(x.label) + '</span><b>' + fmt(x.net) + ' ج.م</b><small>' + esc(x.detail) + ' · الفرق عن الأساس ' + signedHtml(x.delta) + ' ج.م</small></article>').join('') + '</div>' +
+      '<p class="note">' + esc(g.note) + ' ' + esc(lastStress.note) + '</p>';
   }
   async function runIntel() {
     const status = $('#intelStatus'), out = $('#intelExplain'), tor = $('#intelTornado');
@@ -488,6 +519,7 @@
         ['price','demand','cost'].forEach(id => { const el = $('#intelWi-' + id); if (el) el.addEventListener('input', wiUpdate); });
         wiUpdate();
       }
+      renderDecisionGrid(E, p, plan);
       renderGuard(); const alerts = renderAlerts(); renderScenarios(); renderPlan(alerts); renderGoal();
       const saveBtn = $('#intelSaveScenBtn'); if (saveBtn) saveBtn.disabled = false;
     } catch (e) {
@@ -514,7 +546,7 @@
     if (memoBtn) memoBtn.addEventListener('click', () => {
       const p = project();
       const memo = decisionMemo({ business: p.business || p.name || 'مشروعي', summary: lastSummary, meta: lastMeta,
-        tornado: lastTornado, current: { price: num(p.sellPrice || p.price) || null, marketing: num(p.marketingBudget || p.marketing) || null, fixedMonthly: num(p.fixedMonthly) || null },
+        tornado: lastTornado, grid: lastGrid, stress: lastStress, current: { price: num(p.sellPrice || p.price) || null, marketing: num(p.marketingBudget || p.marketing) || null, fixedMonthly: num(p.fixedMonthly) || null },
         guard: inputGuard(p), alerts: JSON.parse(($('#intelPlan') || {}).dataset?.alerts || '[]') });
       const blob = new Blob([memo], { type: 'text/markdown;charset=utf-8' });
       const a = document.createElement('a');
@@ -525,7 +557,7 @@
     const copyBtn = $('#intelMemoCopyBtn');
     if (copyBtn) copyBtn.addEventListener('click', async () => {
       const p = project();
-      const memo = decisionMemo({ business: p.business || p.name || 'مشروعي', summary: lastSummary, meta: lastMeta, tornado: lastTornado,
+      const memo = decisionMemo({ business: p.business || p.name || 'مشروعي', summary: lastSummary, meta: lastMeta, tornado: lastTornado, grid: lastGrid, stress: lastStress,
         current: { price: num(p.sellPrice || p.price) || null, marketing: num(p.marketingBudget || p.marketing) || null, fixedMonthly: num(p.fixedMonthly) || null }, alerts: [] });
       try { await navigator.clipboard.writeText(memo); $('#intelStatus').textContent = 'اتنسخت مذكرة القرار — الصقها في واتساب أو مستند.'; }
       catch (_) { $('#intelStatus').textContent = 'النسخ غير متاح هنا — استخدم زر تنزيل المذكرة.'; }
