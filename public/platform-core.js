@@ -81,6 +81,9 @@
   const r2 = n => Math.round(n * 100) / 100;
   function pricingCalc(input) {
     const i = input || {};
+    // قيمة سالبة في تكلفة/سعر/نسبة خطأ إدخال لا صفر صامت: ارفض بدل ابتلاعها
+    for (const k of ['productCost', 'packaging', 'shipping', 'feeFixed', 'adPerSale', 'sellPrice', 'feePercent', 'returnRatePercent'])
+      if (Number(i[k]) < 0) return null;
     const productCost = num(i.productCost), packaging = num(i.packaging), shipping = num(i.shipping);
     const feeFixed = num(i.feeFixed), adPerSale = num(i.adPerSale), sellPrice = num(i.sellPrice);
     const feeRate = Math.min(num(i.feePercent), 99) / 100;

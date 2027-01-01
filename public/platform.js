@@ -444,7 +444,7 @@
     const c = PlatformCore.pricingCalc(inputs);
     lastCalc = c; lastInputs = inputs;
     const box = $('#calcResult');
-    if (!c) { box.innerHTML = '<p class="loss-line">دخّل أرقامًا صحيحة: سعر بيع وتكاليف أكبر من صفر، ونسبة رسوم + مرتجعات أقل من 100%.</p>'; return; }
+    if (!c) { box.innerHTML = '<p class="loss-line">دخّل أرقامًا صحيحة: سعر بيع وتكاليف أكبر من صفر، ونسبة رسوم + مرتجعات أقل من 100%.</p>'; const st = $('#calcStatus'); if (st) { st.className = 'note'; st.textContent = 'راجع الأرقام: لا قيم سالبة، وسعر بيع أكبر من صفر، ورسوم + مرتجعات أقل من 100%.'; } return; }
     const rows = c.scenarios.map((sc, i) => `<tr${i === 1 ? ' class="current"' : ''}><td>${['سعر التعادل', 'سعرك الحالي', 'سعرك +15%'][i]}</td><td>${fmt(sc.price)}</td><td>${fmt(sc.profit)}</td><td>${sc.marginPercent}%</td></tr>`).join('');
     const meterPct = Math.max(0, Math.min(100, c.marginPercent));
     box.innerHTML =
@@ -464,7 +464,7 @@
     if (countEvent) track('calc_complete');
   }
   calcForm.addEventListener('input', () => renderCalc(false));
-  calcForm.addEventListener('submit', e => { e.preventDefault(); renderCalc(true); $('#calcStatus').className = 'note ok'; $('#calcStatus').textContent = 'اتحسبت بالأرقام اللي دخلتها.'; });
+  calcForm.addEventListener('submit', e => { e.preventDefault(); renderCalc(true); const ok = !!lastCalc; $('#calcStatus').className = ok ? 'note ok' : 'note'; $('#calcStatus').textContent = ok ? 'اتحسبت بالأرقام اللي دخلتها.' : 'راجع الأرقام: لا قيم سالبة، وسعر بيع أكبر من صفر، ورسوم + مرتجعات أقل من 100%.'; });
 
   // حفظ منتجات محليًا حتى 20
   function renderProducts() {
@@ -855,7 +855,7 @@
     function ensureSim() {
       if (simReady) return Promise.resolve(true);
       if (!simLoading) simLoading = new Promise(resolve => {
-        const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v49';
+        const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v50';
         sc.onload = () => { simReady = typeof SimEngine !== 'undefined'; resolve(simReady); };
         sc.onerror = () => { simLoading = null; resolve(false); };
         document.head.appendChild(sc);
@@ -1030,7 +1030,7 @@
         }
       };
       try {
-        if (!worker) worker = new Worker('sim-worker.js?v=v49');
+        if (!worker) worker = new Worker('sim-worker.js?v=v50');
         worker.onmessage = e => {
           const msg = e.data || {};
           if (msg.type === 'progress') onProgress(msg);
@@ -1728,7 +1728,7 @@
 (function () {
   'use strict';
   const $ = s => document.querySelector(s);
-  const BACKUP_KEYS = ['platform-profile','platform-products','platform-events','platform-results','platform-form','platform-project','platform-report-versions','platform-weekly-log','shop-manager-v1','shop-openrouter-model','platform-model-settings','platform-ai-profiles','platform-tasks','platform-expenses','platform-trial','platform-last-decisions','platform-project-model','platform-tab-order','platform-decision-log','platform-provenance','platform-week-execution','platform-exec-messages','platform-goal-net-v1','platform-scenarios-v1','tawwar-access-v1','platform-theme'];
+  const BACKUP_KEYS = ['platform-profile','platform-products','platform-events','platform-results','platform-form','platform-project','platform-report-versions','platform-weekly-log','shop-manager-v1','shop-openrouter-model','platform-model-settings','platform-ai-profiles','platform-tasks','platform-expenses','platform-trial','platform-last-decisions','platform-project-model','platform-tab-order','platform-decision-log','platform-provenance','platform-week-execution','platform-exec-messages','platform-goal-net-v1','platform-scenarios-v1','tawwar-access-v1','platform-theme','platform-drafts-v1'];
   function collectBackup() {
     const entries = {};
     BACKUP_KEYS.forEach(k => { const v = localStorage.getItem(k); if (v != null) entries[k] = v; });
@@ -1795,7 +1795,7 @@
         if(!hadController || sessionStorage.getItem('tawwar-sw-reloaded')) return;
         sessionStorage.setItem('tawwar-sw-reloaded','1'); location.reload();
       });
-      navigator.serviceWorker.register('sw.js?v=v49',{updateViaCache:'none'}).then(reg=>{
+      navigator.serviceWorker.register('sw.js?v=v50',{updateViaCache:'none'}).then(reg=>{
         reg.update().catch(()=>{});
         reg.addEventListener('updatefound',()=>{ const sw=reg.installing; if(!sw) return;
           sw.addEventListener('statechange',()=>{ if(sw.state==='installed' && navigator.serviceWorker.controller){
@@ -2230,14 +2230,14 @@
   function loadScriptOnce(src){ if(!lazyLibs[src])lazyLibs[src]=new Promise((res,rej)=>{
     const sc=document.createElement('script'); sc.src=src; sc.onload=()=>res(true); sc.onerror=()=>rej(new Error('تعذر تحميل مكتبة القراءة — تحتاج اتصالًا أول مرة فقط، أو الصق النص/CSV بدلًا من ذلك')); document.head.appendChild(sc); }); return lazyLibs[src]; }
   async function xlsxToCsvText(file){
-    await loadScriptOnce('vendor/xlsx.full.min.js?v=v49');
+    await loadScriptOnce('vendor/xlsx.full.min.js?v=v50');
     const wb=XLSX.read(await file.arrayBuffer(),{type:'array'});
     const ws=wb.Sheets[wb.SheetNames[0]];
     return XLSX.utils.sheet_to_csv(ws);
   }
   async function pdfToText(file){
-    await loadScriptOnce('vendor/pdf.min.js?v=v49');
-    pdfjsLib.GlobalWorkerOptions.workerSrc='vendor/pdf.worker.min.js?v=v49';
+    await loadScriptOnce('vendor/pdf.min.js?v=v50');
+    pdfjsLib.GlobalWorkerOptions.workerSrc='vendor/pdf.worker.min.js?v=v50';
     const doc=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;
     let out='';
     for(let i=1;i<=Math.min(doc.numPages,10);i++){ const page=await doc.getPage(i);
@@ -2466,6 +2466,51 @@
     if (el.dataset && el.dataset.noSave != null) return; // منزلقات تقدير «ماذا لو» عرض فقط، لا حفظ
     if (el.matches && el.matches('input,textarea,select')) showSave('جارٍ الحفظ…', true);
   }, true);
+
+  // --- مسودات الحقول: ما يكتبه المستخدم يبقى بعد التحديث، فمؤشر الحفظ صادق ---
+  // قياس v50: تسعير 10/10 وأدوات 8/8 ورسائل 6/6 كانت تضيع عند التحديث رغم «جارٍ الحفظ…»
+  const DRAFT_KEY = 'platform-drafts-v1';
+  const draftKeyOf = el => {
+    if (!el || !el.matches || !el.matches('input,textarea,select')) return null;
+    if (['password', 'file', 'hidden', 'checkbox', 'radio', 'range', 'submit', 'button'].includes(el.type)) return null;
+    if (el.id === 'globalSearchInput' || (el.dataset && (el.dataset.noSave != null || el.dataset.pm || el.dataset.pfield))) return null;
+    const ident = (el.id || '') + ' ' + (el.name || '');
+    if (/key|password|token|secret/i.test(ident)) return null; // لا مفاتيح ولا أسرار في المسودات أبدًا
+    const form = el.closest ? el.closest('form') : null;
+    const scope = form && form.id ? form.id : (el.closest && el.closest('[id]') ? el.closest('[id]').id : 'page');
+    const field = el.name || el.id;
+    return field ? scope + ':' + field : null;
+  };
+  const loadDrafts = () => { try { const d = JSON.parse(localStorage.getItem(DRAFT_KEY) || '{}'); return d && typeof d === 'object' ? d : {}; } catch (_) { return {}; } };
+  const saveDraft = el => {
+    const k = draftKeyOf(el); if (!k) return;
+    const v = String(el.value == null ? '' : el.value);
+    if (v.length > 50000) return;
+    // حفظ فوري بلا مؤقّت: مؤقّت واحد كان يبتلع الحقول السابقة عند التنقل السريع بينها
+    const d = loadDrafts(); d[k] = v;
+    try { localStorage.setItem(DRAFT_KEY, JSON.stringify(d)); } catch (_) { showSave('تعذر الحفظ على الجهاز', true); }
+  };
+  document.addEventListener('input', e => saveDraft(e.target), true);
+  document.addEventListener('change', e => saveDraft(e.target), true);
+  // إرسال نموذج إضافة/تسجيل يفرّغ مسودته حتى لا تعود قيم أُضيفت فعلًا
+  document.addEventListener('submit', e => {
+    const form = e.target;
+    if (!form || !['taskForm', 'weeklyForm', 'feedbackForm'].includes(form.id)) return;
+    const d = loadDrafts(); let changed = false;
+    Object.keys(d).forEach(k => { if (k.startsWith(form.id + ':')) { delete d[k]; changed = true; } });
+    if (changed) { try { localStorage.setItem(DRAFT_KEY, JSON.stringify(d)); } catch (_) {} }
+  }, true);
+  // استعادة المسودات عند الفتح (الحقول الثابتة في الصفحة)
+  (() => {
+    const d = loadDrafts();
+    document.querySelectorAll('input,textarea,select').forEach(el => {
+      const k = draftKeyOf(el);
+      if (k && Object.prototype.hasOwnProperty.call(d, k)) el.value = d[k];
+    });
+    // التسعير يعيد الحساب بالأرقام المستعادة فورًا لا بالأمثلة
+    const calc = document.querySelector('#calcForm');
+    if (calc) calc.dispatchEvent(new Event('input', { bubbles: true }));
+  })();
   try {
     const rawSet = localStorage.setItem.bind(localStorage);
     const rawRemove = localStorage.removeItem.bind(localStorage);
@@ -2778,7 +2823,7 @@
   function ensureSim() {
     if (simReady) return Promise.resolve(true);
     return new Promise(resolve => {
-      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v49';
+      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v50';
       sc.onload = () => { simReady = typeof SimEngine !== 'undefined'; resolve(simReady); };
       sc.onerror = () => resolve(false);
       document.head.appendChild(sc);
@@ -3021,7 +3066,7 @@
     if (loaded || location.hash !== '#/intelligence') return;
     loaded = true;
     const sc = document.createElement('script');
-    sc.src = 'intelligence.js?v=v49';
+    sc.src = 'intelligence.js?v=v50';
     sc.onerror = () => { loaded = false; const st = document.querySelector('#intelStatus');
       if (st) st.textContent = 'تعذّر تحميل ذكاء القرار — حدّث الصفحة وحاول مجددًا.'; };
     document.head.appendChild(sc);
