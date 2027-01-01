@@ -374,6 +374,22 @@
       L.push('- ' + i.compare.assumptions);
       L.push('- ' + i.compare.limits);
     }
+    if (i.staffing && i.staffing.valid) {
+      L.push(''); L.push('## توظيف/طاقة باحتمالات');
+      const cc = i.staffing.currentCapacity;
+      L.push('- طاقتك الحالية: ' + fmt(cc.monthly) + ' وحدة/شهر (' + fmt(cc.daily) + ' طلب/يوم)، طلب متوقع ' +
+        fmt(cc.expectedDemand) + ' وحدة/شهر، استخدام ' + cc.utilizationPercent + '%، غير مخدوم ' + fmt(cc.unservedUnits) + ' وحدة.');
+      i.staffing.ranked.forEach(a => L.push('- ' + a.rank + ') ' + a.name + ': راتب ' + fmt(a.salaryMonthly) +
+        ' ج.م/شهر، طاقة إضافية ' + fmt(a.extraCapacityMonthly) + ' وحدة/شهر، تدريب ' + fmt(a.trainingCost) +
+        ' ج.م، صافي متوقع ' + fmt(a.expectedNet) + ' ج.م (فرق عن الحالي ' + fmtSigned(a.deltaVsCurrent) +
+        ')، وسيط ' + fmt(a.medianNet) + ' ج.م، احتمال خسارة ' + a.lossProbability + '%، نقد سالب ' +
+        a.cashNegativeProbability + '%، نقطة تعادل الراتب ' +
+        (a.breakEvenOrdersMonthly == null ? 'غير محسوبة' : a.breakEvenOrdersMonthly + ' طلب/شهر') +
+        '، استرداد التدريب ' + (a.paybackMonths == null ? 'لا يسترد بالطلب الحالي' : a.paybackMonths + ' شهر') +
+        '. ' + a.verdict + ' مصدره: ' + a.source + '.'));
+      L.push('- ' + i.staffing.assumptions);
+      L.push('- ' + i.staffing.limits);
+    }
     if (i.onePager && i.onePager.valid) {
       L.push(''); L.push('## عرض ممول — صفحة واحدة');
       i.onePager.sections.forEach(sec => {
@@ -484,22 +500,25 @@
       // النسبة داخل قوس/عبارة عربية تُعزل LTR وحدها حتى لا تسبق رقمها بصريًا
       const inner = m.replace(/([+\-−±]?[٠-٩0-9]+(?:[٫.][٠-٩0-9]+)?%)/g,
         '<span class="signed-num" dir="ltr">$1</span>');
-      return '<bdi class="bidi-iso">' + inner + '</bdi>';
+      // قوس طويل (سيناريو صعب) لا يُحبس nowrap فيتداخل مع العمود المجاور (جهاز v58)
+      const cls = m.startsWith('(') ? 'bidi-iso bidi-wrap' : 'bidi-iso';
+      return '<bdi class="' + cls + '">' + inner + '</bdi>';
     });
   };
   const arPctHtml = n => '<span class="signed-num" dir="ltr">' + esc(toArDigits(String(n))) + '%</span>';
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v == null ? d : v; } catch (_) { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };
   const SCEN_KEY = 'platform-scenarios-v1';
-  let lastSummary = null, lastMeta = null, lastTornado = null, lastGrid = null, lastStress = null, lastWaterfall = null, lastPlanActual = null, lastTemplates = null, lastOnePager = null, lastChain = null, lastCompare = null;
+  let lastSummary = null, lastMeta = null, lastTornado = null, lastGrid = null, lastStress = null, lastWaterfall = null, lastPlanActual = null, lastTemplates = null, lastOnePager = null, lastChain = null, lastCompare = null, lastStaffing = null;
   const GOAL_KEY = 'platform-goal-net-v1';
   const ALT_KEY = 'platform-alternatives-v1';
+  const HIRE_KEY = 'platform-hiring-v1';
   function goalValue() { const el = $('#intelGoalInput'); const v = el ? el.value : load(GOAL_KEY, ''); return v === '' || v == null || !Number.isFinite(Number(v)) ? null : Number(v); }
 
   function ensureSim() {
     if (root.SimEngine) return Promise.resolve(true);
     return new Promise(res => {
-      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v58';
+      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v59';
       sc.onload = () => res(!!root.SimEngine); sc.onerror = () => res(false);
       document.head.appendChild(sc);
     });
@@ -770,13 +789,13 @@
     const rows = c.ranked.map(a =>
       '<tr' + (a.rank === 1 ? ' class="intel-winner"' : '') + '><td><b>' + numHtml(a.rank) + ') ' + esc(a.name) + '</b>' +
       (a.rank === 1 ? ' ★' : '') + '<small>' + esc(a.kind) + ' · ' + bidiRichText(a.source) + '</small></td>' +
-      '<td>' + money(a.expectedNet) + '<small>فرق عن الحالي ' + signedHtml(a.deltaVsCurrent) + ' ج.م</small>' +
+      '<td>' + money(a.expectedNet) + '<small><span class="nowrap">فرق عن الحالي ' + signedHtml(a.deltaVsCurrent) + ' ج.م</span></small>' +
       '<span class="cmp-track" aria-hidden="true"><span class="cmp-bar' + (a.expectedNet < 0 ? ' cmp-neg' : '') +
       '" style="width:' + Math.max(2, Math.abs(a.expectedNet) / maxAbs * 100).toFixed(1) + '%"></span></span></td>' +
-      '<td>' + money(a.medianNet) + '<small>أسوأ ٥%: ' + money(a.worst5Net) + '</small></td>' +
+      '<td>' + money(a.medianNet) + '<small><span class="nowrap">أسوأ ٥٪ بمبلغ ' + money(a.worst5Net) + '</span></small></td>' +
       '<td>' + arPctHtml(a.lossProbability) + '<small>نقد سالب ' + arPctHtml(a.cashNegativeProbability) + '</small></td>' +
-      '<td>' + money(a.productCost) + '<small>رسوم ' + arPctHtml(a.feePercent) + ' · مهلة ' +
-      '<bdi class="bidi-iso">' + numHtml(a.leadTimeDays) + ' يوم</bdi></small></td></tr>').join('');
+      '<td>' + money(a.productCost) + '<small><span class="nowrap">رسوم ' + arPctHtml(a.feePercent) + '</span> · ' +
+      '<span class="nowrap">مهلة <bdi class="bidi-iso">' + numHtml(a.leadTimeDays) + ' يوم</bdi></span></small></td></tr>').join('');
     box.innerHTML =
       '<p class="note">' + bidiRichText(c.note) + ' الأعلى درجة: <b>' + esc(c.bestByScore.name) + '</b> بصافي متوقع ' +
       money(c.bestByScore.expectedNet) + '، والأأمن نقدًا: <b>' + esc(c.safest.name) + '</b> باحتمال نقد سالب ' +
@@ -817,6 +836,75 @@
     const clear = $('#intelAltClear');
     if (clear) clear.addEventListener('click', () => { save(ALT_KEY, []); renderCompare(E, proj, plan); });
   }
+
+  function renderStaffing(E, proj, plan) {
+    const box = $('#intelStaffing'); if (!box || !E.staffingCapacity) return;
+    const custom = load(HIRE_KEY, []);
+    lastStaffing = E.staffingCapacity(proj, plan,
+      { alternatives: Array.isArray(custom) ? custom : [] });
+    const c = lastStaffing;
+    if (!c.valid) {
+      box.innerHTML = '<div class="empty-state"><b>لا مقارنة توظيف بعد</b><p>' + bidiRichText(c.note) + '</p></div>';
+      return;
+    }
+    const money = n => '<bdi class="bidi-iso">' + numHtml(n) + ' ج.م</bdi>';
+    const cc = c.currentCapacity;
+    const maxAbs = Math.max(1, ...c.ranked.map(a => Math.abs(a.expectedNet)));
+    const rows = c.ranked.map(a =>
+      '<tr' + (a.rank === 1 ? ' class="intel-winner"' : '') + '><td><b>' + numHtml(a.rank) + ') ' + esc(a.name) + '</b>' +
+      (a.rank === 1 ? ' ★' : '') + '<small>' + bidiRichText(a.verdict) + '</small>' +
+      '<small>' + bidiRichText(a.source) + '</small></td>' +
+      '<td>' + money(a.expectedNet) + '<small><span class="nowrap">فرق عن الحالي ' + signedHtml(a.deltaVsCurrent) + ' ج.م</span></small>' +
+      '<span class="cmp-track" aria-hidden="true"><span class="cmp-bar' + (a.expectedNet < 0 ? ' cmp-neg' : '') +
+      '" style="width:' + Math.max(2, Math.abs(a.expectedNet) / maxAbs * 100).toFixed(1) + '%"></span></span></td>' +
+      '<td>' + money(a.medianNet) + '<small><span class="nowrap">أسوأ ٥٪ بمبلغ ' + money(a.worst5Net) + '</span></small></td>' +
+      '<td>' + arPctHtml(a.lossProbability) + '<small><span class="nowrap">نقد سالب ' + arPctHtml(a.cashNegativeProbability) + '</span></small></td>' +
+      '<td><span class="nowrap">راتب ' + money(a.salaryMonthly) + '</span>' +
+      '<small><span class="nowrap">طاقة +' + numHtml(a.extraCapacityMonthly) + ' وحدة/شهر</span> · ' +
+      '<span class="nowrap">تدريب ' + money(a.trainingCost) + '</span></small>' +
+      '<small><span class="nowrap">تعادل الراتب ' +
+      (a.breakEvenOrdersMonthly == null ? 'غير محسوب' : numHtml(a.breakEvenOrdersMonthly) + ' طلب/شهر') + '</span> · ' +
+      '<span class="nowrap">استرداد ' +
+      (a.paybackMonths == null ? 'لا يسترد بالطلب الحالي' : numHtml(a.paybackMonths) + ' شهر') + '</span></small></td></tr>').join('');
+    box.innerHTML =
+      '<p class="note">' + bidiRichText(c.note) + ' طاقتك الحالية <b>' + numHtml(cc.monthly) + ' وحدة/شهر</b> (' +
+      numHtml(cc.daily) + ' طلب/يوم) مقابل طلب متوقع ' + numHtml(cc.expectedDemand) + ' وحدة/شهر — استخدام ' +
+      arPctHtml(cc.utilizationPercent) + ' وغير مخدوم ' + numHtml(cc.unservedUnits) + ' وحدة. الأعلى درجة: <b>' +
+      esc(c.bestByScore.name) + '</b> بصافي متوقع ' + money(c.bestByScore.expectedNet) +
+      '، والأأمن نقدًا: <b>' + esc(c.safest.name) + '</b> باحتمال نقد سالب ' +
+      arPctHtml(c.safest.cashNegativeProbability) + '. كل بديل محاكى ' + numHtml(c.trials) + ' احتمالًا بنفس البذرة.</p>' +
+      '<div class="intel-table-wrap" role="region" aria-label="توظيف وطاقة باحتمالات" tabindex="0">' +
+      '<table class="intel-table cmp-table"><caption>بدائل توظيف/طاقة مرتبة بالدرجة المعلنة: صافي متوقع ووسيط واحتمالات ونقطة تعادل راتب (ج.م شهريًا)</caption>' +
+      '<thead><tr><th>البديل</th><th>صافي متوقع</th><th>وسيط المحاكاة</th><th>احتمال خسارة</th><th>راتب وطاقة وتدريب</th></tr></thead>' +
+      '<tbody>' + rows + '</tbody></table></div>' +
+      '<form id="intelHireForm" class="cmp-form"><h4>أضف بديل توظيفك الحقيقي (اختياري، يبقى على جهازك)</h4>' +
+      '<label>الاسم<input name="hireName" placeholder="مثال: مساعد تجهيز" autocomplete="off"></label>' +
+      '<label>راتب شهري (ج.م)<input name="hireSalary" type="number" inputmode="decimal" step="any" min="0"></label>' +
+      '<label>طاقة إضافية (وحدة/شهر)<input name="hireExtra" type="number" inputmode="decimal" step="any" min="0"></label>' +
+      '<label>تكلفة تدريب مرة واحدة (ج.م)<input name="hireTraining" type="number" inputmode="decimal" step="any" min="0"></label>' +
+      '<div class="actions"><button class="btn btn-primary btn-small" type="submit">قارن بديلي</button>' +
+      (c.custom ? '<button class="btn btn-ghost btn-small" id="intelHireClear" type="button">ارجع للبدائل الافتراضية</button>' : '') +
+      '</div><p class="note" id="intelHireStatus" role="status"></p></form>' +
+      '<p class="note"><b>معيار الترتيب:</b> ' + bidiRichText(c.criteria) + '</p>' +
+      '<p class="note"><b>الافتراضات:</b> ' + bidiRichText(c.assumptions) + '</p>' +
+      '<p class="note"><b>الحدود:</b> ' + bidiRichText(c.limits) + '</p>';
+    const form = $('#intelHireForm');
+    if (form) form.addEventListener('submit', ev => {
+      ev.preventDefault();
+      const fd = new FormData(form);
+      const val = k => { const v = fd.get(k); return v === '' || v == null ? 0 : Number(v); };
+      const alt = { name: String(fd.get('hireName') || '').trim() || 'بديل توظيفي',
+        salaryMonthly: val('hireSalary'), extraCapacityMonthly: val('hireExtra'),
+        trainingCost: val('hireTraining') };
+      save(HIRE_KEY, [alt]);
+      renderStaffing(E, proj, plan);
+      const st = $('#intelHireStatus');
+      if (st) st.textContent = 'اتقارن بديلك «' + alt.name + '» بطاقتك الحالية — محفوظ على جهازك فقط.';
+    });
+    const clear = $('#intelHireClear');
+    if (clear) clear.addEventListener('click', () => { save(HIRE_KEY, []); renderStaffing(E, proj, plan); });
+  }
+
 
   function renderOnePager(E, proj, plan) {
     const box = $('#intelOnePager'); if (!box || !E.funderOnePager) return;
@@ -947,6 +1035,7 @@
       renderTemplates(E, p, plan);
       renderChain(E, p, plan);
       renderCompare(E, p, plan);
+      renderStaffing(E, p, plan);
       renderOnePager(E, p, plan);
       renderGuard(); const alerts = renderAlerts(); renderScenarios(); renderPlan(alerts); renderGoal();
       const saveBtn = $('#intelSaveScenBtn'); if (saveBtn) saveBtn.disabled = false;
@@ -974,7 +1063,7 @@
     if (memoBtn) memoBtn.addEventListener('click', () => {
       const p = project();
       const memo = decisionMemo({ business: p.business || p.name || 'مشروعي', summary: lastSummary, meta: lastMeta,
-        tornado: lastTornado, grid: lastGrid, stress: lastStress, waterfall: lastWaterfall, planActual: lastPlanActual, templates: lastTemplates, chain: lastChain, compare: lastCompare, onePager: lastOnePager, current: { price: num(p.sellPrice || p.price) || null, marketing: num(p.marketingBudget || p.marketing) || null, fixedMonthly: num(p.fixedMonthly) || null },
+        tornado: lastTornado, grid: lastGrid, stress: lastStress, waterfall: lastWaterfall, planActual: lastPlanActual, templates: lastTemplates, chain: lastChain, compare: lastCompare, staffing: lastStaffing, onePager: lastOnePager, current: { price: num(p.sellPrice || p.price) || null, marketing: num(p.marketingBudget || p.marketing) || null, fixedMonthly: num(p.fixedMonthly) || null },
         guard: inputGuard(p), alerts: JSON.parse(($('#intelPlan') || {}).dataset?.alerts || '[]') });
       const blob = new Blob([memo], { type: 'text/markdown;charset=utf-8' });
       const a = document.createElement('a');
@@ -985,7 +1074,7 @@
     const copyBtn = $('#intelMemoCopyBtn');
     if (copyBtn) copyBtn.addEventListener('click', async () => {
       const p = project();
-      const memo = decisionMemo({ business: p.business || p.name || 'مشروعي', summary: lastSummary, meta: lastMeta, tornado: lastTornado, grid: lastGrid, stress: lastStress, waterfall: lastWaterfall, planActual: lastPlanActual, templates: lastTemplates, chain: lastChain, compare: lastCompare, onePager: lastOnePager,
+      const memo = decisionMemo({ business: p.business || p.name || 'مشروعي', summary: lastSummary, meta: lastMeta, tornado: lastTornado, grid: lastGrid, stress: lastStress, waterfall: lastWaterfall, planActual: lastPlanActual, templates: lastTemplates, chain: lastChain, compare: lastCompare, staffing: lastStaffing, onePager: lastOnePager,
         current: { price: num(p.sellPrice || p.price) || null, marketing: num(p.marketingBudget || p.marketing) || null, fixedMonthly: num(p.fixedMonthly) || null }, alerts: [] });
       try { await navigator.clipboard.writeText(memo); $('#intelStatus').textContent = 'اتنسخت مذكرة القرار — الصقها في واتساب أو مستند.'; }
       catch (_) { $('#intelStatus').textContent = 'النسخ غير متاح هنا — استخدم زر تنزيل المذكرة.'; }

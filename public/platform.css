@@ -1944,7 +1944,6 @@ html[data-theme="light"] .intel-heat-neg{color:#991b1b}
 .cmp-table td small{display:block;color:var(--muted);line-height:1.6;white-space:normal}
 .cmp-table td{vertical-align:top}
 .cmp-table th,.cmp-table td{white-space:normal;overflow-wrap:anywhere}
-.chain-rows dd>b{display:block;margin-top:2px}
 .cmp-track{display:block;height:8px;border-radius:999px;background:rgba(148,163,184,.18);margin-top:6px;overflow:hidden;min-width:90px}
 .cmp-bar{display:block;height:100%;border-radius:999px;background:var(--sky,#22d3ee)}
 .cmp-bar.cmp-neg{background:#f87171}
@@ -1952,3 +1951,14 @@ html[data-theme="light"] .intel-heat-neg{color:#991b1b}
 .cmp-form h4{grid-column:1/-1;margin:0}
 .cmp-form label{display:grid;gap:4px;font-weight:700}
 .cmp-form .actions,.cmp-form .note{grid-column:1/-1}
+
+/* v59: توظيف/طاقة + إصلاح عيوب جهاز v58 */
+.intel-staffing-panel{grid-column:1/-1}
+.bidi-wrap{white-space:normal;overflow-wrap:anywhere}
+.chain-rows dd>b{display:inline;white-space:nowrap}
+.chain-rows dd .nowrap,.cmp-table td .nowrap{white-space:nowrap}
+:root{--sticky-offset:196px}
+@media(max-width:640px){:root{--sticky-offset:176px}}
+.result-panel,.chain-step,.intel-table-wrap{scroll-margin-top:var(--sticky-offset)}
+.cmp-table{min-width:760px}
+.cmp-table td:first-child,.cmp-table th:first-child{min-width:220px}

@@ -1978,7 +1978,120 @@
       note: 'مقارنة موردين/قنوات بصافي متوقع واحتمالات خسارة ونقد سالب لكل بديل، لا بسعر الشراء أو الرسوم وحدها.' };
   }
 
-  const api = { SIM_LEVELS, levelById, createStreamingStats, planBounds, currentPlan, derivePlan, planToFields, simContext, createSimJob, runSimulation, lhsPlans, seedPlans, mutatePlans, createSearchJob, runSearch, planScore, morrisSensitivity, paretoFront, expectedMonthlyNet, SHOCK_ASSUMPTIONS, SHOCK_CATALOG, normalizeProjectModel, pipeline, explainDecision, valueOfInformation, comparePlansDetailed, calibrateFromWeekly, tailCopulaComparison, minimaxRegret, realOptions, sobolIndices, advancedProbability, decisionGrid, stressScenarios, contributionWaterfall, planVsActual, sectorTemplates, funderOnePager, decisionChain, supplierChannelCompare, createUniformSampler, CAUSE_DEFS, REGRET_SCENARIOS };
+  // ===== قطاع v59: توظيف/طاقة باحتمالات =====
+  // طاقة حالية من مدخلاتك (وحدة/شهر وطلب/يوم) وبدائل توظيف افتراضية معلنة
+  // مشتقة من ربحك وطاقتك فقط — لا رواتب سوق مختلقة — أو بديلك الحقيقي
+  // (راتب/طاقة إضافية/تدريب). كل بديل: صافي حتمي + محاكاة بنفس البذرة،
+  // نقطة تعادل طلبات للراتب، وزمن استرداد التدريب. لا توصية توظيف ملزمة.
+  function staffingCapacity(project, planInput, opts) {
+    const o = opts || {};
+    const base = Core.normalizeProject(project);
+    const plan = planInput || currentPlan(base);
+    const d = derivePlan(base, plan);
+    const finite = (v, fb) => Number.isFinite(Number(v)) && v !== '' && v != null ? Number(v) : fb;
+    if (!(d.sellPrice > 0) || !(d.expectedDemand > 0) || d.profitUnit == null) {
+      return { valid: false, alternatives: [], ranked: [],
+        note: 'لا مقارنة توظيف بعد: تحتاج سعر بيع وطلبًا شهريًا وربح وحدة قابلًا للحساب من نموذج مشروعك أولًا.' };
+    }
+    const capacityDeclared = base.capacity > 0;
+    const capacityMonthly = capacityDeclared ? base.capacity : d.expectedDemand;
+    const servedUnits = Math.min(d.expectedDemand, capacityMonthly);
+    const unservedUnits = Math.max(0, d.expectedDemand - capacityMonthly);
+    const grossMonthlyProfit = Math.max(0, servedUnits * Math.max(0, d.profitUnit));
+    const mk = (id, name, salaryShare, extraShare, trainingShare, source) => {
+      const salaryMonthly = r2(grossMonthlyProfit * salaryShare);
+      return { id, name, kind: 'توظيف', salaryMonthly,
+        extraCapacityMonthly: r2(capacityMonthly * extraShare),
+        trainingCost: r2(salaryMonthly * trainingShare), source };
+    };
+    const defaults = [
+      { id: 'current', name: 'طاقتك الحالية', kind: 'حالي', salaryMonthly: 0,
+        extraCapacityMonthly: 0, trainingCost: 0, source: 'مدخلاتك كما هي' },
+      mk('hire-part', 'مساعد جزئي (افتراضي معلن)', 0.10, 0.25, 0.5,
+        'حساسية افتراضية من مدخلاتك: راتب 10% من ربحك الشهري الإجمالي وطاقة +25% وتدريب نصف راتب — ليس راتب سوق'),
+      mk('hire-full', 'موظف كامل (افتراضي معلن)', 0.20, 0.50, 1,
+        'حساسية افتراضية من مدخلاتك: راتب 20% من ربحك الشهري الإجمالي وطاقة +50% وتدريب راتب شهر — ليس راتب سوق'),
+      mk('hire-shift', 'وردية إضافية (افتراضي معلن)', 0.15, 0.35, 0.25,
+        'حساسية افتراضية من مدخلاتك: راتب 15% من ربحك الشهري الإجمالي وطاقة +35% وتدريب ربع راتب — ليس راتب سوق'),
+    ];
+    const custom = (Array.isArray(o.alternatives) ? o.alternatives : [])
+      .filter(a => a && typeof a === 'object').slice(0, 6)
+      .map((a, i) => ({ id: String(a.id || ('custom-hire-' + (i + 1))).slice(0, 40),
+        name: String(a.name || ('بديل توظيفك ' + (i + 1))).slice(0, 80), kind: 'توظيف',
+        salaryMonthly: clamp(finite(a.salaryMonthly, 0), 0, 1e12),
+        extraCapacityMonthly: clamp(finite(a.extraCapacityMonthly, 0), 0, 1e9),
+        trainingCost: clamp(finite(a.trainingCost, 0), 0, 1e12),
+        source: 'بديل توظيف أدخلته أنت على جهازك' }));
+    const defs = custom.length ? [defaults[0], ...custom] : defaults;
+    const trials = clamp(Math.round(finite(o.trials, 8000) / 2) * 2, 100, 50000);
+    const seed = Math.round(finite(o.seed, 59059));
+    const baseNet = expectedMonthlyNet(base, plan);
+    const alternatives = defs.map(def => {
+      const salaryMonthly = clamp(finite(def.salaryMonthly, 0), 0, 1e12);
+      const extraCapacityMonthly = clamp(finite(def.extraCapacityMonthly, 0), 0, 1e9);
+      const trainingCost = clamp(finite(def.trainingCost, 0), 0, 1e12);
+      const newCapacityMonthly = capacityMonthly + extraCapacityMonthly;
+      const q = { ...base, capacity: newCapacityMonthly,
+        fixedMonthly: base.fixedMonthly + salaryMonthly,
+        capital: Math.max(0, base.capital - trainingCost) };
+      const expectedNet = expectedMonthlyNet(q, plan);
+      const deltaVsCurrent = r2(expectedNet - baseNet);
+      const servedAfter = Math.min(d.expectedDemand, newCapacityMonthly);
+      const incrementalServed = Math.max(0, servedAfter - servedUnits);
+      const breakEvenOrdersMonthly = d.profitUnit > 0 && salaryMonthly > 0
+        ? Math.ceil(salaryMonthly / d.profitUnit) : (salaryMonthly > 0 ? null : 0);
+      const neededExtraDemand = breakEvenOrdersMonthly == null ? null
+        : Math.max(0, breakEvenOrdersMonthly - incrementalServed);
+      const summary = runSimulation(q, plan, { trials, seed, light: true });
+      const score = planScore(summary, q.capital);
+      return { id: def.id, name: def.name, kind: def.kind, source: def.source,
+        salaryMonthly: r2(salaryMonthly), extraCapacityMonthly: r2(extraCapacityMonthly),
+        extraCapacityDaily: r2(extraCapacityMonthly / 30), trainingCost: r2(trainingCost),
+        newCapacityMonthly: r2(newCapacityMonthly), newCapacityDaily: r2(newCapacityMonthly / 30),
+        utilizationAfterPercent: newCapacityMonthly > 0 ? r2(d.expectedDemand / newCapacityMonthly * 100) : null,
+        servedUnits: r2(servedAfter), unservedAfter: r2(Math.max(0, d.expectedDemand - newCapacityMonthly)),
+        incrementalServedUnits: r2(incrementalServed),
+        breakEvenOrdersMonthly,
+        breakEvenOrdersDaily: breakEvenOrdersMonthly == null ? null : r2(breakEvenOrdersMonthly / 30),
+        requiredDemandGrowthPercent: neededExtraDemand == null ? null
+          : r2(neededExtraDemand / d.expectedDemand * 100),
+        paybackMonths: deltaVsCurrent > 0 ? r2(trainingCost / deltaVsCurrent) : null,
+        expectedNet, deltaVsCurrent,
+        medianNet: summary.netP50, worst5Net: summary.netP5,
+        lossProbability: summary.lossProbability,
+        cashNegativeProbability: summary.cashNegativeProbability,
+        score: Number.isFinite(score) ? score : null,
+        verdict: def.id === 'current'
+          ? (unservedUnits > 0 ? 'طاقتك الحالية تترك طلبًا غير مخدوم على مدخلاتك.'
+            : 'طاقتك الحالية تغطي طلبك المتوقع على مدخلاتك.')
+          : deltaVsCurrent > 0
+            ? 'يغطي راتبه من طلب كان ضائعًا أو نمو متوقع داخل افتراضاتك — تحقق من الطلب الفعلي قبل التوظيف.'
+            : 'لا يغطي راتبه بالطلب الحالي وحده؛ يحتاج طلبًا إضافيًا فوق الحالي كما في نقطة التعادل.' };
+    });
+    const ranked = [...alternatives].sort((a, b) =>
+      (b.score == null ? -Infinity : b.score) - (a.score == null ? -Infinity : a.score));
+    ranked.forEach((a, i) => { a.rank = i + 1; });
+    const bestExpected = [...alternatives].sort((a, b) => b.expectedNet - a.expectedNet)[0];
+    const safest = [...alternatives].sort((a, b) =>
+      a.cashNegativeProbability - b.cashNegativeProbability ||
+      a.lossProbability - b.lossProbability)[0];
+    return { valid: true, trials, seed, baseNet, alternatives, ranked,
+      bestByScore: ranked[0] || null, bestExpected, safest,
+      custom: custom.length > 0,
+      currentCapacity: { monthly: r2(capacityMonthly), daily: r2(capacityMonthly / 30),
+        declared: capacityDeclared, expectedDemand: r2(d.expectedDemand),
+        expectedDemandDaily: r2(d.expectedDemand / 30),
+        utilizationPercent: capacityMonthly > 0 ? r2(d.expectedDemand / capacityMonthly * 100) : null,
+        servedUnits: r2(servedUnits), unservedUnits: r2(unservedUnits),
+        profitUnit: d.profitUnit, grossMonthlyProfit: r2(grossMonthlyProfit) },
+      criteria: 'الترتيب بدرجة معلنة: وسيط الصافي وأسوأ 5% وأفضل 5% بأوزان هدفك في نموذج المشروع، ناقص عقوبة احتمال النقد السالب — نفس درجة بحث أفضل خطة ومقارنة الموردين.',
+      assumptions: 'كل بديل يُحاكى بنفس البذرة وعدد الاحتمالات (' + trials + ')، والراتب يُضاف لمصاريفك الثابتة والتدريب يُخصم من رأس مالك مرة واحدة والطاقة الإضافية ترفع سقف المبيعات، وبقية مدخلاتك ثابتة.' +
+        (capacityDeclared ? '' : ' لم تعلن طاقة شهرية، فافترضنا طاقتك الحالية تساوي طلبك المتوقع — أدخل طاقتك الحقيقية في نموذج المشروع لقراءة أدق.'),
+      limits: 'ترتيب إرشادي داخل افتراضاتك لا توصية توظيف أو تعاقد ملزمة؛ التوظيف لا يخلق طلبًا وحده، والرواتب الافتراضية مشتقة من ربحك لا من سوق العمل — تحقق من الراتب والطاقة الفعلية والإنتاجية وقوانين العمل قبل أي التزام.',
+      note: 'توظيف/طاقة بصافي متوقع واحتمالات ونقطة تعادل طلبات للراتب وزمن استرداد التدريب، لا بالراتب وحده.' };
+  }
+
+  const api = { SIM_LEVELS, levelById, createStreamingStats, planBounds, currentPlan, derivePlan, planToFields, simContext, createSimJob, runSimulation, lhsPlans, seedPlans, mutatePlans, createSearchJob, runSearch, planScore, morrisSensitivity, paretoFront, expectedMonthlyNet, SHOCK_ASSUMPTIONS, SHOCK_CATALOG, normalizeProjectModel, pipeline, explainDecision, valueOfInformation, comparePlansDetailed, calibrateFromWeekly, tailCopulaComparison, minimaxRegret, realOptions, sobolIndices, advancedProbability, decisionGrid, stressScenarios, contributionWaterfall, planVsActual, sectorTemplates, funderOnePager, decisionChain, supplierChannelCompare, staffingCapacity, createUniformSampler, CAUSE_DEFS, REGRET_SCENARIOS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.SimEngine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

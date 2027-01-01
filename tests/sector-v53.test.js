@@ -12,13 +12,13 @@ const r2 = n => Math.round(n * 100) / 100;
 let passed = 0;
 function check(name, fn) { fn(); passed++; console.log('✓ ' + name); }
 
-check('ختم v58 وكسر كاش وعامل خدمة ولوحة شلال', () => {
+check('ختم v59 وكسر كاش وعامل خدمة ولوحة شلال', () => {
   const html = read('public/index.html'), sw = read('public/sw.js');
-  assert.ok(html.includes('>v58<') && html.includes('إصدار v58') && html.includes('محسّن v58'));
-  assert.ok(html.includes('جديد v58') && html.includes('intelWaterfall') && html.includes('شلال المساهمات'));
-  assert.ok(sw.includes('qarari-shell-v58'));
+  assert.ok(html.includes('>v59<') && html.includes('إصدار v59') && html.includes('محسّن v59'));
+  assert.ok(html.includes('جديد v59') && html.includes('intelWaterfall') && html.includes('شلال المساهمات'));
+  assert.ok(sw.includes('qarari-shell-v59'));
   for (const a of ['platform.css', 'platform.js', 'decision-ops.js', 'accessibility.js'])
-    assert.ok(html.includes(a + '?v=v58'), a);
+    assert.ok(html.includes(a + '?v=v59'), a);
 });
 
 check('مجموع خطوات الشلال = الصافي حرفيًا ويساوي expectedMonthlyNet', () => {
