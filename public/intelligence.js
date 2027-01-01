@@ -6,7 +6,8 @@
   const num = (v, d) => { const n = Number(v); return Number.isFinite(n) ? n : (d || 0); };
   const r2 = n => Math.round(n * 100) / 100;
   const fmt = n => n == null || !Number.isFinite(Number(n)) ? '—'
-    : (Number(n) === 0 ? 0 : Number(n)).toLocaleString('ar-EG', { maximumFractionDigits: 0 });
+    : Math.round(Number(n)) === 0 ? '0' // صفر غربي واضح: ٠ العربية بدت كنقطة على جهاز المستخدم
+    : Number(n).toLocaleString('ar-EG', { maximumFractionDigits: 0 });
   // وحدة الاحتمالات في المحرك والسيناريوهات المحفوظة: نسبة مئوية 0-100 دائمًا
   // (lossProbability: 0.5 تعني 0.5% لا 50%). prob01 يحوّلها لكسر داخلي،
   // وpct تنسّق كسرًا 0-1 (حصص حساسية ونسب تنبيهات) — لا تخلط بينهما.
@@ -319,6 +320,19 @@
       L.push('- الصافي الشهري المتوقع: ' + fmt(i.waterfall.net) + ' ج.م — مجموع خطوات الشلال يطابقه حرفيًا.');
       if (i.waterfall.biggestDrain) L.push('- أكبر استنزاف: ' + i.waterfall.biggestDrain.label + ' بمبلغ ' + fmtSigned(i.waterfall.biggestDrain.amount) + ' ج.م شهريًا.');
     }
+    if (i.planActual) {
+      const pa = i.planActual;
+      L.push(''); L.push('## خطة مقابل فعلي ونقطة ضيق النقد');
+      if (pa.hasActual && pa.summary) {
+        L.push('- أسابيع مسجلة: ' + pa.weeks + '، خطة مبيعات الأسبوع ' + fmt(pa.plan.weeklySales) + ' ج.م، ومتوسط الفعلي ' + fmt(pa.summary.avgWeeklySales) + ' ج.م.');
+        L.push('- نسبة تحقق المبيعات: ' + (pa.summary.salesAttainmentPercent == null ? 'لا خطة للمقارنة' : pa.summary.salesAttainmentPercent + '%') + '، والطلبات: ' + (pa.summary.ordersAttainmentPercent == null ? 'لا خطة للمقارنة' : pa.summary.ordersAttainmentPercent + '%') + '، وانحراف المبيعات الكلي ' + fmtSigned(pa.summary.totalSalesDeviation) + ' ج.م.');
+      } else L.push('- لا أسابيع فعلية مسجلة بعد — لا مقارنة خطة/فعلي.');
+      if (pa.pinch) {
+        L.push('- أضعف شهر نقدًا في التوقع الحتمي: الشهر ' + pa.pinch.weakestCashMonth.month + ' بنقد ' + fmt(pa.pinch.weakestCashMonth.cash) + ' ج.م (بداية من ' + pa.pinch.startCashSource + ' ' + fmt(pa.pinch.startCash) + ' ج.م).');
+        L.push('- أول شهر ضيق تحت الحد: ' + (pa.pinch.firstPinchMonth ? 'الشهر ' + pa.pinch.firstPinchMonth.month : 'لا يوجد في 12 شهرًا') + '، والاحتياطي اللازم ' + fmt(pa.pinch.reserveRecommended) + ' ج.م.');
+      }
+      (pa.alerts || []).forEach(a => L.push('- تنبيه: ' + a));
+    }
     L.push('');
     L.push('## خطة العمل');
     plan.tasks.forEach(t => L.push('- [' + t.horizon + '] ' + t.title + ' — ' + t.why + ' (مقياس نجاح: ' + t.metric + ')'));
@@ -374,14 +388,14 @@
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v == null ? d : v; } catch (_) { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };
   const SCEN_KEY = 'platform-scenarios-v1';
-  let lastSummary = null, lastMeta = null, lastTornado = null, lastGrid = null, lastStress = null, lastWaterfall = null;
+  let lastSummary = null, lastMeta = null, lastTornado = null, lastGrid = null, lastStress = null, lastWaterfall = null, lastPlanActual = null;
   const GOAL_KEY = 'platform-goal-net-v1';
   function goalValue() { const el = $('#intelGoalInput'); const v = el ? el.value : load(GOAL_KEY, ''); return v === '' || v == null || !Number.isFinite(Number(v)) ? null : Number(v); }
 
   function ensureSim() {
     if (root.SimEngine) return Promise.resolve(true);
     return new Promise(res => {
-      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v53';
+      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v54';
       sc.onload = () => res(!!root.SimEngine); sc.onerror = () => res(false);
       document.head.appendChild(sc);
     });
@@ -483,11 +497,12 @@
     const zero = pos(0);
     const rows = w.steps.map(s => {
       const left = pos(Math.min(s.before, s.cumulative));
-      const width = Math.max(0.6, Math.abs(s.amount) / span * 100).toFixed(2);
+      const widthNum = Math.max(1.8, Math.abs(s.amount) / span * 100); // حد أدنى مرئي للصفوف الصغيرة (ملاحظة جهاز)
+      const width = widthNum.toFixed(2);
       const cls = s.id === 'revenue' ? 'wf-revenue' : (s.amount < 0 ? 'wf-drain' : 'wf-gain');
       return '<div class="wf-row"><span class="wf-label">' + esc(s.label) + '</span>' +
         '<span class="wf-track" dir="ltr" aria-hidden="true"><span class="wf-zero" style="left:' + zero + '%"></span>' +
-        '<span class="wf-bar ' + cls + '" style="left:' + left + '%;width:' + width + '%"></span></span>' +
+         '<span class="wf-bar ' + cls + '" style="left:' + Math.min(Number(left), 100 - widthNum).toFixed(2) + '%;width:' + width + '%"></span></span>' +
         '<span class="wf-amount"><span><b>' + signedHtml(s.amount) + '</b> ج.م</span><small>تراكمي ' + numHtml(s.cumulative) + ' ج.م</small></span></div>';
     }).join('');
     box.innerHTML =
@@ -496,6 +511,39 @@
       (w.biggestDrain ? '. أكبر استنزاف: ' + esc(w.biggestDrain.label) + ' بمبلغ ' + signedHtml(w.biggestDrain.amount) + ' ج.م.' : '.') + '</p>' +
       '<div class="wf-chart" role="img" aria-label="شلال مساهمات: إيراد ' + esc(fmt(w.revenue)) + ' ج.م ينتهي بصافي ' + esc(fmt(w.net)) + ' ج.م، وأكبر استنزاف ' + esc(w.biggestDrain ? w.biggestDrain.label : 'لا شيء') + '">' + rows + '</div>' +
       '<p class="note">' + esc(w.note) + '</p>';
+  }
+
+  function renderPlanActual(E, proj, plan) {
+    const box = $('#intelPlanActual'); if (!box || !E.planVsActual) return;
+    lastPlanActual = E.planVsActual(proj, plan, weekly());
+    const pa = lastPlanActual, pinch = pa.pinch;
+    const pinchCards =
+      '<div class="intel-stress pa-pinch">' +
+      '<article class="intel-goal-stat"><span>أضعف شهر نقدًا (توقع 12 شهرًا)</span><b>الشهر ' + numHtml(pinch.weakestCashMonth.month) + ' · ' + numHtml(pinch.weakestCashMonth.cash) + ' ج.م</b><small>بداية النقد من ' + esc(pinch.startCashSource) + ': ' + numHtml(pinch.startCash) + ' ج.م</small></article>' +
+      '<article class="intel-goal-stat"><span>أول شهر ضيق تحت الحد</span><b>' + (pinch.firstPinchMonth ? 'الشهر ' + numHtml(pinch.firstPinchMonth.month) : 'لا يوجد') + '</b><small>الحد ' + numHtml(pinch.cashFloor) + ' ج.م، وأضعف صافي شهري ' + numHtml(pinch.weakestNetMonth.net) + ' ج.م في الشهر ' + numHtml(pinch.weakestNetMonth.month) + ' (يعادل ' + numHtml(pinch.weakestWeekNetEquivalent) + ' ج.م/أسبوع)</small></article>' +
+      '<article class="intel-goal-stat"><span>الاحتياطي اللازم لتغطية الضيق</span><b>' + numHtml(pinch.reserveRecommended) + ' ج.م</b><small>' + (pinch.reserveNeeded > 0 ? 'العجز الدقيق ' + numHtml(pinch.reserveNeeded) + ' ج.م مقرّبًا لأعلى 100' : 'لا عجز متوقع تحت الحد في هذا التوقع الحتمي') + '</small></article></div>';
+    if (!pa.hasActual) {
+      box.innerHTML = '<div class="empty-state"><b>لا أسابيع فعلية مسجلة بعد</b><p>' + esc(pa.note) + '</p>' +
+        '<a class="btn btn-primary btn-small" href="#/weekly">سجّل أول أسبوع</a></div>' + pinchCards;
+      return;
+    }
+    const sm = pa.summary;
+    const maxSales = Math.max(1, pa.plan.weeklySales || 0, ...pa.rows.map(r => r.sales));
+    const bars = pa.rows.map(r =>
+      '<div class="pa-row"><span class="pa-label">' + esc(r.week) + '</span>' +
+      '<span class="pa-bars" aria-hidden="true">' +
+      '<span class="pa-bar pa-actual" style="width:' + (r.sales / maxSales * 100).toFixed(1) + '%"></span>' +
+      '<span class="pa-bar pa-plan" style="width:' + ((pa.plan.weeklySales || 0) / maxSales * 100).toFixed(1) + '%"></span></span>' +
+      '<span class="pa-amount"><b>' + numHtml(r.sales) + ' ج.م</b><small>تحقق ' + (r.salesAttainmentPercent == null ? '—' : pctHtml(r.salesAttainmentPercent)) + ' · انحراف ' + signedHtml(r.salesDeviation) + ' ج.م</small></span></div>').join('');
+    box.innerHTML =
+      '<p class="note">خطة الأسبوع: ' + numHtml(pa.plan.weeklyOrders) + ' طلب و' + numHtml(pa.plan.weeklySales) + ' ج.م مبيعات. في ' + numHtml(pa.weeks) + ' أسابيع مسجلة حققت مبيعاتك ' +
+      (sm.salesAttainmentPercent == null ? '—' : pctHtml(sm.salesAttainmentPercent)) + ' من الخطة وطلباتك ' +
+      (sm.ordersAttainmentPercent == null ? '—' : pctHtml(sm.ordersAttainmentPercent)) + '، بانحراف كلي ' + signedHtml(sm.totalSalesDeviation) + ' ج.م ومتوسط فعلي ' + numHtml(sm.avgWeeklySales) + ' ج.م/أسبوع.</p>' +
+      '<div class="pa-chart" role="img" aria-label="مبيعات فعلية أسبوعية مقابل خطة ' + esc(fmt(pa.plan.weeklySales)) + ' ج.م، نسبة التحقق الكلية ' + esc(String(sm.salesAttainmentPercent)) + ' بالمئة">' +
+      '<p class="pa-legend"><span class="pa-key pa-actual"></span>فعلي <span class="pa-key pa-plan"></span>خطة الأسبوع</p>' + bars + '</div>' +
+      pinchCards +
+      (pa.alerts.length ? pa.alerts.map(a => '<p class="note intel-error">' + esc(a) + '</p>').join('') : '<p class="note ok">لا تنبيه انحراف أو ضيق نقد من سجلك وتوقعك الحاليين.</p>') +
+      '<p class="note">' + esc(pa.note) + '</p>';
   }
   async function runIntel() {
     const status = $('#intelStatus'), out = $('#intelExplain'), tor = $('#intelTornado');
@@ -566,6 +614,7 @@
       }
       renderDecisionGrid(E, p, plan);
       renderWaterfall(E, p, plan);
+      renderPlanActual(E, p, plan);
       renderGuard(); const alerts = renderAlerts(); renderScenarios(); renderPlan(alerts); renderGoal();
       const saveBtn = $('#intelSaveScenBtn'); if (saveBtn) saveBtn.disabled = false;
     } catch (e) {
@@ -592,7 +641,7 @@
     if (memoBtn) memoBtn.addEventListener('click', () => {
       const p = project();
       const memo = decisionMemo({ business: p.business || p.name || 'مشروعي', summary: lastSummary, meta: lastMeta,
-        tornado: lastTornado, grid: lastGrid, stress: lastStress, waterfall: lastWaterfall, current: { price: num(p.sellPrice || p.price) || null, marketing: num(p.marketingBudget || p.marketing) || null, fixedMonthly: num(p.fixedMonthly) || null },
+        tornado: lastTornado, grid: lastGrid, stress: lastStress, waterfall: lastWaterfall, planActual: lastPlanActual, current: { price: num(p.sellPrice || p.price) || null, marketing: num(p.marketingBudget || p.marketing) || null, fixedMonthly: num(p.fixedMonthly) || null },
         guard: inputGuard(p), alerts: JSON.parse(($('#intelPlan') || {}).dataset?.alerts || '[]') });
       const blob = new Blob([memo], { type: 'text/markdown;charset=utf-8' });
       const a = document.createElement('a');
@@ -603,7 +652,7 @@
     const copyBtn = $('#intelMemoCopyBtn');
     if (copyBtn) copyBtn.addEventListener('click', async () => {
       const p = project();
-      const memo = decisionMemo({ business: p.business || p.name || 'مشروعي', summary: lastSummary, meta: lastMeta, tornado: lastTornado, grid: lastGrid, stress: lastStress, waterfall: lastWaterfall,
+      const memo = decisionMemo({ business: p.business || p.name || 'مشروعي', summary: lastSummary, meta: lastMeta, tornado: lastTornado, grid: lastGrid, stress: lastStress, waterfall: lastWaterfall, planActual: lastPlanActual,
         current: { price: num(p.sellPrice || p.price) || null, marketing: num(p.marketingBudget || p.marketing) || null, fixedMonthly: num(p.fixedMonthly) || null }, alerts: [] });
       try { await navigator.clipboard.writeText(memo); $('#intelStatus').textContent = 'اتنسخت مذكرة القرار — الصقها في واتساب أو مستند.'; }
       catch (_) { $('#intelStatus').textContent = 'النسخ غير متاح هنا — استخدم زر تنزيل المذكرة.'; }

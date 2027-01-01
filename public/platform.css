@@ -1793,7 +1793,7 @@ html[data-theme="light"][data-a11y-contrast="high"]{--tabbar-fade:#fff}
   .view-bar strong{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.35}
 }
 
-/* ===== v53: قراري — شكل أنظف وأكثر احترافية =====
+/* ===== v54: قراري — شكل أنظف وأكثر احترافية =====
    قبل: 9 قيم انحناء ظاهرة و131 ظلًا مميزًا في مسح 128 لقطة، وبنفسجي
    خارج هوية السماوي/الذهبي. البنفسجي استُبدل بدرجات سماوية في الملف،
    وهنا تُوحَّد الانحناءات الشاذة على سلم 12/16/22 والظلال على درجتين. */
@@ -1802,7 +1802,7 @@ input,select,textarea,.field,.note,.badge-soft{border-radius:var(--r-sm)}
 .btn,.chip,.tab,.pill{border-radius:999px}
 .card,.panel{box-shadow:var(--shadow-sm)}
 
-/* v53: خريطة قرار سعر×طلب وسيناريوهات ضغط */
+/* v54: خريطة قرار سعر×طلب وسيناريوهات ضغط */
 .intel-grid-panel{grid-column:1/-1}
 .intel-heatmap td,.intel-heatmap th{text-align:center;white-space:nowrap}
 .intel-heat{font-weight:700;border-radius:8px}
@@ -1810,7 +1810,7 @@ input,select,textarea,.field,.note,.badge-soft{border-radius:var(--r-sm)}
 .intel-stress{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:12px}
 @media(max-width:760px){.intel-stress{grid-template-columns:1fr}}
 
-/* v53: شلال مساهمات + سالب خريطة مميز */
+/* v54: شلال مساهمات + سالب خريطة مميز */
 .intel-waterfall-panel{grid-column:1/-1}
 .intel-heat-neg{color:#fca5a5}
 html[data-theme="light"] .intel-heat-neg{color:#991b1b}
@@ -1826,3 +1826,27 @@ html[data-theme="light"] .intel-heat-neg{color:#991b1b}
 .wf-amount{display:grid;gap:2px;text-align:left}
 .wf-amount small{opacity:.75}
 @media(max-width:760px){.wf-row{grid-template-columns:minmax(96px,130px) 1fr;grid-template-rows:auto auto}.wf-amount{grid-column:2;text-align:right}}
+
+/* v54: خطة مقابل فعلي ونقطة ضيق نقد + صغائر جهاز v54 */
+.intel-planactual-panel{grid-column:1/-1}
+.pa-chart{display:grid;gap:8px;margin-top:10px}
+.pa-legend{margin:0;display:flex;gap:8px;align-items:center}
+.pa-key{display:inline-block;width:22px;height:10px;border-radius:4px}
+.pa-row{display:grid;grid-template-columns:minmax(110px,180px) 1fr minmax(150px,190px);gap:12px;align-items:center}
+.pa-label{font-weight:700;overflow-wrap:anywhere}
+.pa-bars{display:grid;gap:3px}
+.pa-bar{display:block;height:11px;border-radius:5px;min-width:4px}
+.pa-actual{background:rgba(34,211,238,.8)}
+.pa-plan{background:rgba(245,197,66,.75)}
+.pa-amount{display:grid;gap:2px;text-align:left}
+.pa-amount small{opacity:.8}
+.pa-pinch{margin-top:14px}
+.wf-bar{min-width:10px}
+.wf-amount small{opacity:.88;font-size:.86em}
+/* منزلقات ماذا لو تملأ عرض لوحتها: ثلاث خانات متوازنة لا نصف فارغ */
+.intel-whatif{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 16px}
+.intel-whatif h4,.intel-whatif .note{grid-column:1/-1}
+.intel-slider{grid-template-columns:1fr auto;min-width:0}
+@media(max-width:760px){.pa-row{grid-template-columns:minmax(88px,120px) 1fr}.pa-amount{grid-column:2;text-align:right}.intel-whatif{grid-template-columns:1fr}}
+
+.pa-amount small{font-size:.85em;line-height:1.55}

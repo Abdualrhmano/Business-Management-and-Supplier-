@@ -8,8 +8,8 @@ function check(name, fn) { fn(); passed++; console.log(name + ': ناجح'); }
 check('رقم موقّع: إشارة ملتصقة وصفر بلا إشارة', () => {
   assert.strictEqual(I.fmtSigned(87), '+٨٧');
   assert.ok(I.fmtSigned(-87).endsWith('-٨٧'), I.fmtSigned(-87));
-  assert.strictEqual(I.fmtSigned(0), '٠');
-  assert.strictEqual(I.fmtSigned(0.4), '٠', 'يقرَّب لصفر فلا +٠');
+  assert.strictEqual(I.fmtSigned(0), '0', 'صفر غربي واضح لا يبدو كنقطة على الجهاز');
+  assert.strictEqual(I.fmtSigned(0.4), '0', 'يقرَّب لصفر فلا +0');
   assert.strictEqual(I.fmtSigned(null), '—');
   assert.strictEqual(I.fmtSigned(6445), '+٦٬٤٤٥');
 });
@@ -56,17 +56,17 @@ check('واجهة: عزل اتجاه الرقم الموقّع ولا + ثابت
   assert.ok(css.includes('.intel-slider output{direction:ltr'));
 });
 
-check('ختم v53 وكسر كاش وعامل خدمة', () => {
+check('ختم v54 وكسر كاش وعامل خدمة', () => {
   const html = fs.readFileSync('public/index.html', 'utf8');
   const js = fs.readFileSync('public/platform.js', 'utf8');
   const sw = fs.readFileSync('public/sw.js', 'utf8');
   const intel = fs.readFileSync('public/intelligence.js', 'utf8');
-  assert.ok(html.includes('>v53<') && html.includes('إصدار v53') && html.includes('محسّن v53'));
+  assert.ok(html.includes('>v54<') && html.includes('إصدار v54') && html.includes('محسّن v54'));
   for (const a of ['platform.css', 'platform.js', 'platform-core.js', 'accessibility.js', 'ai-config.js', 'decision-ops.js'])
-    assert.ok(html.includes(a + '?v=v53'), a);
-  assert.ok(js.includes("sc.src = 'intelligence.js?v=v53'"));
-  assert.ok(intel.includes("sc.src = 'sim-engine.js?v=v53'"));
-  assert.ok(sw.includes('qarari-shell-v53'));
+    assert.ok(html.includes(a + '?v=v54'), a);
+  assert.ok(js.includes("sc.src = 'intelligence.js?v=v54'"));
+  assert.ok(intel.includes("sc.src = 'sim-engine.js?v=v54'"));
+  assert.ok(sw.includes('qarari-shell-v54'));
 });
 
 console.log('signed-range-v45: ' + passed + '/' + passed);

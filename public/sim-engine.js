@@ -676,7 +676,7 @@
   }
 
 
-  // ===== قطاع v53: شلال مساهمات — تفكيك الصافي الشهري المتوقع من الإيراد إلى الصافي =====
+  // ===== قطاع v54: شلال مساهمات — تفكيك الصافي الشهري المتوقع من الإيراد إلى الصافي =====
   // حساب حتمي على نفس مدخلات expectedMonthlyNet: مبيعات × ربح وحدة − تسويق − ثابت − احتفاظ.
   // كل خطوة مبلغ موقّع، ومجموع الخطوات = الصافي حرفيًا (تسوية تقريب ربح الوحدة معلنة إن لزمت).
   function contributionWaterfall(project, planInput) {
@@ -727,6 +727,111 @@
       profitUnit: d.profitUnit, biggestDrain,
       netShareOfRevenuePercent: revenue > 0 ? r2(net / revenue * 100) : null,
       note: 'شلال حتمي على الصافي الشهري المتوقع عند مدخلاتك وخطتك الحالية: إيراد ثم كل استنزاف حتى الصافي، ومجموع الخطوات يطابق الصافي. افتراضات الطلب والسعة والموسمية كما في المحاكاة؛ لا توقع سوق.' };
+  }
+
+
+  // ===== قطاع v54: خطة مقابل فعلي أسبوعي + نقطة ضيق نقد متوقعة =====
+  // الفعلي من سجل المستخدم الأسبوعي فقط (لا أرقام مختلقة عند غيابه)، والخطة من
+  // الطلب المتوقع للخطة الحالية ÷ 4.33. نقطة الضيق توقع نقدي حتمي 12 شهرًا
+  // بموسمية المشروع وشراء مخزون عند الحاجة، يبدأ من نقد آخر أسبوع مسجل إن وجد
+  // وإلا من رأس المال — والمصدر معلن في الناتج.
+  function planVsActual(project, planInput, weeklyEntries, opts) {
+    const o = opts || {};
+    const p = Core.normalizeProject(project);
+    const plan = planInput || currentPlan(p);
+    const d = derivePlan(p, plan);
+    const WEEKS_PER_MONTH = 4.33;
+    const monthlyUnits = Math.min(d.expectedDemand, p.capacity > 0 ? p.capacity : d.expectedDemand);
+    const planWeeklyOrders = monthlyUnits > 0 ? r2(monthlyUnits / WEEKS_PER_MONTH) : null;
+    const planWeeklySales = planWeeklyOrders != null && d.sellPrice > 0 ? r2(planWeeklyOrders * d.sellPrice) : null;
+    const finite = v => Number.isFinite(Number(v)) ? Number(v) : 0;
+    const list = (Array.isArray(weeklyEntries) ? weeklyEntries : [])
+      .filter(e => e && (finite(e.orders) > 0 || finite(e.sales) > 0))
+      .map((e, i) => ({ week: String(e.week || ('أسبوع ' + (i + 1))).slice(0, 60),
+        orders: Math.max(0, finite(e.orders)), sales: Math.max(0, finite(e.sales)),
+        cash: finite(e.cash), spend: Math.max(0, finite(e.spend)) }));
+    let cumActual = 0, cumPlan = 0;
+    const rows = list.map(e => {
+      cumActual = r2(cumActual + e.sales);
+      cumPlan = r2(cumPlan + (planWeeklySales || 0));
+      return { ...e, sales: r2(e.sales), orders: r2(e.orders), cash: r2(e.cash), spend: r2(e.spend),
+        ordersAttainmentPercent: planWeeklyOrders ? r2(e.orders / planWeeklyOrders * 100) : null,
+        salesAttainmentPercent: planWeeklySales ? r2(e.sales / planWeeklySales * 100) : null,
+        salesDeviation: planWeeklySales != null ? r2(e.sales - planWeeklySales) : null,
+        cumulativeActualSales: cumActual,
+        cumulativePlanSales: planWeeklySales != null ? cumPlan : null,
+        cumulativeDeviation: planWeeklySales != null ? r2(cumActual - cumPlan) : null };
+    });
+    const weeks = rows.length;
+    const totals = { sales: r2(rows.reduce((a, e) => a + e.sales, 0)),
+      orders: r2(rows.reduce((a, e) => a + e.orders, 0)),
+      spend: r2(rows.reduce((a, e) => a + e.spend, 0)) };
+    const attainment = (actual, weeklyPlan) => weeklyPlan && weeks ? r2(actual / (weeklyPlan * weeks) * 100) : null;
+    let salesSlope = null;
+    if (weeks >= 3) {
+      const xm = (weeks - 1) / 2, ym = totals.sales / weeks;
+      let numS = 0, den = 0;
+      rows.forEach((e, i) => { numS += (i - xm) * (e.sales - ym); den += (i - xm) ** 2; });
+      salesSlope = den ? r2(numS / den) : null;
+    }
+    const summary = weeks ? {
+      weeks, totals,
+      avgWeeklySales: r2(totals.sales / weeks), avgWeeklyOrders: r2(totals.orders / weeks),
+      salesAttainmentPercent: attainment(totals.sales, planWeeklySales),
+      ordersAttainmentPercent: attainment(totals.orders, planWeeklyOrders),
+      totalSalesDeviation: planWeeklySales != null ? r2(totals.sales - planWeeklySales * weeks) : null,
+      lastWeek: rows[weeks - 1], salesTrendPerWeek: salesSlope,
+      cacActual: totals.orders > 0 && totals.spend > 0 ? r2(totals.spend / totals.orders) : null,
+    } : null;
+    const alerts = [];
+    if (summary && summary.salesAttainmentPercent != null) {
+      if (summary.salesAttainmentPercent < 70)
+        alerts.push('تحقق المبيعات أقل من 70% من الخطة — راجع قناة/عرض/سعر قبل زيادة إنفاق.');
+      else if (summary.salesAttainmentPercent < 90)
+        alerts.push('تحقق المبيعات بين 70% و90% من الخطة — انحراف يستحق متابعة أسبوعين قبل تغيير كبير.');
+    }
+    if (weeks >= 3 && rows[weeks - 1].sales < rows[weeks - 2].sales && rows[weeks - 2].sales < rows[weeks - 3].sales)
+      alerts.push('ثلاثة أسابيع مبيعات متراجعة متتالية — حدّث النموذج بفعليّك قبل قرار توسع.');
+    // توقع نقدي حتمي 12 شهرًا لنقطة الضيق
+    const pc = Core.pricingCalc({ ...p, sellPrice: d.sellPrice });
+    const keepRate = pc ? pc.keepRate : Math.max(0, 1 - Math.min(p.feePercent, 99) / 100 - Math.min(p.returnRatePercent, 99) / 100);
+    const lastCash = weeks ? rows[weeks - 1].cash : 0;
+    const startCash = lastCash !== 0 ? lastCash : p.capital;
+    const startCashSource = lastCash !== 0 ? 'نقد آخر أسبوع مسجل' : 'رأس المال في نموذج المشروع';
+    const factors = Core.demandForecast(p).map(m => m.factor);
+    const months = clamp(Math.round(o.months || 12), 1, 12);
+    const cashFloor = finite(o.cashFloor);
+    let cash = startCash, stock = Math.max(0, p.currentStock);
+    const forecast = [];
+    for (let i = 0; i < months; i++) {
+      const units = r2(Math.min(p.capacity > 0 ? p.capacity : Infinity,
+        Math.max(0, d.expectedDemand * (factors[i] || 1) * Math.pow(1.02, i))));
+      const revenue = r2(units * d.sellPrice * keepRate);
+      const buyUnits = Math.max(0, units - stock);
+      const purchases = r2(buyUnits * (p.productCost + p.packaging));
+      stock = Math.max(0, stock + buyUnits - units);
+      const out = r2(purchases + d.marketingBudget + p.fixedMonthly + units * (p.shipping + p.feeFixed + p.adPerSale));
+      const net = r2(revenue - out);
+      cash = r2(cash + net);
+      forecast.push({ month: i + 1, factor: factors[i] || 1, units, revenue, purchases, out, net, cash, stock: r2(stock) });
+    }
+    const weakestCashMonth = forecast.reduce((a, m) => (m.cash < a.cash ? m : a), forecast[0]);
+    const weakestNetMonth = forecast.reduce((a, m) => (m.net < a.net ? m : a), forecast[0]);
+    const firstPinchMonth = forecast.find(m => m.cash < cashFloor) || null;
+    const reserveExact = r2(Math.max(0, cashFloor - weakestCashMonth.cash));
+    const pinch = { startCash: r2(startCash), startCashSource, cashFloor, months: forecast,
+      weakestCashMonth, weakestNetMonth,
+      weakestWeekNetEquivalent: r2(weakestNetMonth.net / WEEKS_PER_MONTH),
+      firstPinchMonth, reserveNeeded: reserveExact,
+      reserveRecommended: reserveExact > 0 ? Math.ceil(reserveExact / 100) * 100 : 0 };
+    if (firstPinchMonth)
+      alerts.push('نقطة ضيق نقد متوقعة في الشهر ' + firstPinchMonth.month + ' من التوقع: النقد ينزل تحت الحد، والاحتياطي اللازم ' + pinch.reserveRecommended + ' ج.م.');
+    return { hasActual: weeks > 0, weeks, rows, summary, alerts,
+      plan: { weeklyOrders: planWeeklyOrders, weeklySales: planWeeklySales, monthlyUnits: r2(monthlyUnits), sellPrice: d.sellPrice },
+      pinch,
+      note: weeks
+        ? 'خطة أسبوعية من طلب خطتك الحالية المتوقع ÷ 4.33، والفعلي من سجلك الأسبوعي المحفوظ على جهازك؛ نسبة التحقق = فعلي ÷ خطة. نقطة الضيق توقع نقدي حتمي بموسمية مشروعك وشراء مخزون عند الحاجة، لا وعد سوق.'
+        : 'لا أسابيع فعلية مسجلة بعد — لا مقارنة خطة/فعلي ولا أرقام مختلقة. نقطة الضيق أدناه توقع حتمي من نموذج مشروعك ورأس مالك فقط؛ سجّل أول أسبوع في «التسجيل» لتبدأ المقارنة الحقيقية.' };
   }
 
   // ===== جبهة باريتو ثلاثية: ربح (P50) / مخاطرة (نقد سالب) / سيولة (نقد P10 وأشهر سالبة) =====
@@ -1420,7 +1525,7 @@
     };
   }
 
-  const api = { SIM_LEVELS, levelById, createStreamingStats, planBounds, currentPlan, derivePlan, planToFields, simContext, createSimJob, runSimulation, lhsPlans, seedPlans, mutatePlans, createSearchJob, runSearch, planScore, morrisSensitivity, paretoFront, expectedMonthlyNet, SHOCK_ASSUMPTIONS, SHOCK_CATALOG, normalizeProjectModel, pipeline, explainDecision, valueOfInformation, comparePlansDetailed, calibrateFromWeekly, tailCopulaComparison, minimaxRegret, realOptions, sobolIndices, advancedProbability, decisionGrid, stressScenarios, contributionWaterfall, createUniformSampler, CAUSE_DEFS, REGRET_SCENARIOS };
+  const api = { SIM_LEVELS, levelById, createStreamingStats, planBounds, currentPlan, derivePlan, planToFields, simContext, createSimJob, runSimulation, lhsPlans, seedPlans, mutatePlans, createSearchJob, runSearch, planScore, morrisSensitivity, paretoFront, expectedMonthlyNet, SHOCK_ASSUMPTIONS, SHOCK_CATALOG, normalizeProjectModel, pipeline, explainDecision, valueOfInformation, comparePlansDetailed, calibrateFromWeekly, tailCopulaComparison, minimaxRegret, realOptions, sobolIndices, advancedProbability, decisionGrid, stressScenarios, contributionWaterfall, planVsActual, createUniformSampler, CAUSE_DEFS, REGRET_SCENARIOS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.SimEngine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

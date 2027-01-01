@@ -1,4 +1,4 @@
-// v53: رحلة مستخدم حقيقي — لا «-0»، هدف يعيد التحليل وحده، نسخة احتياطية كاملة
+// v54: رحلة مستخدم حقيقي — لا «-0»، هدف يعيد التحليل وحده، نسخة احتياطية كاملة
 const assert = require('assert');
 const fs = require('fs');
 const read = p => fs.readFileSync(p, 'utf8');
@@ -7,18 +7,18 @@ const ops = read('public/decision-ops.js'), core = read('public/platform-core.js
 let passed = 0;
 function check(name, fn) { fn(); passed++; console.log('✓ ' + name); }
 
-check('ختم v53 وكسر كاش وعامل خدمة', () => {
-  assert.ok(html.includes('>v53<') && html.includes('إصدار v53') && html.includes('محسّن v53'));
+check('ختم v54 وكسر كاش وعامل خدمة', () => {
+  assert.ok(html.includes('>v54<') && html.includes('إصدار v54') && html.includes('محسّن v54'));
   for (const a of ['platform.css', 'ai-config.js', 'platform-core.js', 'platform.js', 'decision-ops.js', 'accessibility.js'])
-    assert.ok(html.includes(a + '?v=v53'), a);
-  assert.ok(sw.includes('qarari-shell-v53'));
+    assert.ok(html.includes(a + '?v=v54'), a);
+  assert.ok(sw.includes('qarari-shell-v54'));
 });
 
 check('لا صفر سالب في أي منسّق أرقام', () => {
   // رحلة التسعير: ربح سعر التعادل -0.00 كان يظهر «-0 ج.م»
   assert.ok(js.includes('const v = Math.round(n * 100) / 100; return (v === 0 ? 0 : v)'), 'pricing fmt');
   assert.strictEqual((js.match(/\(v === 0 \? 0 : v\)/g) || []).length >= 3, true, 'platform fmts');
-  assert.ok(intel.includes("(Number(n) === 0 ? 0 : Number(n)).toLocaleString('ar-EG'"), 'intel fmt');
+  assert.ok(intel.includes("Math.round(Number(n)) === 0 ? '0'"), 'intel fmt صفر واضح بلا -0');
   assert.ok(ops.includes("(v === 0 ? 0 : v).toLocaleString"), 'ops fmtNum');
   assert.ok(core.includes("(Number(n) === 0 ? 0 : Number(n)).toLocaleString"), 'core money');
   assert.strictEqual((core.match(/Number\(v\)===0\?0:Number\(v\)/g) || []).length, 2, 'chart fmtV');
@@ -44,4 +44,4 @@ check('النسخة الاحتياطية تشمل الهدف والسيناري�
   assert.ok(!m[1].includes('platform-own-model-key'), 'مفتاح النموذج الخاص خارج النسخة');
 });
 
-console.log('improve-v53: ' + passed + '/' + passed);
+console.log('improve-v54: ' + passed + '/' + passed);

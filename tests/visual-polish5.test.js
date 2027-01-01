@@ -50,9 +50,9 @@ check('تباين فوق 4.5 فاتح وداكن', () => {
   return rs.map(r => r.toFixed(1)).join('/');
 });
 check('ختم v23 وكسر كاش', () => {
-  assert.ok(html.includes('>v53<') && html.includes('إصدار v53') && html.includes('platform.css?v=v53') && html.includes('platform.js?v=v53'));
-  assert.ok(sw.includes('qarari-shell-v53'));
-  assert.ok(js.includes("register('sw.js?v=v53'"));
+  assert.ok(html.includes('>v54<') && html.includes('إصدار v54') && html.includes('platform.css?v=v54') && html.includes('platform.js?v=v54'));
+  assert.ok(sw.includes('qarari-shell-v54'));
+  assert.ok(js.includes("register('sw.js?v=v54'"));
   return 'v23';
 });
 console.log('visual-polish5: ' + passed + '/' + passed + ' ناجح');

@@ -1,4 +1,4 @@
-// v53: أجزاء أضعف مقاسة — بحث يجد بقية الميزات، هيكل PWA كامل، لمس علامة 44، عنوان وجهة غير مقصوص، حقول صدمات مسماة
+// v54: أجزاء أضعف مقاسة — بحث يجد بقية الميزات، هيكل PWA كامل، لمس علامة 44، عنوان وجهة غير مقصوص، حقول صدمات مسماة
 const assert = require('assert');
 const fs = require('fs');
 const C = require('../public/platform-core.js');
@@ -6,12 +6,12 @@ const read = p => fs.readFileSync(p, 'utf8');
 let passed = 0;
 function check(name, fn) { fn(); passed++; console.log('  ✓ ' + name); }
 
-check('ختم v53 وكسر كاش وعامل خدمة', () => {
+check('ختم v54 وكسر كاش وعامل خدمة', () => {
   const html = read('public/index.html'), sw = read('public/sw.js');
-  assert.ok(html.includes('>v53<') && html.includes('إصدار v53') && html.includes('محسّن v53'));
+  assert.ok(html.includes('>v54<') && html.includes('إصدار v54') && html.includes('محسّن v54'));
   for (const a of ['platform.css', 'platform.js', 'platform-core.js', 'decision-ops.js', 'accessibility.js', 'ai-config.js'])
-    assert.ok(html.includes(a + '?v=v53'), a);
-  assert.ok(sw.includes('qarari-shell-v53'));
+    assert.ok(html.includes(a + '?v=v54'), a);
+  assert.ok(sw.includes('qarari-shell-v54'));
 });
 
 check('بحث فوري: لا صفر لميزات موجودة (كانت 25 كلمة صفرًا)', () => {
@@ -62,4 +62,4 @@ check('حقول شدة/ارتباط الصدمات وحدا المتغيرات �
   assert.ok(js.includes("'الحد الأدنى — ' + label") && js.includes("'الحد الأعلى — ' + label"));
 });
 
-console.log('improve-v53: ' + passed + '/' + passed);
+console.log('improve-v54: ' + passed + '/' + passed);
