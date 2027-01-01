@@ -695,7 +695,7 @@
   applyDepth();
   window.TawwarSetReportProducts = list => setProducts(list);
 
-  // v82: a fresh tester who typed only a name (or changed one number) used
+  // v83: a fresh tester who typed only a name (or changed one number) used
   // to get the rest of the shipped example silently saved and reported as
   // "your data" (measured: name-only autosaved demand 300/month and
   // marketing 5,000, then a full saved report). Invalid core numbers were
@@ -782,7 +782,7 @@
     o.products = productBox ? [...productBox.children].slice(0,30).map(readProductCard).filter(x => x.name.trim() || x.price > 0) : [];
     o.hijriEnabled = !!(form.elements.hijriEnabled && form.elements.hijriEnabled.checked);
     o.unknownFields = NUMERIC_FIELDS.filter(name => { const c = form.elements['unknown_' + name]; return c && c.checked; });
-    // v82: never autosave invalid core numbers, nor a first-time user's
+    // v83: never autosave invalid core numbers, nor a first-time user's
     // unconfirmed example leftovers, as their project (field drafts still
     // keep what they typed across a refresh).
     if (saveIt !== false && !coreProblems(o).length && !exampleLeftovers(o).length && (hadSavedProject || !(window.TawwarUntouchedExample && window.TawwarUntouchedExample(o)))) save(PROJECT, o);
@@ -855,7 +855,7 @@
   }
   window.TawwarRenderReportSections = renderReportSections;
 
-  // v82: shipped example numbers must never silently become the tester's own
+  // v83: shipped example numbers must never silently become the tester's own
   // saved project/report. Untouched = no business/product name, no products,
   // and every core number still exactly the shipped example value.
   const EXAMPLE_DEFAULTS = { marketingBudget: 5000, sellPrice: 399, productCost: 180, packaging: 15, shipping: 40, adPerSale: 25, feePercent: 2.5, feeFixed: 5, returnRatePercent: 10, monthlyDemand: 300, currentStock: 120, leadTimeDays: 7 };
@@ -972,7 +972,7 @@
     function ensureSim() {
       if (simReady) return Promise.resolve(true);
       if (!simLoading) simLoading = new Promise(resolve => {
-        const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v82';
+        const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v83';
         sc.onload = () => { simReady = typeof SimEngine !== 'undefined'; resolve(simReady); };
         sc.onerror = () => { simLoading = null; resolve(false); };
         document.head.appendChild(sc);
@@ -1157,7 +1157,7 @@
         }
       };
       try {
-        if (!worker) worker = new Worker('sim-worker.js?v=v82');
+        if (!worker) worker = new Worker('sim-worker.js?v=v83');
         worker.onmessage = e => {
           const msg = e.data || {};
           if (msg.type === 'progress') onProgress(msg);
@@ -1485,7 +1485,7 @@
 
   // نموذج تمرير RTL: Chrome/Firefox سالب، Safari موجب متناقص؛ نكشفه مرة واحدة
   let negativeModel = true;
-  const isLtr = () => !!(document.documentElement && document.documentElement.dir === 'ltr'); // v82: واجهة إنجليزية LTR
+  const isLtr = () => !!(document.documentElement && document.documentElement.dir === 'ltr'); // v83: واجهة إنجليزية LTR
   const posOf = max => isLtr() ? bar.scrollLeft : (negativeModel ? Math.abs(bar.scrollLeft) : max - bar.scrollLeft);
   if (!isLtr() && bar.scrollWidth > bar.clientWidth) {
     // إيقاف النعومة أثناء الكشف: مع smooth لا يستقر scrollLeft فورًا فيُقرأ 0
@@ -1546,7 +1546,7 @@
         wrap.style.setProperty('--tab-fade-' + side + '-stop', sliver > 64 ? '45%' : '85%');
         wrap.dataset[side === 'start' ? 'tabFadeStart' : 'tabFadeEnd'] = String(Math.round(sliver));
       };
-      if (isLtr()) { setFade('start', s.end); setFade('end', s.start); } else { setFade('start', s.start); setFade('end', s.end); } // v82: بداية LTR يسار
+      if (isLtr()) { setFade('start', s.end); setFade('end', s.start); } else { setFade('start', s.start); setFade('end', s.end); } // v83: بداية LTR يسار
       // تدرّج طرفي اتجاهي فقط: يظهر حيث يوجد تمرير أو تبويب عابر فعلًا
       wrap.classList.toggle('can-scroll-start', !prev.hidden || s.start > 1);
       wrap.classList.toggle('can-scroll-end', !next.hidden || s.end > 1);
@@ -1575,7 +1575,7 @@
     }
     const pos = posOf(max);
     const br = bar.getBoundingClientRect();
-    // v82: النشط بعيد عن حافتي التدرّج/الأسهم 48px حتى يُقرأ كاملًا بصريًا لا هندسيًا فقط
+    // v83: النشط بعيد عن حافتي التدرّج/الأسهم 48px حتى يُقرأ كاملًا بصريًا لا هندسيًا فقط
     let L = br.left + 48, R = br.right - 48;
     const rects = tabs().map(a => ({ a, r: a.getBoundingClientRect() }));
     const activeRect = rects.find(x => x.a === activeEl) || { r: activeEl.getBoundingClientRect() };
@@ -1615,7 +1615,7 @@
       if (score < bestScore) { bestScore = score; bestShift = shift; }
     }
     if (wrap) wrap.classList.add('tabbar-arrival-fade');
-    const nextPos = Math.min(max, Math.max(0, pos + (isLtr() ? -bestShift : bestShift))); // v82: إزاحة المحتوى يمينًا تنقص scrollLeft في LTR وتزيد pos في RTL
+    const nextPos = Math.min(max, Math.max(0, pos + (isLtr() ? -bestShift : bestShift))); // v83: إزاحة المحتوى يمينًا تنقص scrollLeft في LTR وتزيد pos في RTL
     if (Math.abs(nextPos - pos) >= 1) {
       if (bar.style) bar.style.scrollBehavior = 'auto';
       bar.scrollLeft = isLtr() ? nextPos : (negativeModel ? -nextPos : max - nextPos);
@@ -1875,7 +1875,7 @@
     a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000);
   }
   const status=$('#backupStatus');
-  // v82: استيراد النسخة كان يستبدل البيانات بلا تراجع فعلي (فحص التراجع
+  // v83: استيراد النسخة كان يستبدل البيانات بلا تراجع فعلي (فحص التراجع
   // العام بعد 450ms يسبق قراءة الملف والتأكيد، وإعادة التحميل تمسح اللقطة
   // من الذاكرة)، ونسخة بلا أي مفتاح معروف كانت تُعلن نجاحًا. الآن نسخة
   // أمان محلية دائمة قبل أي استبدال وزر تراجع يبقى بعد إعادة التحميل.
@@ -1947,20 +1947,30 @@
     deferredInstall=null; installBtn.hidden=true;
     const n=$('#pwaNote'); if(n) n.textContent=choice&&choice.outcome==='accepted'?'اتثبتت المنصة على جهازك.':'لم يتم التثبيت؛ تقدر تثبتها لاحقًا من قائمة المتصفح.'; };
   if('serviceWorker' in navigator && location.protocol!=='file:') {
-    // v82: تسجيل فوري (لا انتظار load) وبرابط ثابت بلا ?v= — رابط السكربت
+    // v83: تسجيل فوري (لا انتظار load) وبرابط ثابت بلا ?v= — رابط السكربت
     // المتغير كل نسخة جعل reg.update() يفحص رابط النسخة القديمة، والتسجيل
     // المتأخر ترك العامل الجديد منتظرًا على جهاز حقيقي رغم التحديثات.
     // updateViaCache:'none' يفرض فحص بايتات sw.js الحالية من الشبكة.
     const hadController = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.addEventListener('controllerchange',()=>{
       // عامل جديد سيطر: إعادة تحميل واحدة فقط حتى لا يبقى كود قديم (بياناتك المحلية كما هي)
-      if(!hadController || sessionStorage.getItem('tawwar-sw-reloaded-v82')) return;
-      sessionStorage.setItem('tawwar-sw-reloaded-v82','1'); location.reload();
+      if(!hadController || sessionStorage.getItem('tawwar-sw-reloaded-v83')) return;
+      sessionStorage.setItem('tawwar-sw-reloaded-v83','1'); location.reload();
     });
     navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(reg=>{
-      // v82: تبويب تجاوز العامل (hard refresh) وعامل نشط موجود: اطلب منه
+      // v83: تبويب تجاوز العامل (hard refresh) وعامل نشط موجود: اطلب منه
       // المطالبة بالعملاء وإنشاء كاش النسخة الحالية بدل تركه غير متحكم به.
-      if(reg.active && !navigator.serviceWorker.controller) reg.active.postMessage({type:'ENSURE_SHELL'});
+      if(reg.active && !navigator.serviceWorker.controller) {
+        // v83: a hard-refresh (bypassed) tab was still uncontrolled on the
+        // user's device after ENSURE_SHELL/claim, with only the current
+        // cache present. One automatic normal reload is controlled by the
+        // active worker; a session guard prevents any loop, and local
+        // data/drafts are untouched.
+        var claimReload=function(){ if(!navigator.serviceWorker.controller && !sessionStorage.getItem('tawwar-sw-claim-reload-v83')){ sessionStorage.setItem('tawwar-sw-claim-reload-v83','1'); location.reload(); } };
+        try{ var ch=new MessageChannel(); ch.port1.onmessage=function(){ setTimeout(claimReload,300); };
+          reg.active.postMessage({type:'ENSURE_SHELL'},[ch.port2]); setTimeout(claimReload,3000);
+        }catch(_){ setTimeout(claimReload,3000); }
+      }
       if(reg.waiting) reg.waiting.postMessage({type:'SKIP_WAITING'});
       reg.update().then(()=>{ if(reg.waiting) reg.waiting.postMessage({type:'SKIP_WAITING'}); }).catch(()=>{});
       reg.addEventListener('updatefound',()=>{ const sw=reg.installing; if(!sw) return;
@@ -2395,14 +2405,14 @@
   function loadScriptOnce(src){ if(!lazyLibs[src])lazyLibs[src]=new Promise((res,rej)=>{
     const sc=document.createElement('script'); sc.src=src; sc.onload=()=>res(true); sc.onerror=()=>rej(new Error('تعذر تحميل مكتبة القراءة — تحتاج اتصالًا أول مرة فقط، أو الصق النص/CSV بدلًا من ذلك')); document.head.appendChild(sc); }); return lazyLibs[src]; }
   async function xlsxToCsvText(file){
-    await loadScriptOnce('vendor/xlsx.full.min.js?v=v82');
+    await loadScriptOnce('vendor/xlsx.full.min.js?v=v83');
     const wb=XLSX.read(await file.arrayBuffer(),{type:'array'});
     const ws=wb.Sheets[wb.SheetNames[0]];
     return XLSX.utils.sheet_to_csv(ws);
   }
   async function pdfToText(file){
-    await loadScriptOnce('vendor/pdf.min.js?v=v82');
-    pdfjsLib.GlobalWorkerOptions.workerSrc='vendor/pdf.worker.min.js?v=v82';
+    await loadScriptOnce('vendor/pdf.min.js?v=v83');
+    pdfjsLib.GlobalWorkerOptions.workerSrc='vendor/pdf.worker.min.js?v=v83';
     const doc=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;
     let out='';
     for(let i=1;i<=Math.min(doc.numPages,10);i++){ const page=await doc.getPage(i);
@@ -2988,7 +2998,7 @@
   function ensureSim() {
     if (simReady) return Promise.resolve(true);
     return new Promise(resolve => {
-      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v82';
+      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v83';
       sc.onload = () => { simReady = typeof SimEngine !== 'undefined'; resolve(simReady); };
       sc.onerror = () => resolve(false);
       document.head.appendChild(sc);
@@ -3231,7 +3241,7 @@
     if (loaded || location.hash !== '#/intelligence') return;
     loaded = true;
     const sc = document.createElement('script');
-    sc.src = 'intelligence.js?v=v82';
+    sc.src = 'intelligence.js?v=v83';
     sc.onerror = () => { loaded = false; const st = document.querySelector('#intelStatus');
       if (st) st.textContent = 'تعذّر تحميل ذكاء القرار — حدّث الصفحة وحاول مجددًا.'; };
     document.head.appendChild(sc);
@@ -3240,7 +3250,7 @@
   loadIntel();
 })();
 
-// v82 beginner example toggle: example only, never writes saved data
+// v83 beginner example toggle: example only, never writes saved data
 (function () {
   'use strict';
   var btn = document.querySelector('#beginnerExampleBtn');
@@ -3254,7 +3264,7 @@
   });
 })();
 
-// v82 admin/owner view: real local details only; never shows secret values, never writes data
+// v83 admin/owner view: real local details only; never shows secret values, never writes data
 (function () {
   'use strict';
   var body = document.querySelector('#adminBody');
@@ -3287,15 +3297,15 @@
     var tabs=[].map.call(document.querySelectorAll('.tabbar a[data-tab]'),function(a){return a.textContent.trim();});
     var tools=(window.PlatformCore&&PlatformCore.TOOLS)?PlatformCore.TOOLS:[];
 
-    // v82: على جهاز المستخدم كان العامل نشطًا والتبويب غير متحكم به (hard
+    // v83: على جهاز المستخدم كان العامل نشطًا والتبويب غير متحكم به (hard
     // refresh يتجاوز العامل لهذا التحميل وحده) وكاش النسخة الحالية غير منشأ
     // لأن القديم حُذف قبل اكتمال تفعيل الجديد، فبدت العبارة متناقضة.
     // الآن: قُد التفعيل، ثم اطلب من العامل النشط ENSURE_SHELL (مطالبة
     // بالعملاء + إنشاء كاش النسخة الحالية وتخزين الهيكل + حذف القديم)
     // وانتظر رده، ولا تحذف القديم من الصفحة إلا بعد وجود الحالي، واذكر
     // اسم الكاش الحالي وحالته بجمل كاملة متسقة.
-    var CURRENT_CACHE='qarari-shell-v82';
-    // v82: local details paint immediately; the service-worker/cache check
+    var CURRENT_CACHE='qarari-shell-v83';
+    // v83: local details paint immediately; the service-worker/cache check
     // below can take seconds and used to leave only 'Loading local details…'.
     paint('checking…','checking…','checking…');
     try{if(!('serviceWorker' in navigator))sw='not supported in this browser.';
@@ -3319,7 +3329,7 @@
       var ctrl=navigator.serviceWorker.controller;
       if(!reg)sw='not registered — registration failed in this browser.';
       else if(ctrl)sw='registered and controlling this page.';
-      else if(reg.active)sw='an active worker is present, but this tab is not controlled. A hard refresh bypasses the worker for that load only; reload the page normally once (F5) and it will be controlled — closing the tab is not needed.';
+      else if(reg.active)sw='an active worker is present, but this tab is not controlled yet. Qarari reloads the page normally once by itself so the worker takes control; if you still see this, press F5 once (not a hard refresh) — closing the tab is not needed.';
       else if(reg.waiting||reg.installing)sw='an update is '+(reg.waiting?'waiting':'installing')+' and activation was requested. Reopen Admin in a few seconds to re-check.';
       else sw='registered, with no active worker yet. Reopen Admin in a few seconds to re-check.';}}catch(_){sw='the service worker check failed in this browser.';}
     try{if(!window.caches)cachesList='not available in this browser.';
@@ -3337,7 +3347,7 @@
     function paint(swText,cachesText,estimateText){
     body.innerHTML=
     '<div class="admin-kpis">'
-    +'<div class="admin-kpi"><b>v82</b><span>platform version</span></div>'
+    +'<div class="admin-kpi"><b>v83</b><span>platform version</span></div>'
     +'<div class="admin-kpi"><b>'+keys.length+'</b><span>saved data keys</span></div>'
     +'<div class="admin-kpi"><b>'+bytes(total)+'</b><span>total local data size</span></div>'
     +'<div class="admin-kpi"><b>'+n(weeks)+'</b><span>recorded weeks</span></div>'

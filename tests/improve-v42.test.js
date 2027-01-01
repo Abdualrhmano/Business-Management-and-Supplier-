@@ -10,11 +10,11 @@ const sw = fs.readFileSync('public/sw.js', 'utf8');
 let passed = 0;
 function check(name, fn) { fn(); passed++; console.log(name + ': ناجح'); }
 
-check('ختم v82 وكسر كاش وعامل خدمة', () => {
-  assert.ok(html.includes('>v82<') && html.includes('إصدار v82') && html.includes('محسّن v82'));
+check('ختم v83 وكسر كاش وعامل خدمة', () => {
+  assert.ok(html.includes('>v83<') && html.includes('إصدار v83') && html.includes('محسّن v83'));
   for (const a of ['platform.css','platform.js','platform-core.js','accessibility.js','ai-config.js','decision-ops.js'])
-    assert.ok(html.includes(a + '?v=v82'), a);
-  assert.ok(sw.includes('qarari-shell-v82'));
+    assert.ok(html.includes(a + '?v=v83'), a);
+  assert.ok(sw.includes('qarari-shell-v83'));
 });
 check('وحدة الاحتمالات: 0.02% لا تُعرض 2% و0.5% لا تصبح خطرة', () => {
   const e = I.explainProbability({ netP5: 7134, netP50: 13633, netP95: 20876, netCvar5: 5737,
@@ -42,7 +42,7 @@ check('اختصار خطوات: لصق يعاين/يستخرج وملف فاتو
 });
 check('سرعة: ذكاء القرار كسول لا في الفتح الأول ولا هيكل عامل الخدمة', () => {
   assert.ok(!html.includes('<script defer src="intelligence.js'), 'لا وسم تحميل أول');
-  assert.ok(js.includes("sc.src = 'intelligence.js?v=v82'"));
+  assert.ok(js.includes("sc.src = 'intelligence.js?v=v83'"));
   assert.ok(!sw.includes("'intelligence.js"), 'خارج هيكل الفتح');
 });
 check('بصري مقاس: أدوات هاتف مدمجة ورقائق سطر واحد وقطاعات متساوية', () => {

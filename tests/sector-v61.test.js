@@ -17,14 +17,14 @@ let passed = 0;
 function check(name, fn) { fn(); passed++; console.log('✓ ' + name); }
 const byId = (a, id) => a.alerts.find(x => x.id === id);
 
-check('ختم v82 وكسر كاش وعامل خدمة ولوحة تنبيهات استباقية', () => {
+check('ختم v83 وكسر كاش وعامل خدمة ولوحة تنبيهات استباقية', () => {
   const html = read('public/index.html'), sw = read('public/sw.js'), css = read('public/platform.css');
-  assert.ok(html.includes('>v82<') && html.includes('إصدار v82') && html.includes('محسّن v82'));
-  assert.ok(html.includes('جديد v82') && html.includes('intelProactiveAlerts') &&
+  assert.ok(html.includes('>v83<') && html.includes('إصدار v83') && html.includes('محسّن v83'));
+  assert.ok(html.includes('جديد v83') && html.includes('intelProactiveAlerts') &&
     html.includes('تنبيهات استباقية باحتمالات'));
-  assert.ok(sw.includes('qarari-shell-v82'));
+  assert.ok(sw.includes('qarari-shell-v83'));
   for (const a of ['platform.css', 'platform.js', 'decision-ops.js', 'accessibility.js'])
-    assert.ok(html.includes(a + '?v=v82'), a);
+    assert.ok(html.includes(a + '?v=v83'), a);
   assert.ok(css.includes('.intel-proactive-panel') && css.includes('.pro-alert'));
 });
 

@@ -13,14 +13,14 @@ let passed = 0;
 function check(name, fn) { fn(); passed++; console.log('✓ ' + name); }
 const byId = (c, id) => c.strategies.find(x => x.id === id);
 
-check('ختم v82 وكسر كاش وعامل خدمة ولوحة خطة تسويق موسمية', () => {
+check('ختم v83 وكسر كاش وعامل خدمة ولوحة خطة تسويق موسمية', () => {
   const html = read('public/index.html'), sw = read('public/sw.js'), css = read('public/platform.css');
-  assert.ok(html.includes('>v82<') && html.includes('إصدار v82') && html.includes('محسّن v82'));
-  assert.ok(html.includes('جديد v82') && html.includes('intelSeasonalMarketing') &&
+  assert.ok(html.includes('>v83<') && html.includes('إصدار v83') && html.includes('محسّن v83'));
+  assert.ok(html.includes('جديد v83') && html.includes('intelSeasonalMarketing') &&
     html.includes('خطة تسويق موسمية باحتمالات'));
-  assert.ok(sw.includes('qarari-shell-v82'));
+  assert.ok(sw.includes('qarari-shell-v83'));
   for (const a of ['platform.css', 'platform.js', 'decision-ops.js', 'accessibility.js'])
-    assert.ok(html.includes(a + '?v=v82'), a);
+    assert.ok(html.includes(a + '?v=v83'), a);
   assert.ok(css.includes('.intel-seasonal-marketing-panel') && css.includes('.seasonal-marketing-table'));
 });
 

@@ -283,7 +283,7 @@
       'المرونة عادة سالبة (مثل -1.2) إلا لمنتج فاخر/ندرة موثقة.');
     const blockers=issues.filter(i=>i.level==='مانع').length;
     const warnings=issues.length-blockers;
-    const score=clamp(100-blockers*35-warnings*12,0,100);
+    const score=price>0?clamp(100-blockers*35-warnings*12,0,100):null; // v83: no project = not scored, never 100/100
     return { issues, blockers, warnings, score,
       verdict: blockers? 'أصلح الموانع أولًا — المحاكاة على مدخلات متناقضة تعطي ثقة زائفة.'
         : warnings? 'المدخلات قابلة للمحاكاة مع تحذيرات تستحق المراجعة.'
@@ -980,7 +980,7 @@
   function ensureSim() {
     if (root.SimEngine) return Promise.resolve(true);
     return new Promise(res => {
-      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v82';
+      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v83';
       sc.onload = () => res(!!root.SimEngine); sc.onerror = () => res(false);
       document.head.appendChild(sc);
     });
@@ -992,7 +992,9 @@
   function renderGuard() {
     const box = $('#intelGuard'); if (!box) return null;
     const g = inputGuard(project());
-    box.innerHTML = '<p class="intel-guard-score ' + (g.blockers ? 'note intel-error' : 'note ok') + '"><b>درجة تماسك المدخلات: ' + toArDigits(g.score) + '/' + toArDigits(100) + '</b><span class="intel-guard-meter" role="img" aria-label="درجة التماسك ' + g.score + ' من 100"><i style="width:' + g.score + '%"></i></span><span>' + bidiRichText(g.verdict) + '</span></p>' +
+    box.innerHTML = (g.score==null
+      ? '<p class="intel-guard-score note"><b>درجة تماسك المدخلات: لم تُحسب بعد</b><span>' + bidiRichText(g.verdict) + '</span></p>'
+      : '<p class="intel-guard-score ' + (g.blockers ? 'note intel-error' : 'note ok') + '"><b>درجة تماسك المدخلات: ' + toArDigits(g.score) + '/' + toArDigits(100) + '</b><span class="intel-guard-meter" role="img" aria-label="درجة التماسك ' + g.score + ' من 100"><i style="width:' + g.score + '%"></i></span><span>' + bidiRichText(g.verdict) + '</span></p>') +
       g.issues.map(x => '<article class="intel-alert"><b>' + esc(x.level) + ' — ' + bidiRichText(x.title) + '</b><p>' + bidiRichText(x.detail) + '</p><small>الإصلاح: ' + bidiRichText(x.fix) + '</small></article>').join('');
     return g;
   }
@@ -2789,12 +2791,22 @@
       status.textContent = 'حدث خطأ أثناء التحليل — راجع أرقام نموذج المشروع وحاول مجددًا.';
     }
   }
+  // v83: Save/Download/Copy before any analysis used to be silent or to
+  // download an empty memo. A tester gets one plain explanation and the
+  // focus moves to Analyze; nothing is saved, downloaded or copied.
+  function needAnalysisFirst() {
+    if (lastSummary) return false;
+    const st = $('#intelStatus');
+    if (st) { st.className = 'note err'; st.textContent = 'لا تحليل بعد — اضغط «حلّل قراري الآن» أولًا، وبعدها احفظ السيناريو أو نزّل المذكرة أو انسخها. لم يُحفظ ولم يُنزّل شيء.'; }
+    const runBtn = $('#intelRunBtn'); if (runBtn) runBtn.focus();
+    return true;
+  }
   function init() {
     const runBtn = $('#intelRunBtn'); if (!runBtn) return;
     runBtn.addEventListener('click', runIntel);
     const saveBtn = $('#intelSaveScenBtn');
     if (saveBtn) saveBtn.addEventListener('click', () => {
-      if (!lastSummary) return;
+      if (needAnalysisFirst()) return;
       const nameEl = $('#intelScenName');
       const name = (nameEl && nameEl.value.trim()) || ('سيناريو ' + (load(SCEN_KEY, []).length + 1));
       const list = load(SCEN_KEY, []);
@@ -2806,6 +2818,7 @@
     });
     const memoBtn = $('#intelMemoBtn');
     if (memoBtn) memoBtn.addEventListener('click', () => {
+      if (needAnalysisFirst()) return;
       const p = project();
       const memo = decisionMemo({ business: p.business || p.name || 'مشروعي', summary: lastSummary, meta: lastMeta,
         tornado: lastTornado, grid: lastGrid, stress: lastStress, waterfall: lastWaterfall, planActual: lastPlanActual, templates: lastTemplates, chain: lastChain, compare: lastCompare, staffing: lastStaffing, expansion: lastExpansion, proactive: lastProactive, offers: lastOffers, channels: lastChannels, seasonalStock: lastSeasonalStock, seasonalMarketing: lastSeasonalMarketing, competitors: lastCompetitors, calibration: lastCalibration, costReturns: lastCostReturns, feesShipping: lastFeesShipping, packagingAd: lastPackagingAd, fixedMarketing: lastFixedMarketing, capitalReserve: lastCapitalReserve, stockLead: lastStockLead, onePager: lastOnePager, current: { price: num(p.sellPrice || p.price) || null, marketing: num(p.marketingBudget || p.marketing) || null, fixedMonthly: num(p.fixedMonthly) || null },
@@ -2818,6 +2831,7 @@
     });
     const copyBtn = $('#intelMemoCopyBtn');
     if (copyBtn) copyBtn.addEventListener('click', async () => {
+      if (needAnalysisFirst()) return;
       const p = project();
       const memo = decisionMemo({ business: p.business || p.name || 'مشروعي', summary: lastSummary, meta: lastMeta, tornado: lastTornado, grid: lastGrid, stress: lastStress, waterfall: lastWaterfall, planActual: lastPlanActual, templates: lastTemplates, chain: lastChain, compare: lastCompare, staffing: lastStaffing, expansion: lastExpansion, proactive: lastProactive, offers: lastOffers, channels: lastChannels, seasonalStock: lastSeasonalStock, seasonalMarketing: lastSeasonalMarketing, competitors: lastCompetitors, calibration: lastCalibration, costReturns: lastCostReturns, feesShipping: lastFeesShipping, packagingAd: lastPackagingAd, fixedMarketing: lastFixedMarketing, capitalReserve: lastCapitalReserve, stockLead: lastStockLead, onePager: lastOnePager,
         current: { price: num(p.sellPrice || p.price) || null, marketing: num(p.marketingBudget || p.marketing) || null, fixedMonthly: num(p.fixedMonthly) || null }, alerts: [] });
@@ -2838,7 +2852,7 @@
       });
     }
     renderGuard(); renderAlerts(); renderScenarios(); renderPlan(renderAlerts()); renderGoal();
-    // v82: no auto-run on entry — status and panels stay in the honest
+    // v83: no auto-run on entry — status and panels stay in the honest
     // "no analysis yet" state until the user presses Analyze.
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
