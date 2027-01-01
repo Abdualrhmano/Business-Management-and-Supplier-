@@ -1,4 +1,4 @@
-// v80: shipped example numbers must never silently become a tester's own
+// v81: shipped example numbers must never silently become a tester's own
 // saved project/report/simulation; example view is explicit and unsaved.
 const assert = require('assert');
 const fs = require('fs');
@@ -6,10 +6,10 @@ const read = p => fs.readFileSync(p, 'utf8');
 let passed = 0;
 function check(name, fn) { fn(); passed++; console.log('✓ ' + name); }
 
-check('v80 stamps and cache', () => {
+check('v81 stamps and cache', () => {
   const html = read('public/index.html'), sw = read('public/sw.js');
-  assert.ok(html.includes('>v80<'));
-  assert.ok(sw.includes('qarari-shell-v80') && sw.includes('i18n-en.js?v=v80'));
+  assert.ok(html.includes('>v81<'));
+  assert.ok(sw.includes('qarari-shell-v81') && sw.includes('i18n-en.js?v=v81'));
   assert.ok(!html.includes('v79') && !sw.includes('qarari-shell-v79'));
 });
 
@@ -22,7 +22,7 @@ check('untouched example detection is value-based and name/product break it', ()
 
 check('example defaults are never autosaved as the user project', () => {
   const js = read('public/platform.js');
-  assert.ok(js.includes('!(window.TawwarUntouchedExample && window.TawwarUntouchedExample(o))) save(PROJECT, o)'));
+  assert.ok(js.includes('(hadSavedProject || !(window.TawwarUntouchedExample && window.TawwarUntouchedExample(o)))) save(PROJECT, o)'));
 });
 
 check('report gate offers enter-my-numbers and unsaved example', () => {
@@ -46,4 +46,4 @@ check('generated report headings have English dictionary entries', () => {
     assert.ok(i18n.includes(pair), pair);
 });
 
-console.log('sector-v80 checks:', passed);
+console.log('sector-v81 checks:', passed);

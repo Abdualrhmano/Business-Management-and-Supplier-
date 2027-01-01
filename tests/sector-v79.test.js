@@ -1,14 +1,14 @@
-// v80: fix v78 device notes (active worker but tab not controlled, current cache not created, contradictory cache wording, missing period)
+// v81: fix v78 device notes (active worker but tab not controlled, current cache not created, contradictory cache wording, missing period)
 const assert = require('assert');
 const fs = require('fs');
 const read = p => fs.readFileSync(p, 'utf8');
 let passed = 0;
 function check(name, fn) { fn(); passed++; console.log('✓ ' + name); }
 
-check('v80 stamps and cache', () => {
+check('v81 stamps and cache', () => {
   const html = read('public/index.html'), sw = read('public/sw.js');
-  assert.ok(html.includes('>v80<') && html.includes('إصدار v80') && html.includes('محسّن v80'));
-  assert.ok(sw.includes('qarari-shell-v80') && sw.includes('i18n-en.js?v=v80'));
+  assert.ok(html.includes('>v81<') && html.includes('إصدار v81') && html.includes('محسّن v81'));
+  assert.ok(sw.includes('qarari-shell-v81') && sw.includes('i18n-en.js?v=v81'));
   assert.ok(!html.includes('v78') && !sw.includes('qarari-shell-v78') && !sw.includes('?v=v78'));
 });
 
@@ -25,13 +25,13 @@ check('SW creates current cache before deleting old, ENSURE_SHELL claims and rep
 check('registration asks active worker to claim a bypassed tab', () => {
   const js = read('public/platform.js');
   assert.ok(js.includes("if(reg.active && !navigator.serviceWorker.controller) reg.active.postMessage({type:'ENSURE_SHELL'})"));
-  assert.ok(js.includes("sessionStorage.getItem('tawwar-sw-reloaded-v80')"), 'per-version reload guard');
+  assert.ok(js.includes("sessionStorage.getItem('tawwar-sw-reloaded-v81')"), 'per-version reload guard');
 });
 
 check('admin ensures shell, names current cache, consistent punctuated wording', () => {
   const js = read('public/platform.js');
-  const admin = js.slice(js.indexOf('v80 admin/owner view'));
-  assert.ok(admin.includes("CURRENT_CACHE='qarari-shell-v80'"), 'current cache named');
+  const admin = js.slice(js.indexOf('v81 admin/owner view'));
+  assert.ok(admin.includes("CURRENT_CACHE='qarari-shell-v81'"), 'current cache named');
   assert.ok(admin.includes('new MessageChannel()'), 'waits for worker reply');
   assert.ok(admin.includes("ck.indexOf(CURRENT_CACHE)>=0"), 'stale deletion only after current exists');
   assert.ok(admin.includes('registered and controlling this page.'));
@@ -45,4 +45,4 @@ check('admin ensures shell, names current cache, consistent punctuated wording',
   assert.ok(!admin.includes('localStorage.setItem') && !admin.includes('localStorage.removeItem'), 'admin never writes user data');
 });
 
-console.log('sector-v80 checks:', passed);
+console.log('sector-v81 checks:', passed);

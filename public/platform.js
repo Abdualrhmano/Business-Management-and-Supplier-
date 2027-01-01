@@ -694,6 +694,83 @@
   if (form.elements.depth) form.elements.depth.addEventListener('change', () => { applyDepth(); collect(); });
   applyDepth();
   window.TawwarSetReportProducts = list => setProducts(list);
+
+  // v81: a fresh tester who typed only a name (or changed one number) used
+  // to get the rest of the shipped example silently saved and reported as
+  // "your data" (measured: name-only autosaved demand 300/month and
+  // marketing 5,000, then a full saved report). Invalid core numbers were
+  // just as silent: fees 150% produced a saved report, and an empty price
+  // with negative demand made Create do nothing visible. Now: core numbers
+  // are validated in plain English before any report/simulation is saved,
+  // and a first-time user must change or explicitly confirm every core
+  // example number still in the form. An already-saved project (the owner's
+  // own numbers may equal the example) is never gated.
+  const EXAMPLE_CORE = [
+    ['sellPrice', 399, 'selling price 399'],
+    ['productCost', 180, 'product cost 180'],
+    ['monthlyDemand', 300, 'demand 300/month'],
+    ['marketingBudget', 5000, 'marketing 5,000/month'],
+  ];
+  const hadSavedProject = (() => { try { return !!(localStorage.getItem(PROJECT) || localStorage.getItem('platform-report-versions')); } catch (_) { return false; } })();
+  let exampleConfirmed = (() => { try { return sessionStorage.getItem('qarari-example-confirmed') === '1'; } catch (_) { return false; } })();
+  function exampleLeftovers(data) {
+    if (hadSavedProject || exampleConfirmed || !data) return [];
+    return EXAMPLE_CORE.filter(([k, v]) => Number(data[k]) === v);
+  }
+  function coreProblems(data) {
+    const n = k => Number(data && data[k]);
+    const bad = [];
+    if (!(n('sellPrice') > 0)) bad.push(['sellPrice', 'Selling price must be above zero — enter what one sale brings you.']);
+    if (!(n('monthlyDemand') > 0)) bad.push(['monthlyDemand', 'Expected monthly demand must be above zero — enter how many you expect to sell each month.']);
+    if (!(n('productCost') >= 0)) bad.push(['productCost', 'Product cost cannot be negative.']);
+    if (!(n('marketingBudget') >= 0)) bad.push(['marketingBudget', 'Monthly marketing cannot be negative — enter 0 if you spend nothing.']);
+    for (const [k, label] of [['packaging','Packaging'],['shipping','Shipping'],['adPerSale','Ad per sale'],['feeFixed','Fixed fee'],['fixedMonthly','Monthly fixed costs'],['currentStock','Current stock'],['leadTimeDays','Lead time']])
+      if (!(n(k) >= 0)) bad.push([k, label + ' cannot be negative.']);
+    if (!(n('feePercent') >= 0)) bad.push(['feePercent', 'Percentage fees cannot be negative.']);
+    if (!(n('returnRatePercent') >= 0)) bad.push(['returnRatePercent', 'Returns rate cannot be negative.']);
+    if (n('feePercent') >= 0 && n('returnRatePercent') >= 0 && n('feePercent') + n('returnRatePercent') >= 100)
+      bad.push(['feePercent', 'Percentage fees plus returns reach ' + (n('feePercent') + n('returnRatePercent')) + '% — together they must stay below 100% of the price, or every sale loses money before costs.']);
+    return bad;
+  }
+  function focusCoreField(name) {
+    const el = form.elements[name]; if (!el) return;
+    const stepEl = el.closest && el.closest('.wizard-step');
+    if (stepEl && typeof showStep === 'function') showStep(Number(stepEl.dataset.step) || 1);
+    el.focus(); if (el.select) el.select();
+  }
+  function showCoreProblems(box, bad) {
+    box.innerHTML = '';
+    const p = document.createElement('p'); p.className = 'loss-line';
+    p.textContent = 'Fix these numbers first — nothing was saved: ' + bad.map(b => b[1]).join(' ');
+    const row = document.createElement('div'); row.className = 'actions';
+    const fix = document.createElement('button'); fix.type = 'button'; fix.className = 'btn btn-primary btn-small';
+    fix.textContent = 'Fix the first field';
+    fix.onclick = () => focusCoreField(bad[0][0]);
+    row.append(fix); box.append(p, row);
+    box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+  function showLeftoverGate(box, leftovers, onConfirm) {
+    box.innerHTML = '';
+    const p = document.createElement('p'); p.className = 'loss-line';
+    p.textContent = 'Some numbers are still the example ones you have not changed yet: ' +
+      leftovers.map(l => l[2]).join(', ') +
+      '. They would be saved and used as if they were yours. Change them to your real numbers, or confirm they really are yours.';
+    const row = document.createElement('div'); row.className = 'actions';
+    const enter = document.createElement('button'); enter.type = 'button'; enter.className = 'btn btn-primary btn-small';
+    enter.textContent = 'Enter my numbers';
+    enter.onclick = () => focusCoreField(leftovers[0][0]);
+    const mine = document.createElement('button'); mine.type = 'button'; mine.className = 'btn btn-ghost btn-small';
+    mine.textContent = 'These numbers are mine — continue';
+    mine.onclick = () => {
+      exampleConfirmed = true;
+      try { sessionStorage.setItem('qarari-example-confirmed', '1'); } catch (_) {}
+      collect(); onConfirm();
+    };
+    row.append(enter, mine); box.append(p, row);
+    box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+  window.TawwarCoreProblems = coreProblems;
+  window.TawwarExampleLeftovers = exampleLeftovers;
   function collect(saveIt) {
     const o = Object.fromEntries(new FormData(form).entries());
     o.supplierCandidates = [0, 1, 2].map(i => ({
@@ -705,7 +782,10 @@
     o.products = productBox ? [...productBox.children].slice(0,30).map(readProductCard).filter(x => x.name.trim() || x.price > 0) : [];
     o.hijriEnabled = !!(form.elements.hijriEnabled && form.elements.hijriEnabled.checked);
     o.unknownFields = NUMERIC_FIELDS.filter(name => { const c = form.elements['unknown_' + name]; return c && c.checked; });
-    if (saveIt !== false && !(window.TawwarUntouchedExample && window.TawwarUntouchedExample(o))) save(PROJECT, o); // v80: example defaults are never autosaved as the user's project
+    // v81: never autosave invalid core numbers, nor a first-time user's
+    // unconfirmed example leftovers, as their project (field drafts still
+    // keep what they typed across a refresh).
+    if (saveIt !== false && !coreProblems(o).length && !exampleLeftovers(o).length && (hadSavedProject || !(window.TawwarUntouchedExample && window.TawwarUntouchedExample(o)))) save(PROJECT, o);
     return o;
   }
   const importBtn = $('#importShopBtn');
@@ -775,7 +855,7 @@
   }
   window.TawwarRenderReportSections = renderReportSections;
 
-  // v80: shipped example numbers must never silently become the tester's own
+  // v81: shipped example numbers must never silently become the tester's own
   // saved project/report. Untouched = no business/product name, no products,
   // and every core number still exactly the shipped example value.
   const EXAMPLE_DEFAULTS = { marketingBudget: 5000, sellPrice: 399, productCost: 180, packaging: 15, shipping: 40, adPerSale: 25, feePercent: 2.5, feeFixed: 5, returnRatePercent: 10, monthlyDemand: 300, currentStock: 120, leadTimeDays: 7 };
@@ -801,8 +881,15 @@
   }
   function renderReport(opts) {
     const example = !!(opts && opts.example);
-    const data = collect(!example);
-    if (!example && untouchedExample(data)) { showExampleGate($('#reportStatus'), () => renderReport({ example: true }), 'View example report (not saved)'); return; }
+    const data = collect(false);
+    if (!example) {
+      const bad = coreProblems(data);
+      if (bad.length) { showCoreProblems($('#reportStatus'), bad); return; }
+      if (!hadSavedProject && untouchedExample(data)) { showExampleGate($('#reportStatus'), () => renderReport({ example: true }), 'View example report (not saved)'); return; }
+      const leftovers = exampleLeftovers(data);
+      if (leftovers.length) { showLeftoverGate($('#reportStatus'), leftovers, () => renderReport()); return; }
+      collect();
+    }
     const d = PlatformCore.decisionEngine(data);
     lastReport = PlatformCore.buildProjectReport(data);
     if (window.__simMarkdown) lastReport = injectSimMarkdown(lastReport, window.__simMarkdown);
@@ -885,7 +972,7 @@
     function ensureSim() {
       if (simReady) return Promise.resolve(true);
       if (!simLoading) simLoading = new Promise(resolve => {
-        const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v80';
+        const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v81';
         sc.onload = () => { simReady = typeof SimEngine !== 'undefined'; resolve(simReady); };
         sc.onerror = () => { simLoading = null; resolve(false); };
         document.head.appendChild(sc);
@@ -1038,8 +1125,15 @@
       if (!window.__exampleSim && window.TawwarGrowth) window.TawwarGrowth.onSim(kind, result, cur);
     }
     function run(kind, exampleOk) {
-      const data = collect(!exampleOk);
-      if (!exampleOk && untouchedExample(data)) { showExampleGate($('#simOut'), () => run(kind, true), 'Run example simulation (not saved)'); return; }
+      const data = collect(false);
+      if (!exampleOk) {
+        const bad = coreProblems(data);
+        if (bad.length) { showCoreProblems($('#simOut'), bad); return; }
+        if (!hadSavedProject && untouchedExample(data)) { showExampleGate($('#simOut'), () => run(kind, true), 'Run example simulation (not saved)'); return; }
+        const leftovers = exampleLeftovers(data);
+        if (leftovers.length) { showLeftoverGate($('#simOut'), leftovers, () => run(kind)); return; }
+        collect();
+      }
       window.__exampleSim = !!exampleOk;
       const p = PlatformCore.normalizeProject(data);
       if (!(p.monthlyDemand > 0) || !(p.sellPrice > 0) || !PlatformCore.pricingCalc(p)) {
@@ -1063,7 +1157,7 @@
         }
       };
       try {
-        if (!worker) worker = new Worker('sim-worker.js?v=v80');
+        if (!worker) worker = new Worker('sim-worker.js?v=v81');
         worker.onmessage = e => {
           const msg = e.data || {};
           if (msg.type === 'progress') onProgress(msg);
@@ -1391,7 +1485,7 @@
 
   // نموذج تمرير RTL: Chrome/Firefox سالب، Safari موجب متناقص؛ نكشفه مرة واحدة
   let negativeModel = true;
-  const isLtr = () => !!(document.documentElement && document.documentElement.dir === 'ltr'); // v80: واجهة إنجليزية LTR
+  const isLtr = () => !!(document.documentElement && document.documentElement.dir === 'ltr'); // v81: واجهة إنجليزية LTR
   const posOf = max => isLtr() ? bar.scrollLeft : (negativeModel ? Math.abs(bar.scrollLeft) : max - bar.scrollLeft);
   if (!isLtr() && bar.scrollWidth > bar.clientWidth) {
     // إيقاف النعومة أثناء الكشف: مع smooth لا يستقر scrollLeft فورًا فيُقرأ 0
@@ -1452,7 +1546,7 @@
         wrap.style.setProperty('--tab-fade-' + side + '-stop', sliver > 64 ? '45%' : '85%');
         wrap.dataset[side === 'start' ? 'tabFadeStart' : 'tabFadeEnd'] = String(Math.round(sliver));
       };
-      if (isLtr()) { setFade('start', s.end); setFade('end', s.start); } else { setFade('start', s.start); setFade('end', s.end); } // v80: بداية LTR يسار
+      if (isLtr()) { setFade('start', s.end); setFade('end', s.start); } else { setFade('start', s.start); setFade('end', s.end); } // v81: بداية LTR يسار
       // تدرّج طرفي اتجاهي فقط: يظهر حيث يوجد تمرير أو تبويب عابر فعلًا
       wrap.classList.toggle('can-scroll-start', !prev.hidden || s.start > 1);
       wrap.classList.toggle('can-scroll-end', !next.hidden || s.end > 1);
@@ -1481,7 +1575,7 @@
     }
     const pos = posOf(max);
     const br = bar.getBoundingClientRect();
-    // v80: النشط بعيد عن حافتي التدرّج/الأسهم 48px حتى يُقرأ كاملًا بصريًا لا هندسيًا فقط
+    // v81: النشط بعيد عن حافتي التدرّج/الأسهم 48px حتى يُقرأ كاملًا بصريًا لا هندسيًا فقط
     let L = br.left + 48, R = br.right - 48;
     const rects = tabs().map(a => ({ a, r: a.getBoundingClientRect() }));
     const activeRect = rects.find(x => x.a === activeEl) || { r: activeEl.getBoundingClientRect() };
@@ -1521,7 +1615,7 @@
       if (score < bestScore) { bestScore = score; bestShift = shift; }
     }
     if (wrap) wrap.classList.add('tabbar-arrival-fade');
-    const nextPos = Math.min(max, Math.max(0, pos + (isLtr() ? -bestShift : bestShift))); // v80: إزاحة المحتوى يمينًا تنقص scrollLeft في LTR وتزيد pos في RTL
+    const nextPos = Math.min(max, Math.max(0, pos + (isLtr() ? -bestShift : bestShift))); // v81: إزاحة المحتوى يمينًا تنقص scrollLeft في LTR وتزيد pos في RTL
     if (Math.abs(nextPos - pos) >= 1) {
       if (bar.style) bar.style.scrollBehavior = 'auto';
       bar.scrollLeft = isLtr() ? nextPos : (negativeModel ? -nextPos : max - nextPos);
@@ -1829,18 +1923,18 @@
     deferredInstall=null; installBtn.hidden=true;
     const n=$('#pwaNote'); if(n) n.textContent=choice&&choice.outcome==='accepted'?'اتثبتت المنصة على جهازك.':'لم يتم التثبيت؛ تقدر تثبتها لاحقًا من قائمة المتصفح.'; };
   if('serviceWorker' in navigator && location.protocol!=='file:') {
-    // v80: تسجيل فوري (لا انتظار load) وبرابط ثابت بلا ?v= — رابط السكربت
+    // v81: تسجيل فوري (لا انتظار load) وبرابط ثابت بلا ?v= — رابط السكربت
     // المتغير كل نسخة جعل reg.update() يفحص رابط النسخة القديمة، والتسجيل
     // المتأخر ترك العامل الجديد منتظرًا على جهاز حقيقي رغم التحديثات.
     // updateViaCache:'none' يفرض فحص بايتات sw.js الحالية من الشبكة.
     const hadController = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.addEventListener('controllerchange',()=>{
       // عامل جديد سيطر: إعادة تحميل واحدة فقط حتى لا يبقى كود قديم (بياناتك المحلية كما هي)
-      if(!hadController || sessionStorage.getItem('tawwar-sw-reloaded-v80')) return;
-      sessionStorage.setItem('tawwar-sw-reloaded-v80','1'); location.reload();
+      if(!hadController || sessionStorage.getItem('tawwar-sw-reloaded-v81')) return;
+      sessionStorage.setItem('tawwar-sw-reloaded-v81','1'); location.reload();
     });
     navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(reg=>{
-      // v80: تبويب تجاوز العامل (hard refresh) وعامل نشط موجود: اطلب منه
+      // v81: تبويب تجاوز العامل (hard refresh) وعامل نشط موجود: اطلب منه
       // المطالبة بالعملاء وإنشاء كاش النسخة الحالية بدل تركه غير متحكم به.
       if(reg.active && !navigator.serviceWorker.controller) reg.active.postMessage({type:'ENSURE_SHELL'});
       if(reg.waiting) reg.waiting.postMessage({type:'SKIP_WAITING'});
@@ -2277,14 +2371,14 @@
   function loadScriptOnce(src){ if(!lazyLibs[src])lazyLibs[src]=new Promise((res,rej)=>{
     const sc=document.createElement('script'); sc.src=src; sc.onload=()=>res(true); sc.onerror=()=>rej(new Error('تعذر تحميل مكتبة القراءة — تحتاج اتصالًا أول مرة فقط، أو الصق النص/CSV بدلًا من ذلك')); document.head.appendChild(sc); }); return lazyLibs[src]; }
   async function xlsxToCsvText(file){
-    await loadScriptOnce('vendor/xlsx.full.min.js?v=v80');
+    await loadScriptOnce('vendor/xlsx.full.min.js?v=v81');
     const wb=XLSX.read(await file.arrayBuffer(),{type:'array'});
     const ws=wb.Sheets[wb.SheetNames[0]];
     return XLSX.utils.sheet_to_csv(ws);
   }
   async function pdfToText(file){
-    await loadScriptOnce('vendor/pdf.min.js?v=v80');
-    pdfjsLib.GlobalWorkerOptions.workerSrc='vendor/pdf.worker.min.js?v=v80';
+    await loadScriptOnce('vendor/pdf.min.js?v=v81');
+    pdfjsLib.GlobalWorkerOptions.workerSrc='vendor/pdf.worker.min.js?v=v81';
     const doc=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;
     let out='';
     for(let i=1;i<=Math.min(doc.numPages,10);i++){ const page=await doc.getPage(i);
@@ -2870,7 +2964,7 @@
   function ensureSim() {
     if (simReady) return Promise.resolve(true);
     return new Promise(resolve => {
-      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v80';
+      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v81';
       sc.onload = () => { simReady = typeof SimEngine !== 'undefined'; resolve(simReady); };
       sc.onerror = () => resolve(false);
       document.head.appendChild(sc);
@@ -3113,7 +3207,7 @@
     if (loaded || location.hash !== '#/intelligence') return;
     loaded = true;
     const sc = document.createElement('script');
-    sc.src = 'intelligence.js?v=v80';
+    sc.src = 'intelligence.js?v=v81';
     sc.onerror = () => { loaded = false; const st = document.querySelector('#intelStatus');
       if (st) st.textContent = 'تعذّر تحميل ذكاء القرار — حدّث الصفحة وحاول مجددًا.'; };
     document.head.appendChild(sc);
@@ -3122,7 +3216,7 @@
   loadIntel();
 })();
 
-// v80 beginner example toggle: example only, never writes saved data
+// v81 beginner example toggle: example only, never writes saved data
 (function () {
   'use strict';
   var btn = document.querySelector('#beginnerExampleBtn');
@@ -3136,7 +3230,7 @@
   });
 })();
 
-// v80 admin/owner view: real local details only; never shows secret values, never writes data
+// v81 admin/owner view: real local details only; never shows secret values, never writes data
 (function () {
   'use strict';
   var body = document.querySelector('#adminBody');
@@ -3166,14 +3260,20 @@
     if(nav){var cand=[nav.domContentLoadedEventEnd,nav.loadEventEnd,nav.responseEnd,nav.duration].filter(function(x){return x&&x>0;});if(cand.length)loadMs=Math.round(cand[0]);}
     if(loadMs!=null&&loadMs<1)loadMs=null;
     var sw='not supported in this browser.',cachesList='not checked.',estimate='not reported by this browser';
-    // v80: على جهاز المستخدم كان العامل نشطًا والتبويب غير متحكم به (hard
+    var tabs=[].map.call(document.querySelectorAll('.tabbar a[data-tab]'),function(a){return a.textContent.trim();});
+    var tools=(window.PlatformCore&&PlatformCore.TOOLS)?PlatformCore.TOOLS:[];
+
+    // v81: على جهاز المستخدم كان العامل نشطًا والتبويب غير متحكم به (hard
     // refresh يتجاوز العامل لهذا التحميل وحده) وكاش النسخة الحالية غير منشأ
     // لأن القديم حُذف قبل اكتمال تفعيل الجديد، فبدت العبارة متناقضة.
     // الآن: قُد التفعيل، ثم اطلب من العامل النشط ENSURE_SHELL (مطالبة
     // بالعملاء + إنشاء كاش النسخة الحالية وتخزين الهيكل + حذف القديم)
     // وانتظر رده، ولا تحذف القديم من الصفحة إلا بعد وجود الحالي، واذكر
     // اسم الكاش الحالي وحالته بجمل كاملة متسقة.
-    var CURRENT_CACHE='qarari-shell-v80';
+    var CURRENT_CACHE='qarari-shell-v81';
+    // v81: local details paint immediately; the service-worker/cache check
+    // below can take seconds and used to leave only 'Loading local details…'.
+    paint('checking…','checking…','checking…');
     try{if('serviceWorker' in navigator){
       var reg=await navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(function(){return null;});
       if(!reg)reg=await navigator.serviceWorker.getRegistration();
@@ -3208,11 +3308,10 @@
       cachesList=CURRENT_CACHE+' (current) '+(hasCur?'is present with '+stored+' stored shell file(s)':'is not created yet, so the offline shell is not stored')
         +(old.length?'; other cache(s) still present: '+old.join(', ')+'.':(hasCur?'; no older Qarari caches remain.':'; no older Qarari caches remain either.'));}}catch(_){cachesList='the cache check failed in this browser.';}
     try{if(navigator.storage&&navigator.storage.estimate){var e=await navigator.storage.estimate();estimate=bytes(e.usage||0)+' used of about '+bytes(e.quota||0)+' quota';}}catch(_){}
-    var tabs=[].map.call(document.querySelectorAll('.tabbar a[data-tab]'),function(a){return a.textContent.trim();});
-    var tools=(window.PlatformCore&&PlatformCore.TOOLS)?PlatformCore.TOOLS:[];
+    function paint(swText,cachesText,estimateText){
     body.innerHTML=
     '<div class="admin-kpis">'
-    +'<div class="admin-kpi"><b>v80</b><span>platform version</span></div>'
+    +'<div class="admin-kpi"><b>v81</b><span>platform version</span></div>'
     +'<div class="admin-kpi"><b>'+keys.length+'</b><span>saved data keys</span></div>'
     +'<div class="admin-kpi"><b>'+bytes(total)+'</b><span>total local data size</span></div>'
     +'<div class="admin-kpi"><b>'+n(weeks)+'</b><span>recorded weeks</span></div>'
@@ -3229,6 +3328,8 @@
     +'<article class="admin-card" style="margin-top:14px"><h3>Saved local data — every key, size and last recorded update</h3>'
     +(keys.length?'<div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Data key</th><th>Size</th><th>Records</th><th>Last recorded update</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<p>No local data saved yet.</p>')
     +'</article>';
+    }
+    paint(sw,cachesList,estimate);
   }
   var btn=document.querySelector('#adminRefreshBtn');
   if(btn)btn.addEventListener('click',render);

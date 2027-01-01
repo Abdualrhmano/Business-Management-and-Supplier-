@@ -12,13 +12,13 @@ const plan = E.currentPlan(proj);
 let passed = 0;
 function check(name, fn) { fn(); passed++; console.log('✓ ' + name); }
 
-check('ختم v80 وكسر كاش وعامل خدمة ولوحة مقارنة', () => {
+check('ختم v81 وكسر كاش وعامل خدمة ولوحة مقارنة', () => {
   const html = read('public/index.html'), sw = read('public/sw.js'), css = read('public/platform.css');
-  assert.ok(html.includes('>v80<') && html.includes('إصدار v80') && html.includes('محسّن v80'));
-  assert.ok(html.includes('جديد v80') && html.includes('intelCompare') && html.includes('مقارنة موردين/قنوات باحتمالات'));
-  assert.ok(sw.includes('qarari-shell-v80'));
+  assert.ok(html.includes('>v81<') && html.includes('إصدار v81') && html.includes('محسّن v81'));
+  assert.ok(html.includes('جديد v81') && html.includes('intelCompare') && html.includes('مقارنة موردين/قنوات باحتمالات'));
+  assert.ok(sw.includes('qarari-shell-v81'));
   for (const a of ['platform.css', 'platform.js', 'decision-ops.js', 'accessibility.js'])
-    assert.ok(html.includes(a + '?v=v80'), a);
+    assert.ok(html.includes(a + '?v=v81'), a);
   assert.ok(css.includes('.cmp-table') && css.includes('.bidi-iso'));
 });
 
