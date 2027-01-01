@@ -2108,3 +2108,25 @@ html{scroll-padding-top:var(--sticky-offset)}
 .capital-reserve-table th:nth-child(1){width:26%}.capital-reserve-table th:nth-child(2){width:19%}.capital-reserve-table th:nth-child(3){width:20%}.capital-reserve-table th:nth-child(4){width:16%}.capital-reserve-table th:nth-child(5){width:19%}
 .capital-reserve-table td:last-child,.stock-lead-table td:last-child{min-width:0;overflow-wrap:anywhere}
 .capital-reserve-table td:last-child .nowrap,.stock-lead-table td:last-child .nowrap{white-space:normal;overflow-wrap:anywhere}
+
+/* v74 beginner start (English) */
+.beginner-start{margin:22px 0;padding:20px;border:1px solid var(--line);border-radius:var(--r-lg);background:var(--surface)}
+.beginner-start h2{margin:0 0 14px}
+.beginner-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;list-style:none;margin:0;padding:0}
+.beginner-steps li{display:flex;flex-direction:column;gap:8px;padding:14px;border:1px solid var(--line);border-radius:var(--r-md);min-width:0}
+.beginner-steps span{color:var(--muted);line-height:1.55}
+.beginner-steps .btn{margin-top:auto;align-self:flex-start}
+.beginner-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.beginner-example{margin-top:14px;padding:14px;border:1px dashed var(--line);border-radius:var(--r-md);line-height:1.6}
+.beginner-glossary{margin-top:14px}
+.beginner-glossary dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 18px}
+.beginner-glossary dt{font-weight:800}
+.beginner-glossary dd{margin:2px 0 0;color:var(--muted);line-height:1.55}
+@media(max-width:760px){.beginner-steps{grid-template-columns:1fr}.beginner-glossary dl{grid-template-columns:1fr}}
+
+/* v74 English LTR: top nav labels are wider; keep every label fully visible */
+html[dir="ltr"] .main-nav{justify-content:flex-start}
+html[dir="ltr"] .main-nav a{padding:8px 8px;font-size:.9rem}
+html[dir="ltr"] .brand-text small{white-space:nowrap}
+@media(max-width:1400px){html[dir="ltr"] .main-nav .nav-tier-2{display:none}}
+@media(max-width:1180px){html[dir="ltr"] .brand-text small{display:none}}

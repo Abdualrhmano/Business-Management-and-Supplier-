@@ -16,16 +16,16 @@ const weeks = stock.map((v, i) => ({ week: 'أسبوع ' + (i + 1),
 let passed = 0;
 function check(name, fn) { fn(); passed++; console.log('✓ ' + name); }
 
-check('ختم v73 وكسر كاش وعامل خدمة ولوحة حساسية', () => {
+check('ختم v74 وكسر كاش وعامل خدمة ولوحة حساسية', () => {
   const html = read('public/index.html'), sw = read('public/sw.js'),
     css = read('public/platform.css');
-  assert.ok(html.includes('>v73<') && html.includes('إصدار v73') && html.includes('محسّن v73'));
-  assert.ok(html.includes('جديد v73') && html.includes('intelStockLead') &&
+  assert.ok(html.includes('>v74<') && html.includes('إصدار v74') && html.includes('محسّن v74'));
+  assert.ok(html.includes('جديد v74') && html.includes('intelStockLead') &&
     html.includes('حساسية المخزون الحالي ومهلة التوريد من فعليّك الأسبوعي'));
   assert.ok(html.includes('name="stockActual"') && html.includes('name="leadTimeActual"'));
-  assert.ok(sw.includes('qarari-shell-v73'));
+  assert.ok(sw.includes('qarari-shell-v74'));
   for (const a of ['platform.css', 'platform.js', 'decision-ops.js', 'accessibility.js'])
-    assert.ok(html.includes(a + '?v=v73'), a);
+    assert.ok(html.includes(a + '?v=v74'), a);
   assert.ok(css.includes('.intel-stock-lead-panel') && css.includes('.stock-lead-table'));
 });
 
@@ -194,7 +194,7 @@ check('واجهة ومذكرة وبحث ووثيقة وجاهزية تالية �
   assert.ok(js.includes('stockActual: o.stockActual') && js.includes('leadTimeActual: o.leadTimeActual'));
   assert.ok(doc.includes('v73') && doc.includes('stockLeadSensitivity'));
   assert.ok(doc.includes('واجهة إنجليزية كاملة وتسهيل مبتدئين'));
-  assert.ok(doc.includes('الدفعة التالية مباشرة بعد v73'));
+  assert.ok(doc.includes('v74 — جاهزية الاستخدام الفعلي'));
 });
 
 console.log('sector-v73: ' + passed + '/' + passed + ' ناجح');
