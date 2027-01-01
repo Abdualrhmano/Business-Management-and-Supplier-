@@ -6,11 +6,11 @@ const html = read('public/index.html'), js = read('public/platform.js'), core = 
 let passed = 0;
 function check(name, fn) { fn(); passed++; console.log('✓ ' + name); }
 
-check('ختم v85 وكسر كاش وعامل خدمة', () => {
-  assert.ok(html.includes('>v85<') && html.includes('إصدار v85') && html.includes('محسّن v85'));
+check('ختم v86 وكسر كاش وعامل خدمة', () => {
+  assert.ok(html.includes('>v86<') && html.includes('إصدار v86') && html.includes('محسّن v86'));
   for (const a of ['platform.css', 'ai-config.js', 'platform-core.js', 'platform.js', 'decision-ops.js', 'accessibility.js'])
-    assert.ok(html.includes(a + '?v=v85'), a);
-  assert.ok(sw.includes('qarari-shell-v85'));
+    assert.ok(html.includes(a + '?v=v86'), a);
+  assert.ok(sw.includes('qarari-shell-v86'));
 });
 
 check('مسودات الحقول محفوظة ومستعادة، بلا مفاتيح أو أسرار', () => {
@@ -41,7 +41,7 @@ check('قيمة سالبة في التسعير مرفوضة لا صفر صامت
 
 check('حالة التسعير صادقة عند إدخال غير صالح', () => {
   assert.ok(js.includes("const ok = !!lastCalc"), 'الحالة من نتيجة الحساب');
-  assert.ok(js.includes('راجع الأرقام: لا قيم سالبة'), 'رسالة خطأ واضحة');
+  assert.ok(js.includes('راجع الأرقام: ') && js.includes('لا يقبل قيمة سالبة'), 'رسالة خطأ تسمي الحقل');
 });
 
 console.log('improve-v56: ' + passed + '/' + passed);

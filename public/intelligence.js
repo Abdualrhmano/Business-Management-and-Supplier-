@@ -283,7 +283,7 @@
       'المرونة عادة سالبة (مثل -1.2) إلا لمنتج فاخر/ندرة موثقة.');
     const blockers=issues.filter(i=>i.level==='مانع').length;
     const warnings=issues.length-blockers;
-    const score=price>0?clamp(100-blockers*35-warnings*12,0,100):null; // v85: no project = not scored, never 100/100
+    const score=price>0?clamp(100-blockers*35-warnings*12,0,100):null; // v86: no project = not scored, never 100/100
     return { issues, blockers, warnings, score,
       verdict: blockers? 'أصلح الموانع أولًا — المحاكاة على مدخلات متناقضة تعطي ثقة زائفة.'
         : warnings? 'المدخلات قابلة للمحاكاة مع تحذيرات تستحق المراجعة.'
@@ -980,7 +980,7 @@
   function ensureSim() {
     if (root.SimEngine) return Promise.resolve(true);
     return new Promise(res => {
-      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v85';
+      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v86';
       sc.onload = () => res(!!root.SimEngine); sc.onerror = () => res(false);
       document.head.appendChild(sc);
     });
@@ -1268,8 +1268,8 @@
       '<table class="intel-table cmp-table"><caption>بدائل موردين/قنوات مرتبة بالدرجة المعلنة: صافي متوقع ووسيط واحتمالات (ج.م شهريًا)</caption>' +
       '<thead><tr><th>البديل</th><th>صافي متوقع</th><th>وسيط المحاكاة</th><th>احتمال خسارة</th><th>تكلفة ورسوم ومهلة</th></tr></thead>' +
       '<tbody>' + rows + '</tbody></table></div>' +
-      '<form id="intelAltForm" class="cmp-form"><h4>أضف بديلك الحقيقي (اختياري، يبقى على جهازك)</h4>' +
-      '<label>الاسم<input name="altName" placeholder="مثال: مورد الجملة" autocomplete="off"></label>' +
+      '<form id="intelAltForm" class="cmp-form" novalidate><h4>أضف بديلك الحقيقي (اختياري، يبقى على جهازك)</h4>' +
+      '<label class="cmp-name">الاسم<input name="altName" placeholder="مثال: مورد الجملة" autocomplete="off"></label>' +
       '<label>النوع<select name="altKind"><option>مورد</option><option>قناة</option></select></label>' +
       '<label>تكلفة المنتج (ج.م)<input name="altCost" type="number" inputmode="decimal" step="any" min="0"></label>' +
       '<label>رسوم ٪<input name="altFee" type="number" inputmode="decimal" step="any" min="0"></label>' +
@@ -1343,8 +1343,8 @@
       '<table class="intel-table cmp-table"><caption>بدائل توظيف/طاقة مرتبة بالدرجة المعلنة: صافي متوقع ووسيط واحتمالات ونقطة تعادل راتب (ج.م شهريًا)</caption>' +
       '<thead><tr><th>البديل</th><th>صافي متوقع</th><th>وسيط المحاكاة</th><th>احتمال خسارة</th><th>راتب وطاقة وتدريب</th></tr></thead>' +
       '<tbody>' + rows + '</tbody></table></div>' +
-      '<form id="intelHireForm" class="cmp-form"><h4>أضف بديل توظيفك الحقيقي (اختياري، يبقى على جهازك)</h4>' +
-      '<label>الاسم<input name="hireName" placeholder="مثال: مساعد تجهيز" autocomplete="off"></label>' +
+      '<form id="intelHireForm" class="cmp-form" novalidate><h4>أضف بديل توظيفك الحقيقي (اختياري، يبقى على جهازك)</h4>' +
+      '<label class="cmp-name">الاسم<input name="hireName" placeholder="مثال: مساعد تجهيز" autocomplete="off"></label>' +
       '<label>راتب شهري (ج.م)<input name="hireSalary" type="number" inputmode="decimal" step="any" min="0"></label>' +
       '<label>طاقة إضافية (وحدة/شهر)<input name="hireExtra" type="number" inputmode="decimal" step="any" min="0"></label>' +
       '<label>تكلفة تدريب مرة واحدة (ج.م)<input name="hireTraining" type="number" inputmode="decimal" step="any" min="0"></label>' +
@@ -1416,8 +1416,8 @@
       '<table class="intel-table cmp-table exp-table"><caption>بدائل فرع ثانٍ/منتج جديد مرتبة بالدرجة المعلنة: صافي إضافي بعد الأكل ووسيط واحتمالات وتعادل طلبات (ج.م شهريًا)</caption>' +
       '<thead><tr><th>البديل</th><th>صافي متوقع</th><th>وسيط المحاكاة</th><th>احتمال خسارة</th><th>فتح وثابت وطلب</th></tr></thead>' +
       '<tbody>' + rows + '</tbody></table></div>' +
-      '<form id="intelExpansionForm" class="cmp-form"><h4>أضف بديل توسعك الحقيقي (اختياري، يبقى على جهازك)</h4>' +
-      '<label>الاسم<input name="expName" placeholder="مثال: فرع مدينة نصر" autocomplete="off"></label>' +
+      '<form id="intelExpansionForm" class="cmp-form" novalidate><h4>أضف بديل توسعك الحقيقي (اختياري، يبقى على جهازك)</h4>' +
+      '<label class="cmp-name">الاسم<input name="expName" placeholder="مثال: فرع مدينة نصر" autocomplete="off"></label>' +
       '<label>النوع<select name="expKind"><option>فرع ثانٍ</option><option>منتج جديد</option></select></label>' +
       '<label>تكلفة فتح مرة واحدة (ج.م)<input name="expOpening" type="number" inputmode="decimal" step="any" min="0"></label>' +
       '<label>ثابت إضافي شهري (ج.م)<input name="expFixed" type="number" inputmode="decimal" step="any" min="0"></label>' +
@@ -1541,8 +1541,8 @@
       toArDigits(c.horizonDays) + ' يومًا: صافي أثناء العرض وبعده واحتمالات وتعادل طلبات (ج.م)</caption>' +
       '<thead><tr><th>البديل</th><th>صافي شهر العرض</th><th>صافي الأفق</th><th>احتمال خسارة</th><th>سعر ومدة وتعادل</th></tr></thead>' +
       '<tbody>' + rows + '</tbody></table></div>' +
-      '<form id="intelOfferForm" class="cmp-form"><h4>أضف عرضك الحقيقي (اختياري، يبقى على جهازك)</h4>' +
-      '<label>الاسم<input name="offerName" placeholder="مثال: خصم نهاية الشهر" autocomplete="off"></label>' +
+      '<form id="intelOfferForm" class="cmp-form" novalidate><h4>أضف عرضك الحقيقي (اختياري، يبقى على جهازك)</h4>' +
+      '<label class="cmp-name">الاسم<input name="offerName" placeholder="مثال: خصم نهاية الشهر" autocomplete="off"></label>' +
       '<label>النوع<select name="offerKind"><option>خصم مؤقت</option><option>تجربة سعر</option><option>عرض زمني</option></select></label>' +
       '<label><span class="cmp-label">تغير السعر ٪</span><small>سالب لخصم</small><input name="offerPriceChange" type="number" inputmode="decimal" step="any" placeholder="-١٠"></label>' +
       '<label>المدة (يوم)<input name="offerDays" type="number" inputmode="decimal" step="any" min="1" placeholder="١٤"></label>' +
@@ -1623,8 +1623,8 @@
       toArDigits(c.horizonDays) + ' يومًا: صافي أثناء العمولة وبعدها واحتمالات وتعادل طلبات (ج.م)</caption>' +
       '<thead><tr><th>القناة</th><th>صافي شهر القناة</th><th>صافي الأفق</th><th>احتمال خسارة</th><th>عمولة ومدة وتعادل</th></tr></thead>' +
       '<tbody>' + rows + '</tbody></table></div>' +
-      '<form id="intelChannelForm" class="cmp-form"><h4>أضف قناتك الحقيقية (اختياري، تبقى على جهازك)</h4>' +
-      '<label><span class="cmp-label">الاسم</span><input name="channelName" placeholder="مثال: سوق إلكتروني" autocomplete="off"></label>' +
+      '<form id="intelChannelForm" class="cmp-form" novalidate><h4>أضف قناتك الحقيقية (اختياري، تبقى على جهازك)</h4>' +
+      '<label class="cmp-name"><span class="cmp-label">الاسم</span><input name="channelName" placeholder="مثال: سوق إلكتروني" autocomplete="off"></label>' +
       '<label><span class="cmp-label">النوع</span><select name="channelKind"><option>عمولة زمنية</option><option>قناة مباشرة</option><option>سوق إلكتروني</option><option>قناة</option></select></label>' +
       '<label><span class="cmp-label">العمولة ٪</span><small>أثناء المدة</small><input name="channelCommission" type="number" inputmode="decimal" step="any" min="0" placeholder="١٠"></label>' +
       '<label><span class="cmp-label">عمولة ما بعدها ٪</span><small>بعد انتهاء المدة</small><input name="channelPostCommission" type="number" inputmode="decimal" step="any" min="0" placeholder="١٠"></label>' +
@@ -1726,8 +1726,8 @@
       '<table class="intel-table cmp-table seasonal-months-table"><caption>طلبات شهرية حتمية للسياسة الأعلى درجة: طلب موسمي وكمية شراء ومبيعات ومخزون ختامي (وحدة)</caption>' +
       '<thead><tr><th>الشهر</th><th>طلب متوقع</th><th>مخزون أول</th><th>كمية طلب</th><th>مبيعات</th><th>مخزون ختامي</th></tr></thead>' +
       '<tbody>' + monthRows + '</tbody></table></div>' +
-      '<form id="intelSeasonalStockForm" class="cmp-form"><h4>أضف سياسة مخزونك الحقيقية (اختياري، تبقى على جهازك)</h4>' +
-      '<label><span class="cmp-label">الاسم</span><input name="stockName" placeholder="مثال: شراء قبل الموسم" autocomplete="off"></label>' +
+      '<form id="intelSeasonalStockForm" class="cmp-form" novalidate><h4>أضف سياسة مخزونك الحقيقية (اختياري، تبقى على جهازك)</h4>' +
+      '<label class="cmp-name"><span class="cmp-label">الاسم</span><input name="stockName" placeholder="مثال: شراء قبل الموسم" autocomplete="off"></label>' +
       '<label><span class="cmp-label">تغطية إضافية (يوم)</span><small>بعد طلب الشهر</small><input name="stockCover" type="number" inputmode="decimal" step="any" min="0" placeholder="١٥"></label>' +
       '<label><span class="cmp-label">مستوى خدمة ٪</span><small>مخزون أمان أعلى</small><input name="stockService" type="number" inputmode="decimal" step="any" min="50" max="99" placeholder="٩٥"></label>' +
       '<div class="actions"><button class="btn btn-primary btn-small" type="submit">قارن سياستي</button>' +
@@ -1819,8 +1819,8 @@
       '<table class="intel-table cmp-table seasonal-marketing-months-table"><caption>صرف شهري حتمي للتوزيع الأعلى درجة: ميزانية وطلب موسمي وصافي (ج.م ووحدة)</caption>' +
       '<thead><tr><th>الشهر</th><th>صرف تسويق</th><th>طلب أساسي</th><th>طلب بعد التسويق</th><th>صافي الشهر</th></tr></thead>' +
       '<tbody>' + monthRows + '</tbody></table></div>' +
-      '<form id="intelSeasonalMarketingForm" class="cmp-form"><h4>أضف توزيع تسويقك الحقيقي (اختياري، يبقى على جهازك)</h4>' +
-      '<label><span class="cmp-label">الاسم</span><input name="mktName" placeholder="مثال: تركيز قبل الموسم" autocomplete="off"></label>' +
+      '<form id="intelSeasonalMarketingForm" class="cmp-form" novalidate><h4>أضف توزيع تسويقك الحقيقي (اختياري، يبقى على جهازك)</h4>' +
+      '<label class="cmp-name"><span class="cmp-label">الاسم</span><input name="mktName" placeholder="مثال: تركيز قبل الموسم" autocomplete="off"></label>' +
       '<label><span class="cmp-label">تركيز ذروة ٪</span><small>٠ متساوٍ، ١٠٠ بوزن الموسم</small><input name="mktTilt" type="number" inputmode="decimal" step="any" min="0" max="100" placeholder="٥٠"></label>' +
       '<label><span class="cmp-label">صرف قبل الذروة ٪</span><small>تقديم ميزانية الشهر التالي</small><input name="mktPre" type="number" inputmode="decimal" step="any" min="0" max="100" placeholder="٠"></label>' +
       '<div class="actions"><button class="btn btn-primary btn-small" type="submit">قارن توزيعي</button>' +
@@ -1854,8 +1854,8 @@
     lastCompetitors = E.competitorPriceCompare(proj, plan, { competitors: list });
     const c = lastCompetitors;
     const formHtml =
-      '<form id="intelCompetitorsForm" class="cmp-form"><h4>أضف سعر منافس رأيته بنفسك (يبقى على جهازك)</h4>' +
-      '<label><span class="cmp-label">اسم المنافس</span><input name="compName" placeholder="مثال: محل مجاور" autocomplete="off"></label>' +
+      '<form id="intelCompetitorsForm" class="cmp-form" novalidate><h4>أضف سعر منافس رأيته بنفسك (يبقى على جهازك)</h4>' +
+      '<label class="cmp-name"><span class="cmp-label">اسم المنافس</span><input name="compName" placeholder="مثال: محل مجاور" autocomplete="off"></label>' +
       '<label><span class="cmp-label">سعره (ج.م)</span><small>لمنتج مطابق لمنتجك</small><input name="compPrice" type="number" inputmode="decimal" step="any" min="0" placeholder="٣٥٠" required></label>' +
       '<label><span class="cmp-label">ملحوظة (اختياري)</span><small>متى وأين رأيت السعر</small><input name="compNote" placeholder="مثال: رأيته هذا الأسبوع" autocomplete="off"></label>' +
       '<div class="actions"><button class="btn btn-primary btn-small" type="submit">قارن بسعر المنافس</button>' +
@@ -2791,7 +2791,7 @@
       status.textContent = 'حدث خطأ أثناء التحليل — راجع أرقام نموذج المشروع وحاول مجددًا.';
     }
   }
-  // v85: Save/Download/Copy before any analysis used to be silent or to
+  // v86: Save/Download/Copy before any analysis used to be silent or to
   // download an empty memo. A tester gets one plain explanation and the
   // focus moves to Analyze; nothing is saved, downloaded or copied.
   function needAnalysisFirst() {
@@ -2801,7 +2801,35 @@
     const runBtn = $('#intelRunBtn'); if (runBtn) runBtn.focus();
     return true;
   }
+  // v86: إرسال نموذج بديل برقم سالب/خارج الحد كان يوقفه المتصفح بصمت
+  // (فقاعة أصلية لا تصل حالة النموذج) فيظن المجرب أن الزر لا يعمل.
+  // الحارس يسمّي الحقل والحد، ولا يحفظ شيئًا، وينقل التركيز للحقل.
+  function cmpFormGuard(ev) {
+    const form = ev.target;
+    if (!form || !form.classList || !form.classList.contains('cmp-form')) return;
+    const bad = [];
+    form.querySelectorAll('input').forEach(el => {
+      el.removeAttribute('aria-invalid');
+      const labelEl = el.closest('label');
+      const label = labelEl ? ((labelEl.querySelector('.cmp-label') || {}).textContent ||
+        (labelEl.childNodes[0] && labelEl.childNodes[0].textContent) || '').trim() : '';
+      const v = el.value === '' ? null : Number(el.value);
+      let why = null;
+      if (el.required && el.value.trim() === '') why = label + ' مطلوب';
+      else if (v != null && !Number.isFinite(v)) why = label + ' لازم يكون رقمًا';
+      else if (v != null && el.min !== '' && v < Number(el.min)) why = label + ' لا يقبل أقل من ' + el.min;
+      else if (v != null && el.max !== '' && v > Number(el.max)) why = label + ' لا يقبل أكثر من ' + el.max;
+      if (why) { el.setAttribute('aria-invalid', 'true'); bad.push({ el, why }); }
+    });
+    if (!bad.length) return;
+    ev.preventDefault(); ev.stopPropagation();
+    const st = form.querySelector('[role="status"]');
+    if (st) { st.className = 'note err'; st.textContent = 'راجع الحقل: ' + bad.map(b => b.why).join(' · ') +
+      ' — لم يُحفظ شيء، عدّل الرقم ثم اضغط الزر مرة أخرى.'; }
+    bad[0].el.focus();
+  }
   function init() {
+    document.addEventListener('submit', cmpFormGuard, true);
     const runBtn = $('#intelRunBtn'); if (!runBtn) return;
     runBtn.addEventListener('click', runIntel);
     const saveBtn = $('#intelSaveScenBtn');
@@ -2852,7 +2880,7 @@
       });
     }
     renderGuard(); renderAlerts(); renderScenarios(); renderPlan(renderAlerts()); renderGoal();
-    // v85: no auto-run on entry — status and panels stay in the honest
+    // v86: no auto-run on entry — status and panels stay in the honest
     // "no analysis yet" state until the user presses Analyze.
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();

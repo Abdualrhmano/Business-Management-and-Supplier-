@@ -37,8 +37,8 @@ check('4 رابط تذييل وأدلة نظيف بلا فواصل شاردة', 
   return 'hover سماوي بخلفية ناعمة فاتح/داكن';
 });
 check('ختم v27 وكسر كاش', () => {
-  assert.ok(html.includes('>v85<') && html.includes('إصدار v85') && html.includes('platform.css?v=v85') && html.includes('platform.js?v=v85'));
-  assert.ok(sw.includes('qarari-shell-v85'));
+  assert.ok(html.includes('>v86<') && html.includes('إصدار v86') && html.includes('platform.css?v=v86') && html.includes('platform.js?v=v86'));
+  assert.ok(sw.includes('qarari-shell-v86'));
   assert.ok(js.includes("register('sw.js'"));
   assert.ok(!html.includes('?v=v23') && !sw.includes('v23'));
   return 'v27';

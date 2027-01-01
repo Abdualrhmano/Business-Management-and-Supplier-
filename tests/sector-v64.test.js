@@ -13,14 +13,14 @@ let passed = 0;
 function check(name, fn) { fn(); passed++; console.log('✓ ' + name); }
 const byId = (c, id) => c.policies.find(x => x.id === id);
 
-check('ختم v85 وكسر كاش وعامل خدمة ولوحة خطة مخزون موسمية', () => {
+check('ختم v86 وكسر كاش وعامل خدمة ولوحة خطة مخزون موسمية', () => {
   const html = read('public/index.html'), sw = read('public/sw.js'), css = read('public/platform.css');
-  assert.ok(html.includes('>v85<') && html.includes('إصدار v85') && html.includes('محسّن v85'));
-  assert.ok(html.includes('جديد v85') && html.includes('intelSeasonalStock') &&
+  assert.ok(html.includes('>v86<') && html.includes('إصدار v86') && html.includes('محسّن v86'));
+  assert.ok(html.includes('جديد v86') && html.includes('intelSeasonalStock') &&
     html.includes('خطة مخزون موسمية باحتمالات'));
-  assert.ok(sw.includes('qarari-shell-v85'));
+  assert.ok(sw.includes('qarari-shell-v86'));
   for (const a of ['platform.css', 'platform.js', 'decision-ops.js', 'accessibility.js'])
-    assert.ok(html.includes(a + '?v=v85'), a);
+    assert.ok(html.includes(a + '?v=v86'), a);
   assert.ok(css.includes('.intel-seasonal-stock-panel') && css.includes('.seasonal-stock-table'));
 });
 

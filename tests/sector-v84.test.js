@@ -1,4 +1,4 @@
-// v85: device notes from v83 — comparison-table cells start capitalised,
+// v86: device notes from v83 — comparison-table cells start capitalised,
 // no stray guillemet in compound chains, comparison tables fit at 1024
 // with start alignment, mid-sentence fragments read correctly, and the
 // Admin storage quota uses readable units.
@@ -8,10 +8,10 @@ const read = p => fs.readFileSync(p, 'utf8');
 let passed = 0;
 function check(name, fn) { fn(); passed++; console.log('✓ ' + name); }
 
-check('v85 stamps and cache', () => {
+check('v86 stamps and cache', () => {
   const html = read('public/index.html'), sw = read('public/sw.js');
-  assert.ok(html.includes('>v85<') && html.includes('إصدار v85'));
-  assert.ok(sw.includes('qarari-shell-v85') && sw.includes('i18n-en.js?v=v85'));
+  assert.ok(html.includes('>v86<') && html.includes('إصدار v86'));
+  assert.ok(sw.includes('qarari-shell-v86') && sw.includes('i18n-en.js?v=v86'));
   assert.ok(!html.includes('v83') && !sw.includes('qarari-shell-v83'));
 });
 
@@ -74,4 +74,4 @@ check('admin storage quota in readable units', () => {
   assert.strictEqual(bytes(512), '512 B');
 });
 
-console.log('sector-v85: ' + passed + ' checks passed');
+console.log('sector-v86: ' + passed + ' checks passed');
