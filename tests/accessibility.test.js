@@ -94,8 +94,8 @@ check('رسائل خطأ سهلة وحقول صحيحة واتصال', () => {
 
 check('أهداف لمس ≥44 وختم v27 وكاش', () => {
   assert.ok(css.includes('.icon-btn{min-width:44px;min-height:44px}'), '44px');
-  assert.ok(html.includes('>v84<') && html.includes('إصدار v84') && html.includes('accessibility.js?v=v84'));
-  assert.ok(sw.includes('qarari-shell-v84') && sw.includes('accessibility.js?v=v84'), 'sw shell');
+  assert.ok(html.includes('>v85<') && html.includes('إصدار v85') && html.includes('accessibility.js?v=v85'));
+  assert.ok(sw.includes('qarari-shell-v85') && sw.includes('accessibility.js?v=v85'), 'sw shell');
   return 'v27';
 });
 

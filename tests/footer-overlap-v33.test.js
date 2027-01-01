@@ -33,12 +33,12 @@ check('3 كل روابط الفوتر موجودة ومنها حاسبة الت�
   assert.ok(footer.includes('الأرقام تقديرية على مدخلاتك'), 'disclaimer text kept');
 });
 
-check('إصدار v84 أختام وكسر كاش وعامل خدمة', () => {
-  assert.ok(html.includes('>v84<') && html.includes('إصدار v84') && html.includes('محسّن v84'));
-  assert.ok(fs.readFileSync('public/sw.js', 'utf8').includes('qarari-shell-v84'));
+check('إصدار v85 أختام وكسر كاش وعامل خدمة', () => {
+  assert.ok(html.includes('>v85<') && html.includes('إصدار v85') && html.includes('محسّن v85'));
+  assert.ok(fs.readFileSync('public/sw.js', 'utf8').includes('qarari-shell-v85'));
   assert.ok(!html.includes('?v=v32'));
   assert.ok(fs.readFileSync('public/platform.js', 'utf8').includes("register('sw.js'"));
-  assert.ok(fs.readFileSync('public/intelligence.js', 'utf8').includes('sim-engine.js?v=v84'));
+  assert.ok(fs.readFileSync('public/intelligence.js', 'utf8').includes('sim-engine.js?v=v85'));
 });
 
 console.log('footer-overlap-v39: ' + passed + '/' + passed);

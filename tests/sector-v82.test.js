@@ -1,4 +1,4 @@
-// v84: backup import must never silently destroy current data — a safety
+// v85: backup import must never silently destroy current data — a safety
 // copy is saved first and undo survives the reload; a backup with no known
 // keys is rejected instead of announced as success; unknown keys are
 // counted. Device notes: home table cells capitalised, badge reads New,
@@ -9,10 +9,10 @@ const read = p => fs.readFileSync(p, 'utf8');
 let passed = 0;
 function check(name, fn) { fn(); passed++; console.log('✓ ' + name); }
 
-check('v84 stamps and cache', () => {
+check('v85 stamps and cache', () => {
   const html = read('public/index.html'), sw = read('public/sw.js');
-  assert.ok(html.includes('>v84<') && html.includes('إصدار v84'));
-  assert.ok(sw.includes('qarari-shell-v84') && sw.includes('i18n-en.js?v=v84'));
+  assert.ok(html.includes('>v85<') && html.includes('إصدار v85'));
+  assert.ok(sw.includes('qarari-shell-v85') && sw.includes('i18n-en.js?v=v85'));
   assert.ok(!html.includes('v81') && !sw.includes('qarari-shell-v81'));
 });
 
@@ -51,7 +51,7 @@ check('device notes: capitalised cells, New badge, neutral storage placeholders'
   const i18n = read('public/i18n-en.js'), html = read('public/index.html'), js = read('public/platform.js');
   assert.ok(i18n.includes('"Hard and soft, preventing a plan'));
   assert.ok(i18n.includes('"Visible and tagged with their source'));
-  assert.ok(!html.includes('>new v84<') && html.includes('جديد v84'));
+  assert.ok(!html.includes('>new v85<') && html.includes('جديد v85'));
   assert.ok(js.includes("var sw='checking…',cachesList='checking…',estimate='checking…';"));
   assert.ok(!js.includes("cachesList='not checked.'"));
 });
@@ -63,4 +63,4 @@ check('new backup strings translated', () => {
   assert.ok(i18n.includes('you can undo afterwards'));
 });
 
-console.log('sector-v84: ' + passed + ' checks passed');
+console.log('sector-v85: ' + passed + ' checks passed');

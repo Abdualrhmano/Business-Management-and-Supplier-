@@ -13,14 +13,14 @@ let passed = 0;
 function check(name, fn) { fn(); passed++; console.log('✓ ' + name); }
 const byId = (c, id) => c.alternatives.find(x => x.id === id);
 
-check('ختم v84 وكسر كاش وعامل خدمة ولوحة عروض زمنية', () => {
+check('ختم v85 وكسر كاش وعامل خدمة ولوحة عروض زمنية', () => {
   const html = read('public/index.html'), sw = read('public/sw.js'), css = read('public/platform.css');
-  assert.ok(html.includes('>v84<') && html.includes('إصدار v84') && html.includes('محسّن v84'));
-  assert.ok(html.includes('جديد v84') && html.includes('intelTimedOffers') &&
+  assert.ok(html.includes('>v85<') && html.includes('إصدار v85') && html.includes('محسّن v85'));
+  assert.ok(html.includes('جديد v85') && html.includes('intelTimedOffers') &&
     html.includes('مقارنة أسعار/عروض زمنية باحتمالات'));
-  assert.ok(sw.includes('qarari-shell-v84'));
+  assert.ok(sw.includes('qarari-shell-v85'));
   for (const a of ['platform.css', 'platform.js', 'decision-ops.js', 'accessibility.js'])
-    assert.ok(html.includes(a + '?v=v84'), a);
+    assert.ok(html.includes(a + '?v=v85'), a);
   assert.ok(css.includes('.intel-offers-panel') && css.includes('.offer-table'));
 });
 

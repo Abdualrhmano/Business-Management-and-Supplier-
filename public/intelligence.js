@@ -283,7 +283,7 @@
       'المرونة عادة سالبة (مثل -1.2) إلا لمنتج فاخر/ندرة موثقة.');
     const blockers=issues.filter(i=>i.level==='مانع').length;
     const warnings=issues.length-blockers;
-    const score=price>0?clamp(100-blockers*35-warnings*12,0,100):null; // v84: no project = not scored, never 100/100
+    const score=price>0?clamp(100-blockers*35-warnings*12,0,100):null; // v85: no project = not scored, never 100/100
     return { issues, blockers, warnings, score,
       verdict: blockers? 'أصلح الموانع أولًا — المحاكاة على مدخلات متناقضة تعطي ثقة زائفة.'
         : warnings? 'المدخلات قابلة للمحاكاة مع تحذيرات تستحق المراجعة.'
@@ -980,7 +980,7 @@
   function ensureSim() {
     if (root.SimEngine) return Promise.resolve(true);
     return new Promise(res => {
-      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v84';
+      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v85';
       sc.onload = () => res(!!root.SimEngine); sc.onerror = () => res(false);
       document.head.appendChild(sc);
     });
@@ -2791,7 +2791,7 @@
       status.textContent = 'حدث خطأ أثناء التحليل — راجع أرقام نموذج المشروع وحاول مجددًا.';
     }
   }
-  // v84: Save/Download/Copy before any analysis used to be silent or to
+  // v85: Save/Download/Copy before any analysis used to be silent or to
   // download an empty memo. A tester gets one plain explanation and the
   // focus moves to Analyze; nothing is saved, downloaded or copied.
   function needAnalysisFirst() {
@@ -2852,7 +2852,7 @@
       });
     }
     renderGuard(); renderAlerts(); renderScenarios(); renderPlan(renderAlerts()); renderGoal();
-    // v84: no auto-run on entry — status and panels stay in the honest
+    // v85: no auto-run on entry — status and panels stay in the honest
     // "no analysis yet" state until the user presses Analyze.
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();

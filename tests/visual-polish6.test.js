@@ -23,7 +23,7 @@ check('1 زر ملف عربي مخصص بلا إنجليزي أصلي ظاهر',
   return 'ملفان عربيان + اسم بعد الاختيار';
 });
 check('2 فاصل تذييل بعد ختم الإصدار', () => {
-  assert.ok(html.includes('إصدار v84</span> <span class="footer-sep"'));
+  assert.ok(html.includes('إصدار v85</span> <span class="footer-sep"'));
   assert.ok(tail.includes('.footer-sep{margin-inline-end:10px'));
   assert.ok(tail.includes('.footer-brand .note .version-stamp{margin-inline-end:10px'));
   return 'فاصل · + هامش';
@@ -39,8 +39,8 @@ check('4 سهم اختيار أكبر وأوضح', () => {
   return '9px بدل 6px';
 });
 check('ختم v23 وكسر كاش', () => {
-  assert.ok(html.includes('>v84<') && html.includes('إصدار v84') && html.includes('platform.css?v=v84') && html.includes('platform.js?v=v84'));
-  assert.ok(sw.includes('qarari-shell-v84'));
+  assert.ok(html.includes('>v85<') && html.includes('إصدار v85') && html.includes('platform.css?v=v85') && html.includes('platform.js?v=v85'));
+  assert.ok(sw.includes('qarari-shell-v85'));
   assert.ok(js.includes("register('sw.js'"));
   assert.ok(!html.includes('v21') && !sw.includes('v21'));
   return 'v23';
