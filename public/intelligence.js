@@ -738,6 +738,47 @@
       L.push('- ' + fm.assumptions);
       L.push('- ' + fm.limits);
     }
+    if (i.capitalReserve && i.capitalReserve.valid) {
+      const cr = i.capitalReserve;
+      L.push(''); L.push('## حساسية رأس المال والاحتياطي من فعليّك الأسبوعي');
+      L.push('- ' + cr.note);
+      L.push('- رأس مالك الحالي ' + fmtExact(cr.currentBase.capital) +
+        ' ج.م واحتياطيّك المعلن ' + fmtExact(cr.currentBase.reserve) +
+        ' ج.م وخروجك الشهري قبل الإيراد ' + fmtExact(cr.currentBase.monthlyOutflow) +
+        ' ج.م عند طلب ' + fmt(cr.currentBase.expectedDemand) + ' وحدة/شهر.');
+      cr.scenarios.forEach(s2 => L.push('- ' + s2.name + ': رأس مال ' +
+        fmtExact(s2.capital) + ' ج.م واحتياطي ' + fmtExact(s2.reserve) +
+        ' ج.م ومتاح ' + fmtExact(s2.available) + ' ج.م وتغطية ' +
+        (s2.coverageMonths == null ? 'غير محسوبة' : fmtExact(s2.coverageMonths) + ' شهر التزامات') +
+        '، صافي شهري ' + fmt(s2.net) + ' ج.م (ثابت في كل السيناريوهات: رأس المال لا يغيّر الربح)' +
+        '، احتمال خسارة ' + s2.lossProbability + '%' +
+        ' ونقد سالب ' + s2.cashNegativeProbability + '%' +
+        ' (فرق عن الحالي ' + fmtSigned(s2.cashNegDeltaPoints) + ' نقطة)' +
+        '، أدنى نقد وسيط ' + fmt(s2.medianMinCash) + ' ج.م' +
+        '. ' + s2.verdict + ' مصدرها: ' + s2.source + '.'));
+      if (cr.capital.proposed != null) L.push('- رأس مال مشاهد: متوسط ' +
+        fmtExact(cr.capital.observedMean) + ' ج.م من ' + cr.capital.weeks +
+        ' أسبوعًا، ومقترح منكمش نحو مدخلاتك: ' + fmtExact(cr.capital.proposed) +
+        ' ج.م (فرق ' + fmtSigned(cr.capital.deltaPercent) + '%).');
+      if (cr.reserve.proposed != null) L.push('- احتياطي مشاهد: متوسط ' +
+        fmtExact(cr.reserve.observedMean) + ' ج.م من ' + cr.reserve.weeks +
+        ' أسبوعًا، ومقترح منكمش نحو مدخلاتك: ' + fmtExact(cr.reserve.proposed) +
+        ' ج.م' + (cr.reserve.deltaPercent == null ? ' (لا فرق نسبي عن صفر معلن)' :
+        ' (فرق ' + fmtSigned(cr.reserve.deltaPercent) + '%)') + '.');
+      L.push('- عتبات السيولة: احتياطي يغطي خروج ما قبل الإيراد ' +
+        fmtExact(cr.flip.reserveToCoverOutflow) +
+        ' ج.م فوق رأس مالك الحالي، ومتاح لاحتمال نقد سالب ١٠٪ أو أقل ' +
+        fmtExact(cr.flip.availableForCashNeg10) + ' ج.م (إضافي لازم ' +
+        fmtExact(cr.flip.extraForCashNeg10) + ' ج.م)، وتغطيتك الحالية ' +
+        (cr.flip.coverageMonthsCurrent == null ? 'غير محسوبة'
+          : fmtExact(cr.flip.coverageMonthsCurrent) + ' شهر التزامات') +
+        '، وطلب التعادل ' + fmtExact(cr.flip.breakEvenDemand) + ' وحدة/شهر.');
+      if (cr.proposal) L.push('- ' + cr.proposal.instruction);
+      if (cr.cashExplanation) L.push('- ' + cr.cashExplanation);
+      L.push('- ' + cr.criteria);
+      L.push('- ' + cr.assumptions);
+      L.push('- ' + cr.limits);
+    }
     if (i.onePager && i.onePager.valid) {
       L.push(''); L.push('## عرض ممول — صفحة واحدة');
       i.onePager.sections.forEach(sec => {
@@ -883,7 +924,7 @@
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v == null ? d : v; } catch (_) { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };
   const SCEN_KEY = 'platform-scenarios-v1';
-  let lastSummary = null, lastMeta = null, lastTornado = null, lastGrid = null, lastStress = null, lastWaterfall = null, lastPlanActual = null, lastTemplates = null, lastOnePager = null, lastChain = null, lastCompare = null, lastStaffing = null, lastExpansion = null, lastProactive = null, lastOffers = null, lastChannels = null, lastSeasonalStock = null, lastSeasonalMarketing = null, lastCompetitors = null, lastCalibration = null, lastCostReturns = null, lastFeesShipping = null, lastPackagingAd = null, lastFixedMarketing = null;
+  let lastSummary = null, lastMeta = null, lastTornado = null, lastGrid = null, lastStress = null, lastWaterfall = null, lastPlanActual = null, lastTemplates = null, lastOnePager = null, lastChain = null, lastCompare = null, lastStaffing = null, lastExpansion = null, lastProactive = null, lastOffers = null, lastChannels = null, lastSeasonalStock = null, lastSeasonalMarketing = null, lastCompetitors = null, lastCalibration = null, lastCostReturns = null, lastFeesShipping = null, lastPackagingAd = null, lastFixedMarketing = null, lastCapitalReserve = null;
   const GOAL_KEY = 'platform-goal-net-v1';
   const ALT_KEY = 'platform-alternatives-v1';
   const HIRE_KEY = 'platform-hiring-v1';
@@ -898,7 +939,7 @@
   function ensureSim() {
     if (root.SimEngine) return Promise.resolve(true);
     return new Promise(res => {
-      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v71';
+      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v72';
       sc.onload = () => res(!!root.SimEngine); sc.onerror = () => res(false);
       document.head.appendChild(sc);
     });
@@ -2361,6 +2402,101 @@
       foot;
   }
 
+  function renderCapitalReserve(E, proj, plan) {
+    const box = $('#intelCapitalReserve'); if (!box || !E.capitalReserveSensitivity) return;
+    lastCapitalReserve = E.capitalReserveSensitivity(proj, plan, { weeklyEntries: weekly() });
+    const c = lastCapitalReserve;
+    if (!c.valid) {
+      box.innerHTML = '<div class="empty-state"><b>لا حساسية بعد</b><p>' + bidiRichText(c.note) + '</p></div>';
+      return;
+    }
+    const money = n => '<bdi class="bidi-iso">' + numHtml(n) + ' ج.م</bdi>';
+    const moneyExact = n => '<bdi class="bidi-iso">' + numExactHtml(n) + ' ج.م</bdi>';
+    const cb = c.currentBase;
+    const head = '<p class="note">' + bidiRichText(c.note) + ' رأس مالك الحالي ' +
+      moneyExact(cb.capital) + ' واحتياطيّك المعلن ' + moneyExact(cb.reserve) +
+      ' وخروجك الشهري قبل الإيراد ' + moneyExact(cb.monthlyOutflow) +
+      ' عند طلب ' + numHtml(cb.expectedDemand) + ' وحدة/شهر. الربح ثابت في كل السيناريوهات — رأس المال والاحتياطي يغيّران السيولة فقط. كل سيناريو محاكاة ' +
+      numHtml(c.trials) + ' احتمالًا بنفس البذرة.</p>';
+    const foot = (c.cashExplanation ? '<p class="note"><b>تفسير النقد السالب:</b> ' + bidiRichText(c.cashExplanation) + '</p>' : '') +
+      '<p class="note"><b>معيار الاقتراح:</b> ' + bidiRichText(c.criteria) + '</p>' +
+      '<p class="note"><b>الافتراضات:</b> ' + bidiRichText(c.assumptions) + '</p>' +
+      '<p class="note"><b>الحدود:</b> ' + bidiRichText(c.limits) + '</p>';
+    const maxCashNeg = Math.max(1, ...c.scenarios.map(s => s.cashNegativeProbability || 0));
+    const rows = c.scenarios.map(s =>
+      '<tr' + (s.id === 'proposed' ? ' class="intel-winner"' : '') + '><td><b>' +
+      (s.id === 'proposed' ? '★ ' : '') + nameHtml(s.name) + '</b>' +
+      '<small>' + bidiRichText(s.verdict) + '</small>' +
+      '<small>' + bidiRichText(s.source) + '</small></td>' +
+      '<td><span class="nowrap">نقد سالب ' + arPctHtml(s.cashNegativeProbability) + '</span>' +
+      '<small><span class="nowrap">فرق عن الحالي ' + signedExactHtml(s.cashNegDeltaPoints) + ' نقطة</span></small>' +
+      '<small><span class="nowrap">خسارة ' + arPctHtml(s.lossProbability) + '</span></small>' +
+      '<span class="cmp-track" aria-hidden="true"><span class="cmp-bar cmp-neg" style="width:' +
+      Math.max(2, s.cashNegativeProbability / maxCashNeg * 100).toFixed(1) + '%"></span></span>' +
+      '</td>' +
+      '<td><span class="nowrap">رأس مال ' + moneyExact(s.capital) + '</span>' +
+      '<small><span class="nowrap">احتياطي ' + moneyExact(s.reserve) + '</span></small>' +
+      '<small><span class="nowrap">متاح ' + moneyExact(s.available) + '</span></small></td>' +
+      '<td><span class="nowrap">تغطية ' +
+      (s.coverageMonths == null ? 'غير محسوبة' : numExactHtml(s.coverageMonths) + ' شهر') + '</span>' +
+      '<small><span class="nowrap">عجز خروج ' + moneyExact(s.shortfall) + '</span></small>' +
+      '<small><span class="nowrap">صافي ' + money(s.net) + '</span></small></td>' +
+      '<td><span class="nowrap">أدنى نقد وسيط ' + money(s.medianMinCash) + '</span>' +
+      '<small><span class="nowrap">أسوأ ' + arPctHtml(5) + ' ' + money(s.worst5MinCash) + '</span></small></td></tr>').join('');
+    const dimLine = (label, dim, deltaHtml) => '<p class="note"><b>' + label +
+      ':</b> حالي ' + moneyExact(dim.current) +
+      '، أسابيع مسجلة ' + numHtml(dim.weeks) + ' من ' +
+      numHtml(c.thresholds.minWeeks) + ' لازمة' +
+      (dim.observedMean == null ? ' — لا مشاهدات بعد.'
+        : '، مشاهد متوسط ' + moneyExact(dim.observedMean) +
+          (dim.ci95 ? ' (ثقة ' + arPctHtml(95) + ' ' +
+            moneyExact(dim.ci95.low) + '–' + moneyExact(dim.ci95.high) + ')' : '') +
+          (dim.proposed == null ? ' — لا اقتراح قبل اكتمال الأسابيع.'
+            : '، ومقترح منكمش نحو مدخلاتك <b>' + moneyExact(dim.proposed) +
+              '</b>' + (deltaHtml ? ' (' + deltaHtml + ')' : '') + '.')) + '</p>';
+    const flipLine = '<p class="note"><b>عتبات السيولة:</b> احتياطي يغطي خروج ما قبل الإيراد ' +
+      moneyExact(c.flip.reserveToCoverOutflow) +
+      ' فوق رأس مالك الحالي، ومتاح لاحتمال نقد سالب ' + arPctHtml(10) +
+      ' أو أقل ' + moneyExact(c.flip.availableForCashNeg10) +
+      ' (إضافي لازم ' + moneyExact(c.flip.extraForCashNeg10) + ')' +
+      '، وتغطيتك الحالية ' +
+      (c.flip.coverageMonthsCurrent == null ? 'غير محسوبة'
+        : numExactHtml(c.flip.coverageMonthsCurrent) + ' شهر التزامات') +
+      '، وطلب التعادل ' + numExactHtml(c.flip.breakEvenDemand) + ' وحدة/شهر.</p>';
+    const weekRows = c.rows.map(r =>
+      '<tr><td>' + esc(r.week) + '</td>' +
+      '<td>' + (r.capital == null ? 'بلا رأس مال مسجل' : moneyExact(r.capital)) +
+      '<small>' + esc(r.capitalSource) + '</small></td>' +
+      '<td>' + (r.reserve == null ? 'بلا احتياطي مسجل' : moneyExact(r.reserve)) +
+      '<small>' + esc(r.reserveSource) + '</small></td></tr>').join('');
+    box.innerHTML = head +
+      (c.status === 'insufficient'
+        ? '<div class="empty-state"><b>لا معايرة مختلقة بعد</b><p>سجّل رأس مال/نقد واحتياطي الأسبوع في التسجيل الأسبوعي — ' +
+          numHtml(c.thresholds.minWeeks) +
+          ' أسابيع لكل بُعد — وسيظهر مقترح من فعليّك هنا؛ سيناريوهات الحساسية حول مدخلاتك الحالية معروضة أسفل من الآن.</p>' +
+          '<div class="actions"><a class="btn btn-primary btn-small" href="#/weekly">سجّل أسبوعك</a></div></div>'
+        : '') +
+      '<div class="intel-table-wrap" role="region" aria-label="حساسية رأس المال والاحتياطي من فعليك الأسبوعي" tabindex="0">' +
+      '<table class="intel-table cmp-table capital-reserve-table"><caption>سيولة مدخلاتك الحالية مقابل حساسية رأس مال ±٢٥٪ واحتياطي ±٢٥٪ والمقترح من أسابيعك المسجلة: نقد سالب ورأس مال واحتياطي وتغطية وأدنى نقد (ج.م)، والربح ثابت</caption>' +
+      '<thead><tr><th>السيناريو</th><th>احتمال نقد سالب</th><th>رأس مال واحتياطي</th><th>تغطية</th><th>أدنى نقد</th></tr></thead>' +
+      '<tbody>' + rows + '</tbody></table></div>' +
+      dimLine('رأس المال', c.capital,
+        c.capital.deltaPercent == null ? '' : 'فرق ' + signedPctHtml(c.capital.deltaPercent)) +
+      dimLine('الاحتياطي النقدي', c.reserve,
+        c.reserve.deltaPercent == null ? '' : 'فرق ' + signedPctHtml(c.reserve.deltaPercent)) +
+      flipLine +
+      (c.proposal
+        ? '<p class="note ok"><b>اقتراح بموافقتك فقط:</b> ' +
+          bidiRichText(c.proposal.instruction) + '</p>' : '') +
+      (c.rows.length
+        ? '<div class="intel-table-wrap" role="region" aria-label="أسابيعك المسجلة المستخدمة في حساسية رأس المال والاحتياطي" tabindex="0">' +
+          '<table class="intel-table cmp-table capital-reserve-weeks-table"><caption>أسابيعك المسجلة المستخدمة: رأس مال واحتياطي كما سجلتهما</caption>' +
+          '<thead><tr><th>الأسبوع</th><th>رأس مال/نقد متاح</th><th>احتياطي منفصل</th></tr></thead>' +
+          '<tbody>' + weekRows + '</tbody></table></div>' : '') +
+      foot;
+  }
+
+
   function renderOnePager(E, proj, plan) {
     const box = $('#intelOnePager'); if (!box || !E.funderOnePager) return;
     lastOnePager = E.funderOnePager(proj, plan, { summary: lastSummary, weeklyEntries: weekly(),
@@ -2503,6 +2639,7 @@
       renderFeesShipping(E, p, plan);
       renderPackagingAd(E, p, plan);
       renderFixedMarketing(E, p, plan);
+      renderCapitalReserve(E, p, plan);
       renderOnePager(E, p, plan);
       renderGuard(); const alerts = renderAlerts(); renderScenarios(); renderPlan(alerts); renderGoal();
       const saveBtn = $('#intelSaveScenBtn'); if (saveBtn) saveBtn.disabled = false;
@@ -2530,7 +2667,7 @@
     if (memoBtn) memoBtn.addEventListener('click', () => {
       const p = project();
       const memo = decisionMemo({ business: p.business || p.name || 'مشروعي', summary: lastSummary, meta: lastMeta,
-        tornado: lastTornado, grid: lastGrid, stress: lastStress, waterfall: lastWaterfall, planActual: lastPlanActual, templates: lastTemplates, chain: lastChain, compare: lastCompare, staffing: lastStaffing, expansion: lastExpansion, proactive: lastProactive, offers: lastOffers, channels: lastChannels, seasonalStock: lastSeasonalStock, seasonalMarketing: lastSeasonalMarketing, competitors: lastCompetitors, calibration: lastCalibration, costReturns: lastCostReturns, feesShipping: lastFeesShipping, packagingAd: lastPackagingAd, fixedMarketing: lastFixedMarketing, onePager: lastOnePager, current: { price: num(p.sellPrice || p.price) || null, marketing: num(p.marketingBudget || p.marketing) || null, fixedMonthly: num(p.fixedMonthly) || null },
+        tornado: lastTornado, grid: lastGrid, stress: lastStress, waterfall: lastWaterfall, planActual: lastPlanActual, templates: lastTemplates, chain: lastChain, compare: lastCompare, staffing: lastStaffing, expansion: lastExpansion, proactive: lastProactive, offers: lastOffers, channels: lastChannels, seasonalStock: lastSeasonalStock, seasonalMarketing: lastSeasonalMarketing, competitors: lastCompetitors, calibration: lastCalibration, costReturns: lastCostReturns, feesShipping: lastFeesShipping, packagingAd: lastPackagingAd, fixedMarketing: lastFixedMarketing, capitalReserve: lastCapitalReserve, onePager: lastOnePager, current: { price: num(p.sellPrice || p.price) || null, marketing: num(p.marketingBudget || p.marketing) || null, fixedMonthly: num(p.fixedMonthly) || null },
         guard: inputGuard(p), alerts: JSON.parse(($('#intelPlan') || {}).dataset?.alerts || '[]') });
       const blob = new Blob([memo], { type: 'text/markdown;charset=utf-8' });
       const a = document.createElement('a');
@@ -2541,7 +2678,7 @@
     const copyBtn = $('#intelMemoCopyBtn');
     if (copyBtn) copyBtn.addEventListener('click', async () => {
       const p = project();
-      const memo = decisionMemo({ business: p.business || p.name || 'مشروعي', summary: lastSummary, meta: lastMeta, tornado: lastTornado, grid: lastGrid, stress: lastStress, waterfall: lastWaterfall, planActual: lastPlanActual, templates: lastTemplates, chain: lastChain, compare: lastCompare, staffing: lastStaffing, expansion: lastExpansion, proactive: lastProactive, offers: lastOffers, channels: lastChannels, seasonalStock: lastSeasonalStock, seasonalMarketing: lastSeasonalMarketing, competitors: lastCompetitors, calibration: lastCalibration, costReturns: lastCostReturns, feesShipping: lastFeesShipping, packagingAd: lastPackagingAd, fixedMarketing: lastFixedMarketing, onePager: lastOnePager,
+      const memo = decisionMemo({ business: p.business || p.name || 'مشروعي', summary: lastSummary, meta: lastMeta, tornado: lastTornado, grid: lastGrid, stress: lastStress, waterfall: lastWaterfall, planActual: lastPlanActual, templates: lastTemplates, chain: lastChain, compare: lastCompare, staffing: lastStaffing, expansion: lastExpansion, proactive: lastProactive, offers: lastOffers, channels: lastChannels, seasonalStock: lastSeasonalStock, seasonalMarketing: lastSeasonalMarketing, competitors: lastCompetitors, calibration: lastCalibration, costReturns: lastCostReturns, feesShipping: lastFeesShipping, packagingAd: lastPackagingAd, fixedMarketing: lastFixedMarketing, capitalReserve: lastCapitalReserve, onePager: lastOnePager,
         current: { price: num(p.sellPrice || p.price) || null, marketing: num(p.marketingBudget || p.marketing) || null, fixedMonthly: num(p.fixedMonthly) || null }, alerts: [] });
       try { await navigator.clipboard.writeText(memo); $('#intelStatus').textContent = 'اتنسخت مذكرة القرار — الصقها في واتساب أو مستند.'; }
       catch (_) { $('#intelStatus').textContent = 'النسخ غير متاح هنا — استخدم زر تنزيل المذكرة.'; }

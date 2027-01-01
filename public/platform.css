@@ -2065,7 +2065,7 @@ html{scroll-padding-top:var(--sticky-offset)}
 .topbar .btn{min-height:44px;padding-block:8px}
 
 /* v69: صفر مشرقي بارز لا نقطة تعداد (عيب جهاز v68) ولوحة رسوم/شحن */
-.zero-digit{font-size:1.25em;font-weight:700;line-height:.8;vertical-align:-0.04em}
+.zero-digit{font-size:1.05em;font-weight:600;font-family:inherit;font-variant-numeric:tabular-nums;line-height:1;vertical-align:baseline}
 .intel-fees-shipping-panel{grid-column:1/-1}
 .fees-shipping-table{min-width:860px;table-layout:fixed;width:100%}.fees-shipping-table th:nth-child(1){width:28%}.fees-shipping-table th:nth-child(2){width:20%}.fees-shipping-table th:nth-child(3){width:20%}.fees-shipping-table th:nth-child(4){width:16%}.fees-shipping-table th:nth-child(5){width:16%}.fees-shipping-table td:first-child{min-width:0}
 .fees-shipping-table td{padding-inline:10px}
@@ -2087,3 +2087,12 @@ html{scroll-padding-top:var(--sticky-offset)}
 /* شريط الوجهات اللاصق: خلفية معتمة مموّهة فلا يظهر سطر المحتوى المارّ تحته
    مقصوصًا جزئيًا (قياس قبل: background شفاف تمامًا بلا backdrop) */
 .tabbar-wrap{background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);padding-block:6px;margin-bottom:2px}
+
+/* v72: لوحة رأس مال/احتياطي + صفر لاتيني مدمج بصريًا مع الأرقام المشرقية
+   (ملحوظة جهاز v71: 0 أكبر وأثقل من جيرانه؛ الآن 1.05em/600 بخط النص
+   نفسه فيبقى واضحًا لا نقطة، بلا قفزة حجم/وزن عن بقية الأرقام) */
+.intel-capital-reserve-panel{grid-column:1/-1}
+.capital-reserve-table{min-width:860px;table-layout:fixed;width:100%}.capital-reserve-table th:nth-child(1){width:28%}.capital-reserve-table th:nth-child(2){width:20%}.capital-reserve-table th:nth-child(3){width:20%}.capital-reserve-table th:nth-child(4){width:16%}.capital-reserve-table th:nth-child(5){width:16%}.capital-reserve-table td:first-child{min-width:0}
+.capital-reserve-table td{padding-inline:10px}
+.capital-reserve-table td small{margin-top:3px}
+.capital-reserve-weeks-table{min-width:760px;table-layout:fixed;width:100%}.capital-reserve-weeks-table th:nth-child(1){width:28%}.capital-reserve-weeks-table th:nth-child(2){width:36%}.capital-reserve-weeks-table th:nth-child(3){width:36%}

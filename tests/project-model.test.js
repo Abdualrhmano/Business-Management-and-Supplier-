@@ -53,9 +53,9 @@ assert.ok(cmp.best && cmp.execution.length === 4 && cmp.execution[0].horizon ===
 
 // واجهة
 const html = fs.readFileSync('public/index.html','utf8'), js = fs.readFileSync('public/platform.js','utf8');
-for (const marker of ['#/project-model','data-view="project-model"','projectModelForm','pmPipelineBtn','pmVoiBtn','platform.css?v=v71'])
+for (const marker of ['#/project-model','data-view="project-model"','projectModelForm','pmPipelineBtn','pmVoiBtn','platform.css?v=v72'])
   assert.ok(html.includes(marker), 'html ' + marker);
 for (const marker of ['TawwarProjectModel','platform-project-model','explainDecision','comparePlansDetailed','valueOfInformation'])
   assert.ok(js.includes(marker), 'js ' + marker);
-assert.ok(fs.readFileSync('public/sw.js','utf8').includes('qarari-shell-v71'), 'sw v9');
+assert.ok(fs.readFileSync('public/sw.js','utf8').includes('qarari-shell-v72'), 'sw v9');
 console.log('project-model: all passed');

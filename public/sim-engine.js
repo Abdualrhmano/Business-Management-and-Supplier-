@@ -4465,7 +4465,233 @@
   }
 
 
-  const api = { SIM_LEVELS, levelById, createStreamingStats, planBounds, currentPlan, derivePlan, planToFields, simContext, createSimJob, runSimulation, lhsPlans, seedPlans, mutatePlans, createSearchJob, runSearch, planScore, morrisSensitivity, paretoFront, expectedMonthlyNet, SHOCK_ASSUMPTIONS, SHOCK_CATALOG, normalizeProjectModel, pipeline, explainDecision, valueOfInformation, comparePlansDetailed, calibrateFromWeekly, tailCopulaComparison, minimaxRegret, realOptions, sobolIndices, advancedProbability, decisionGrid, stressScenarios, contributionWaterfall, planVsActual, sectorTemplates, funderOnePager, decisionChain, supplierChannelCompare, staffingCapacity, expansionCompare, proactiveAlerts, timedOfferCompare, timedChannelCompare, seasonalInventoryPlan, seasonalMarketingPlan, competitorPriceCompare, elasticityCalibration, costReturnsSensitivity, feesShippingSensitivity, packagingAdSensitivity, fixedMarketingSensitivity, ALERT_THRESHOLDS, createUniformSampler, CAUSE_DEFS, REGRET_SCENARIOS };
+  // ===== حساسية رأس المال والاحتياطي من الفعلي الأسبوعي بحدود صدق (v72) =====
+  // من أسابيعك المسجلة فقط: رأس مال/نقد متاح واحتياطي نقدي منفصل
+  // منكمشان نحو مدخلاتك، وسيناريوهات حساسية معلنة (رأس مال ±٢٥٪
+  // واحتياطي ±٢٥٪، وعند صفر معلن خطوة شهر التزامات معلنة بدل نسبة
+  // من صفر). رأس المال والاحتياطي لا يغيّران ربحك الشهري في النموذج —
+  // يغيّران السيولة: احتمال نقد سالب وتغطية الالتزامات وأدنى نقد.
+  // اقتراح بموافقتك فقط — لا تطبيق تلقائي ولا معايرة مختلقة.
+  function capitalReserveSensitivity(project, planInput, opts) {
+    const o = opts || {};
+    const p = Core.normalizeProject(project);
+    const plan = planInput || currentPlan(p);
+    const d = derivePlan(p, plan);
+    const finite = (v, fb) => Number.isFinite(Number(v)) && v !== '' && v != null ? Number(v) : fb;
+    if (!(d.sellPrice > 0) || !(d.expectedDemand > 0) || d.profitUnit == null) {
+      return { valid: false, status: 'invalid', weeks: 0, rows: [], proposal: null,
+        applied: false, requiresApproval: true,
+        note: 'لا حساسية بعد: تحتاج سعر بيع وطلبًا شهريًا وربح وحدة قابلًا للحساب من نموذج مشروعك أولًا.' };
+    }
+    const MIN_WEEKS = 4, K = 4; // حد ووزن أولي معلنان
+    const raw = Array.isArray(o.weeklyEntries) ? o.weeklyEntries : [];
+    const rows = [];
+    let rejectedCount = 0;
+    const given = v => v != null && v !== '' && Number.isFinite(Number(v)) && Number(v) >= 0;
+    for (const e of raw.slice(-52)) {
+      if (!e || typeof e !== 'object') { rejectedCount++; continue; }
+      let capital = null, capitalSource = 'بلا رأس مال مسجل';
+      if (given(e.capitalActual)) {
+        capital = clamp(Number(e.capitalActual), 0, 1e9);
+        capitalSource = 'رأس مال/نقد متاح سجلته';
+      } else if (given(e.cash) && Number(e.cash) > 0) {
+        capital = clamp(Number(e.cash), 0, 1e9);
+        capitalSource = 'نقد آخر الأسبوع سجلته';
+      }
+      let reserve = null, reserveSource = 'بلا احتياطي مسجل';
+      if (given(e.reserveActual)) {
+        reserve = clamp(Number(e.reserveActual), 0, 1e9);
+        reserveSource = 'احتياطي نقدي منفصل سجلته';
+      }
+      if (capital == null && reserve == null) { rejectedCount++; continue; }
+      rows.push({ week: String(e.week || ('أسبوع ' + (rows.length + 1))).slice(0, 60),
+        capital: capital == null ? null : r2(capital), capitalSource,
+        reserve: reserve == null ? null : r2(reserve), reserveSource });
+    }
+    const stats = arr => {
+      const n = arr.length;
+      if (!n) return { n: 0, mean: null, sd: null };
+      const mean = arr.reduce((a, x) => a + x, 0) / n;
+      const sd = n > 1 ? Math.sqrt(arr.reduce((a, x) => a + (x - mean) ** 2, 0) / (n - 1)) : null;
+      return { n, mean, sd };
+    };
+    const dim = (current, obs) => {
+      const st = stats(obs);
+      const ready = st.n >= MIN_WEEKS;
+      const proposed = ready ? r2(clamp((K * current + st.n * st.mean) / (K + st.n), 0, 1e9)) : null;
+      return { ready, weeks: st.n, current: r2(current),
+        observedMean: st.mean == null ? null : r2(st.mean),
+        observedSd: st.sd == null ? null : r2(st.sd),
+        ci95: ready && st.sd != null
+          ? { low: r2(clamp(st.mean - 1.96 * st.sd / Math.sqrt(st.n), 0, 1e9)),
+              high: r2(clamp(st.mean + 1.96 * st.sd / Math.sqrt(st.n), 0, 1e9)) } : null,
+        proposed,
+        deltaPercent: proposed == null || !(current > 0) ? null
+          : r2((proposed / current - 1) * 100) };
+    };
+    const currentCapital = Math.max(0, p.capital);
+    // لا حقل احتياطي في نموذج المشروع: الحالي صفر معلن ما لم يُمرَّر صراحة
+    const currentReserve = Math.max(0, finite(o.currentReserve, finite(p.reserve, 0)));
+    const capitalDim = dim(currentCapital,
+      rows.filter(r => r.capital != null).map(r => r.capital));
+    const reserveDim = dim(currentReserve,
+      rows.filter(r => r.reserve != null).map(r => r.reserve));
+    const readyCount = [capitalDim, reserveDim].filter(x => x.ready).length;
+    const status = readyCount === 2 ? 'full' : readyCount > 0 ? 'partial' : 'insufficient';
+    const trials = clamp(Math.round(finite(o.trials, 8000) / 2) * 2, 100, 50000);
+    const seed = Math.round(finite(o.seed, 72072));
+    const cv = clamp(finite(o.demandCv, 0.3), 0.05, 1);
+    const capacity = p.capacity > 0 ? p.capacity : Infinity;
+    const holding = d.stockTarget * p.productCost * p.holdingRatePercent / 100 / 12;
+    const outflow = d.marketingBudget + p.fixedMonthly + holding;
+    const net = expectedMonthlyNet(p, plan);
+    // توزيع صافي واحد بنفس البذرة لكل السيناريوهات: رأس المال والاحتياطي
+    // لا يحرّكان الربح، فيُقاس أثرهما على السيولة وحدها بلا ضجيج مقارنة
+    const rng = Core.seededRng(seed);
+    const sigma = Math.sqrt(Math.log(1 + cv * cv));
+    const nets = new Float64Array(trials);
+    for (let t = 0; t < trials; t += 2) {
+      let u = 0, v = 0;
+      while (u === 0) u = rng();
+      while (v === 0) v = rng();
+      const z = Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+      for (const sign of [1, -1]) {
+        const noise = Math.exp(sign * sigma * z - sigma * sigma / 2);
+        const simSales = Math.min(d.expectedDemand * noise, capacity);
+        nets[t + (sign > 0 ? 0 : 1)] = simSales * d.profitUnit - outflow;
+      }
+    }
+    const sorted = [...nets].sort((a, b) => a - b);
+    const expectedNet = r2(nets.reduce((a, x) => a + x, 0) / trials);
+    const medianNet = r2(sorted[Math.floor(trials / 2)]);
+    const worst5Net = r2(sorted[Math.min(trials - 1, Math.floor(trials * 0.05))]);
+    const lossProbability = r2(nets.filter(x => x < 0).length / trials * 100);
+    const scenario = (id, name, capital, reserve, source) => {
+      const available = capital + reserve;
+      let cashNeg = 0;
+      const minCash = new Float64Array(trials);
+      for (let t = 0; t < trials; t++) {
+        const mc = Math.min(available - outflow, available + nets[t]);
+        minCash[t] = mc;
+        if (mc < 0) cashNeg++;
+      }
+      const sortedMin = [...minCash].sort((a, b) => a - b);
+      return { id, name, capital: r2(capital), reserve: r2(reserve),
+        available: r2(available),
+        coverageMonths: outflow > 0 ? r2(available / outflow) : null,
+        shortfall: r2(Math.max(0, outflow - available)),
+        net, expectedNet, medianNet, worst5Net, lossProbability,
+        cashNegativeProbability: r2(cashNeg / trials * 100),
+        medianMinCash: r2(sortedMin[Math.floor(trials / 2)]),
+        worst5MinCash: r2(sortedMin[Math.min(trials - 1, Math.floor(trials * 0.05))]),
+        source, verdict: '' };
+    };
+    // خطوة حساسية معلنة: ٢٥٪ من القيمة، وعند صفر معلن شهر التزامات
+    // (تسويق + ثابت + احتفاظ) بدل نسبة من صفر لا تحرّك شيئًا
+    const step = base => base > 0 ? base * 0.25 : outflow;
+    const capName = dir => currentCapital > 0
+      ? 'رأس مال ' + dir + ' ٢٥٪' : 'رأس مال ' + dir + ' شهر التزامات';
+    const resName = dir => currentReserve > 0
+      ? 'احتياطي ' + dir + ' ٢٥٪' : 'احتياطي ' + dir + ' شهر التزامات';
+    const scenarios = [
+      scenario('current', 'مدخلاتك الحالية', currentCapital, currentReserve,
+        'رأس مال نموذج مشروعك واحتياطي معلن صفر ما لم تسجّل غيره'),
+      scenario('capital-down', capName('أقل'),
+        Math.max(0, currentCapital - step(currentCapital)), currentReserve,
+        'سيناريو حساسية معلن لا توقع سحب أو خسارة رأس مال'),
+      scenario('capital-up', capName('أعلى'),
+        currentCapital + step(currentCapital), currentReserve,
+        'سيناريو حساسية معلن لا وعد تمويل أو إيداع'),
+      scenario('reserve-down', resName('أقل'), currentCapital,
+        Math.max(0, currentReserve - step(currentReserve)),
+        'سيناريو حساسية معلن لا نصيحة بإنفاق الاحتياطي'),
+      scenario('reserve-up', resName('أعلى'), currentCapital,
+        currentReserve + step(currentReserve),
+        'سيناريو حساسية معلن — احتياطي منفصل لا يُنفق في التشغيل المعتاد'),
+    ];
+    if (status !== 'insufficient') {
+      scenarios.push(scenario('proposed', 'مقترح من فعليّك الأسبوعي',
+        capitalDim.ready ? capitalDim.proposed : currentCapital,
+        reserveDim.ready ? reserveDim.proposed : currentReserve,
+        'من أسابيعك المسجلة منكمشًا نحو مدخلاتك — اقتراح بموافقتك فقط'));
+    }
+    const current = scenarios[0];
+    for (const s of scenarios) {
+      s.deltaVsCurrent = r2(s.net - current.net);
+      s.cashNegDeltaPoints = r2(s.cashNegativeProbability -
+        current.cashNegativeProbability);
+      if (!s.verdict) s.verdict = s.id === 'current'
+        ? 'خط أساسك الحالي: الربح نفسه في كل السيناريوهات، والفرق سيولة فقط.'
+        : s.cashNegDeltaPoints < -0.01
+          ? 'سيولة أأمن داخل افتراضاتك: احتمال نقد سالب أقل، بلا أي زيادة ربح مختلقة.'
+          : s.cashNegDeltaPoints > 0.01
+            ? 'سيولة أخطر داخل افتراضاتك: احتمال نقد سالب أعلى رغم ثبات الربح.'
+            : 'لا فرق سيولة يذكر عن الحالي داخل افتراضاتك عند هذا المستوى.';
+    }
+    // عتبات سيولة من نفس التوزيع: متاح يغطي خروج ما قبل الإيراد،
+    // ومتاح يبقي احتمال نقد سالب عند ١٠٪ أو أقل
+    const p10Net = sorted[Math.min(trials - 1, Math.floor(trials * 0.10))];
+    const availableForCashNeg10 = r2(Math.max(outflow, -p10Net, 0));
+    const flip = {
+      monthlyOutflow: r2(outflow),
+      reserveToCoverOutflow: r2(Math.max(0, outflow - currentCapital)),
+      availableForCashNeg10,
+      extraForCashNeg10: r2(Math.max(0,
+        availableForCashNeg10 - currentCapital - currentReserve)),
+      coverageMonthsCurrent: outflow > 0
+        ? r2((currentCapital + currentReserve) / outflow) : null,
+      breakEvenDemand: d.profitUnit > 0 ? r2(outflow / d.profitUnit) : null,
+    };
+    const proposal = status === 'insufficient' ? null : {
+      capital: capitalDim.ready ? capitalDim.proposed : null,
+      reserve: reserveDim.ready ? reserveDim.proposed : null,
+      requiresApproval: true, applied: false,
+      instruction: 'اقتراح فقط بموافقتك: راجعه ثم عدّل ' +
+        [capitalDim.ready ? 'رأس مالك في نموذج المشروع' : null,
+         reserveDim.ready ? 'احتياطيّك النقدي المنفصل' : null].filter(Boolean).join(' و') +
+        ' بنفسك إن اقتنعت — لم نطبّق شيئًا على مدخلاتك.',
+    };
+    const cashExplanation = currentCapital + currentReserve <= 0
+      ? 'احتمال نقد سالب ١٠٠٪ هنا لأن رأس مالك واحتياطيّك المعلنين صفر والتسويق والثابت يخرجان قبل إيراد الشهر في النموذج — ليس حكم خسارة، وأدخل رأس مال حقيقيًا لقراءة سيولة أصدق.'
+      : null;
+    return { valid: true, status, weeks: rows.length, rejectedCount, rows,
+      trials, seed,
+      thresholds: { minWeeks: MIN_WEEKS, priorWeightWeeks: K },
+      currentBase: { sellPrice: r2(d.sellPrice), expectedDemand: r2(d.expectedDemand),
+        profitUnit: d.profitUnit, capital: r2(currentCapital),
+        reserve: r2(currentReserve), monthlyOutflow: r2(outflow),
+        fixedMonthly: r2(p.fixedMonthly), marketingBudget: r2(d.marketingBudget) },
+      capital: capitalDim, reserve: reserveDim,
+      scenarios, current, flip, proposal,
+      applied: false, requiresApproval: true, cashExplanation,
+      criteria: 'المقترح متوسط موزون معلن لكل بُعد وحده: مدخلاتك الحالية بوزن ٤ أسابيع تمتزج بمتوسط مشاهداتك، ' +
+        'وسيناريوهات الحساسية رأس مال ±٢٥٪ واحتياطي ±٢٥٪ حول الحالي (وعند صفر معلن خطوة شهر التزامات معلنة بدل نسبة من صفر)، ' +
+        'وتوزيع صافي واحد يُحاكى ' + trials + ' احتمالًا بنفس البذرة وتذبذب طلب معلن ' +
+        r2(cv * 100) + '٪ لكل السيناريوهات، فالفرق بينها سيولة فقط بلا ضجيج مقارنة، ' +
+        'وعتبة متاح لاحتمال نقد سالب ١٠٪ من نفس التوزيع.',
+      assumptions: 'من أسابيعك المسجلة فقط على جهازك — لا بيانات سوق خارجية. رأس المال كما سجلته أو نقد آخر الأسبوع، ' +
+        'والاحتياطي كما سجلته منفصلًا فقط بلا استنتاج. لا اقتراح لأي بُعد قبل ٤ أسابيع مسجلة فيه، ' +
+        'والبُعد غير الجاهز يبقى على مدخلاتك الحالية في سيناريو المقترح. رأس المال والاحتياطي لا يغيّران ربحك الشهري في النموذج — ' +
+        'يغيّران احتمال النقد السالب وتغطية الالتزامات وأدنى نقد.' +
+        (cashExplanation ? ' ' + cashExplanation : ''),
+      limits: 'اقتراح إرشادي بموافقتك فقط ولا يُطبَّق تلقائيًا؛ نقد أسبوع قد يشمل مبيعات لم تُحصَّل أو التزامات لم تُدفع، ' +
+        'واحتياطي مسجل قد يكون مخصصًا لغرض آخر، فالمشاهد ارتباط بأسابيعك لا حقيقة ثابتة — راجع الأسابيع الشاذة قبل اعتماد المقترح.',
+      note: status === 'insufficient'
+        ? 'لا معايرة مختلقة بعد: أسابيع برأس مال مسجل ' + capitalDim.weeks +
+          ' وباحتياطي مسجل ' + reserveDim.weeks + ' من ٤ لازمة لكل بُعد — ' +
+          'سجّل رأس مال/نقد واحتياطي الأسبوع في التسجيل الأسبوعي وسيظهر المقترح هنا، ' +
+          'وسيناريوهات الحساسية حول الحالي معروضة من الآن.'
+        : status === 'partial'
+          ? 'بُعد واحد قابل للمعايرة من فعليّك والآخر لا بعد: رأس مال ' +
+            capitalDim.weeks + ' أسبوعًا واحتياطي ' + reserveDim.weeks +
+            ' أسبوعًا من ٤ لازمة لكل بُعد.'
+          : 'معايرة كاملة من فعليّك: رأس مال ' + capitalDim.weeks +
+            ' أسبوعًا واحتياطي ' + reserveDim.weeks +
+            ' أسبوعًا، بموافقتك فقط وبلا تطبيق تلقائي.' };
+  }
+
+
+  const api = { SIM_LEVELS, levelById, createStreamingStats, planBounds, currentPlan, derivePlan, planToFields, simContext, createSimJob, runSimulation, lhsPlans, seedPlans, mutatePlans, createSearchJob, runSearch, planScore, morrisSensitivity, paretoFront, expectedMonthlyNet, SHOCK_ASSUMPTIONS, SHOCK_CATALOG, normalizeProjectModel, pipeline, explainDecision, valueOfInformation, comparePlansDetailed, calibrateFromWeekly, tailCopulaComparison, minimaxRegret, realOptions, sobolIndices, advancedProbability, decisionGrid, stressScenarios, contributionWaterfall, planVsActual, sectorTemplates, funderOnePager, decisionChain, supplierChannelCompare, staffingCapacity, expansionCompare, proactiveAlerts, timedOfferCompare, timedChannelCompare, seasonalInventoryPlan, seasonalMarketingPlan, competitorPriceCompare, elasticityCalibration, costReturnsSensitivity, feesShippingSensitivity, packagingAdSensitivity, fixedMarketingSensitivity, capitalReserveSensitivity, ALERT_THRESHOLDS, createUniformSampler, CAUSE_DEFS, REGRET_SCENARIOS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.SimEngine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

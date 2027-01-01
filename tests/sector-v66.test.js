@@ -15,14 +15,14 @@ let passed = 0;
 function check(name, fn) { fn(); passed++; console.log('✓ ' + name); }
 const byId = (c, id) => c.alternatives.find(x => x.id === id);
 
-check('ختم v71 وكسر كاش وعامل خدمة ولوحة أسعار منافسين', () => {
+check('ختم v72 وكسر كاش وعامل خدمة ولوحة أسعار منافسين', () => {
   const html = read('public/index.html'), sw = read('public/sw.js'), css = read('public/platform.css');
-  assert.ok(html.includes('>v71<') && html.includes('إصدار v71') && html.includes('محسّن v71'));
-  assert.ok(html.includes('جديد v71') && html.includes('intelCompetitors') &&
+  assert.ok(html.includes('>v72<') && html.includes('إصدار v72') && html.includes('محسّن v72'));
+  assert.ok(html.includes('جديد v72') && html.includes('intelCompetitors') &&
     html.includes('أسعار منافسين تدخلها باحتمالات'));
-  assert.ok(sw.includes('qarari-shell-v71'));
+  assert.ok(sw.includes('qarari-shell-v72'));
   for (const a of ['platform.css', 'platform.js', 'decision-ops.js', 'accessibility.js'])
-    assert.ok(html.includes(a + '?v=v71'), a);
+    assert.ok(html.includes(a + '?v=v72'), a);
   assert.ok(css.includes('.intel-competitors-panel') && css.includes('.competitor-table'));
 });
 

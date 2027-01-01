@@ -17,17 +17,17 @@ const weeks = fees.map((f, i) => ({ week: 'أسبوع ' + (i + 1), orders: 70,
 let passed = 0;
 function check(name, fn) { fn(); passed++; console.log('✓ ' + name); }
 
-check('ختم v71 وكسر كاش وعامل خدمة ولوحة حساسية', () => {
+check('ختم v72 وكسر كاش وعامل خدمة ولوحة حساسية', () => {
   const html = read('public/index.html'), sw = read('public/sw.js'),
     css = read('public/platform.css');
-  assert.ok(html.includes('>v71<') && html.includes('إصدار v71') && html.includes('محسّن v71'));
-  assert.ok(html.includes('جديد v71') && html.includes('intelFeesShipping') &&
+  assert.ok(html.includes('>v72<') && html.includes('إصدار v72') && html.includes('محسّن v72'));
+  assert.ok(html.includes('جديد v72') && html.includes('intelFeesShipping') &&
     html.includes('حساسية الرسوم والشحن من فعليّك الأسبوعي'));
   assert.ok(html.includes('name="feePercent"') && html.includes('name="feeFixed"') &&
     html.includes('name="shippingPerUnit"'));
-  assert.ok(sw.includes('qarari-shell-v71'));
+  assert.ok(sw.includes('qarari-shell-v72'));
   for (const a of ['platform.css', 'platform.js', 'decision-ops.js', 'accessibility.js'])
-    assert.ok(html.includes(a + '?v=v71'), a);
+    assert.ok(html.includes(a + '?v=v72'), a);
   assert.ok(css.includes('.intel-fees-shipping-panel') && css.includes('.fees-shipping-table'));
 });
 
@@ -160,7 +160,7 @@ check('شاذات بلا NaN/Infinity ومدخلات غير صالحة', () => {
 
 check('عيب جهاز v68: صفر مشرقي بارز لا نقطة تعداد', () => {
   const css = read('public/platform.css'), intel = read('public/intelligence.js');
-  assert.ok(css.includes('.zero-digit{font-size:1.25em;font-weight:700'));
+  assert.ok(css.includes('.zero-digit{font-size:1.05em;font-weight:600;font-family:inherit')); // v72: مدمج بصريًا بلا فقد وضوح
   assert.ok(intel.includes('zeroWrap') && intel.includes('class="zero-digit"'));
   // الصفر وحده يُلفّ، والأرقام الأكبر لا تُمس
   assert.ok(intel.includes("t === '٠' ? '<span class=\"zero-digit\">0</span>' : t"));
