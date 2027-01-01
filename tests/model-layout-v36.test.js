@@ -51,13 +51,13 @@ check('تلميح المفتاح الاختياري قصير كامل غير م�
 });
 
 check('أختام v39 وكسر كاش وعامل خدمة', () => {
-  assert.ok(html.includes('>v50<') && html.includes('إصدار v50') && html.includes('مصلّح v50') && html.includes('محسّن v50'));
+  assert.ok(html.includes('>v51<') && html.includes('إصدار v51') && html.includes('مصلّح v51') && html.includes('محسّن v51'));
   assert.ok(!html.includes('v35'), 'لا ختم قديم في الصفحة');
   for (const a of ['platform.css', 'platform.js', 'platform-core.js',  'accessibility.js', 'ai-config.js', 'decision-ops.js']) {
-    assert.ok(html.includes(a + '?v=v50'), a);
+    assert.ok(html.includes(a + '?v=v51'), a);
   }
-  assert.ok(sw.includes('tawwar-shell-v50') && sw.includes('platform.css?v=v50'));
-  assert.ok(platformJs.includes("register('sw.js?v=v50'"));
+  assert.ok(sw.includes('qarari-shell-v51') && sw.includes('platform.css?v=v51'));
+  assert.ok(platformJs.includes("register('sw.js?v=v51'"));
 });
 
 console.log('model-layout-v39: ' + passed + '/' + passed);

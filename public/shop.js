@@ -645,7 +645,7 @@ $('#aiRun').addEventListener('click', async () => {
       for (const model of PlatformCore.openrouterModelChain(settings.openrouterModel)) {
         const res = await fetch(req.url, { method: 'POST', signal: controller.signal,
           headers: { 'Authorization': `Bearer ${key}`, 'Content-Type': 'application/json',
-            'HTTP-Referer': location.href, 'X-Title': 'Tawwar Shoghlak Shop' },
+            'HTTP-Referer': location.href, 'X-Title': 'Qarari Shop' },
           body: JSON.stringify({ ...req.body, model }) });
         const data = await res.json().catch(() => ({}));
         if (res.ok) { text = data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content; break; }

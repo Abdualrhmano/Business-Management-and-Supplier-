@@ -1,4 +1,4 @@
-// v50: حالات حدّية — مسودات الحقول تبقى بعد التحديث، لا قيمة سالبة صامتة، حالة صادقة
+// v51: حالات حدّية — مسودات الحقول تبقى بعد التحديث، لا قيمة سالبة صامتة، حالة صادقة
 const assert = require('assert');
 const fs = require('fs');
 const read = p => fs.readFileSync(p, 'utf8');
@@ -6,11 +6,11 @@ const html = read('public/index.html'), js = read('public/platform.js'), core = 
 let passed = 0;
 function check(name, fn) { fn(); passed++; console.log('✓ ' + name); }
 
-check('ختم v50 وكسر كاش وعامل خدمة', () => {
-  assert.ok(html.includes('>v50<') && html.includes('إصدار v50') && html.includes('محسّن v50'));
+check('ختم v51 وكسر كاش وعامل خدمة', () => {
+  assert.ok(html.includes('>v51<') && html.includes('إصدار v51') && html.includes('محسّن v51'));
   for (const a of ['platform.css', 'ai-config.js', 'platform-core.js', 'platform.js', 'decision-ops.js', 'accessibility.js'])
-    assert.ok(html.includes(a + '?v=v50'), a);
-  assert.ok(sw.includes('tawwar-shell-v50'));
+    assert.ok(html.includes(a + '?v=v51'), a);
+  assert.ok(sw.includes('qarari-shell-v51'));
 });
 
 check('مسودات الحقول محفوظة ومستعادة، بلا مفاتيح أو أسرار', () => {
@@ -44,4 +44,4 @@ check('حالة التسعير صادقة عند إدخال غير صالح', ()
   assert.ok(js.includes('راجع الأرقام: لا قيم سالبة'), 'رسالة خطأ واضحة');
 });
 
-console.log('improve-v50: ' + passed + '/' + passed);
+console.log('improve-v51: ' + passed + '/' + passed);

@@ -168,7 +168,7 @@
         let resp;
         try {
           resp = await fetchWithTimeout('https://openrouter.ai/api/v1/chat/completions',
-            { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + localKey, 'HTTP-Referer': location.href, 'X-Title': 'Tawwar Shoghlak' },
+            { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + localKey, 'HTTP-Referer': location.href, 'X-Title': 'Qarari' },
               body: JSON.stringify({ ...body, model }) }, o.timeoutMs || 60000, o.signal);
         } catch (e) { throw new Error(PlatformCore.modelErrorHint(e, 'https://openrouter.ai', location.protocol)); }
         if (resp.ok) return PlatformCore.parseOpenRouterResponse(await resp.json());
@@ -445,6 +445,7 @@
     lastCalc = c; lastInputs = inputs;
     const box = $('#calcResult');
     if (!c) { box.innerHTML = '<p class="loss-line">دخّل أرقامًا صحيحة: سعر بيع وتكاليف أكبر من صفر، ونسبة رسوم + مرتجعات أقل من 100%.</p>'; const st = $('#calcStatus'); if (st) { st.className = 'note'; st.textContent = 'راجع الأرقام: لا قيم سالبة، وسعر بيع أكبر من صفر، ورسوم + مرتجعات أقل من 100%.'; } return; }
+    const stOk = $('#calcStatus'); if (stOk && stOk.textContent.startsWith('راجع الأرقام')) { stOk.className = 'note ok'; stOk.textContent = 'اتحسبت بالأرقام اللي دخلتها.'; }
     const rows = c.scenarios.map((sc, i) => `<tr${i === 1 ? ' class="current"' : ''}><td>${['سعر التعادل', 'سعرك الحالي', 'سعرك +15%'][i]}</td><td>${fmt(sc.price)}</td><td>${fmt(sc.profit)}</td><td>${sc.marginPercent}%</td></tr>`).join('');
     const meterPct = Math.max(0, Math.min(100, c.marginPercent));
     box.innerHTML =
@@ -511,7 +512,7 @@
     g.fillText('سعري: ' + fmt(lastInputs.sellPrice) + ' · ربح البيعة: ' + fmt(c.profit), 540, 590);
     g.fillText('الهامش: ' + c.marginPercent + '%', 540, 680);
     g.font = '40px system-ui, Tahoma, sans-serif'; g.fillStyle = '#a7b3d1';
-    g.fillText((profile.business || 'طوّر شغلك') + ' — طوّر شغلك', 540, 960);
+    g.fillText((profile.business || 'قراري') + ' — قراري', 540, 960);
     const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
     const file = new File([blob], 'بطاقة-تسعير.png', { type: 'image/png' });
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
@@ -855,7 +856,7 @@
     function ensureSim() {
       if (simReady) return Promise.resolve(true);
       if (!simLoading) simLoading = new Promise(resolve => {
-        const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v50';
+        const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v51';
         sc.onload = () => { simReady = typeof SimEngine !== 'undefined'; resolve(simReady); };
         sc.onerror = () => { simLoading = null; resolve(false); };
         document.head.appendChild(sc);
@@ -1030,7 +1031,7 @@
         }
       };
       try {
-        if (!worker) worker = new Worker('sim-worker.js?v=v50');
+        if (!worker) worker = new Worker('sim-worker.js?v=v51');
         worker.onmessage = e => {
           const msg = e.data || {};
           if (msg.type === 'progress') onProgress(msg);
@@ -1287,7 +1288,7 @@
     if (window.TawwarTabbarScroll) window.TawwarTabbarScroll();
     const bar = $('#viewBar');
     if (bar) { bar.hidden = r.view === 'home'; $('#viewTitle').textContent = r.title || ''; }
-    document.title = (r.view === 'home' ? 'طوّر شغلك — كل أداة في وجهتها' : r.title + ' — طوّر شغلك');
+    document.title = (r.view === 'home' ? 'قراري — كل أداة في وجهتها' : r.title + ' — قراري');
     if (r.reportSection != null) {
       setTimeout(() => {
         const btns = document.querySelectorAll('#reportNav button');
@@ -1795,7 +1796,7 @@
         if(!hadController || sessionStorage.getItem('tawwar-sw-reloaded')) return;
         sessionStorage.setItem('tawwar-sw-reloaded','1'); location.reload();
       });
-      navigator.serviceWorker.register('sw.js?v=v50',{updateViaCache:'none'}).then(reg=>{
+      navigator.serviceWorker.register('sw.js?v=v51',{updateViaCache:'none'}).then(reg=>{
         reg.update().catch(()=>{});
         reg.addEventListener('updatefound',()=>{ const sw=reg.installing; if(!sw) return;
           sw.addEventListener('statechange',()=>{ if(sw.state==='installed' && navigator.serviceWorker.controller){
@@ -2076,7 +2077,7 @@
     const cover=$('#reportPrintCover'), toc=$('#reportPrintToc');
     if(cover&&d){
       const when=new Date().toLocaleDateString('ar-EG-u-nu-latn',{year:'numeric',month:'long',day:'numeric'});
-      cover.innerHTML='<div class="print-brand">طوّر شغلك</div><h2>تقرير مشروع<br>'+esc(d.project.business||'نشاطي')+'</h2>'
+      cover.innerHTML='<div class="print-brand">قراري</div><h2>تقرير مشروع<br>'+esc(d.project.business||'نشاطي')+'</h2>'
         +'<p>'+esc([d.project.industry,d.project.city,d.project.country].filter(Boolean).join(' · '))+'</p>'
         +'<p>درجة الجاهزية '+esc(d.readiness)+'/100 — '+esc(d.readinessLabel)+'</p><p>'+esc(when)+'</p>'
         +'<p>أرقام محسوبة بالكود من بياناتك وافتراضات معلنة داخل التقرير.</p>';
@@ -2230,14 +2231,14 @@
   function loadScriptOnce(src){ if(!lazyLibs[src])lazyLibs[src]=new Promise((res,rej)=>{
     const sc=document.createElement('script'); sc.src=src; sc.onload=()=>res(true); sc.onerror=()=>rej(new Error('تعذر تحميل مكتبة القراءة — تحتاج اتصالًا أول مرة فقط، أو الصق النص/CSV بدلًا من ذلك')); document.head.appendChild(sc); }); return lazyLibs[src]; }
   async function xlsxToCsvText(file){
-    await loadScriptOnce('vendor/xlsx.full.min.js?v=v50');
+    await loadScriptOnce('vendor/xlsx.full.min.js?v=v51');
     const wb=XLSX.read(await file.arrayBuffer(),{type:'array'});
     const ws=wb.Sheets[wb.SheetNames[0]];
     return XLSX.utils.sheet_to_csv(ws);
   }
   async function pdfToText(file){
-    await loadScriptOnce('vendor/pdf.min.js?v=v50');
-    pdfjsLib.GlobalWorkerOptions.workerSrc='vendor/pdf.worker.min.js?v=v50';
+    await loadScriptOnce('vendor/pdf.min.js?v=v51');
+    pdfjsLib.GlobalWorkerOptions.workerSrc='vendor/pdf.worker.min.js?v=v51';
     const doc=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;
     let out='';
     for(let i=1;i<=Math.min(doc.numPages,10);i++){ const page=await doc.getPage(i);
@@ -2468,7 +2469,7 @@
   }, true);
 
   // --- مسودات الحقول: ما يكتبه المستخدم يبقى بعد التحديث، فمؤشر الحفظ صادق ---
-  // قياس v50: تسعير 10/10 وأدوات 8/8 ورسائل 6/6 كانت تضيع عند التحديث رغم «جارٍ الحفظ…»
+  // قياس v51: تسعير 10/10 وأدوات 8/8 ورسائل 6/6 كانت تضيع عند التحديث رغم «جارٍ الحفظ…»
   const DRAFT_KEY = 'platform-drafts-v1';
   const draftKeyOf = el => {
     if (!el || !el.matches || !el.matches('input,textarea,select')) return null;
@@ -2657,7 +2658,7 @@
       ctx.fillStyle = 'rgba(245,158,11,.14)'; ctx.beginPath(); ctx.arc(980, 1180, 300, 0, Math.PI * 2); ctx.fill();
       ctx.direction = 'rtl'; ctx.textAlign = 'right';
       ctx.fillStyle = '#67e8f9'; ctx.font = '800 38px "Segoe UI",Tahoma,sans-serif';
-      ctx.fillText('طوّر شغلك', 980, 110);
+      ctx.fillText('قراري', 980, 110);
       ctx.fillStyle = '#ffffff'; ctx.font = '900 76px "Segoe UI",Tahoma,sans-serif';
       ctx.fillText(data.title, 980, 215);
       ctx.fillStyle = '#c7d2fe'; ctx.font = '600 34px "Segoe UI",Tahoma,sans-serif';
@@ -2690,7 +2691,7 @@
       if (!blob) throw new Error('تعذر إنشاء الصورة');
       const file = new File([blob], 'decision-card.png', { type: 'image/png' });
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        await navigator.share({ files: [file], title: 'قراراتي القادمة — طوّر شغلك' });
+        await navigator.share({ files: [file], title: 'قراراتي القادمة — قراري' });
         if (status) { status.className = 'note ok'; status.textContent = 'اتشاركت بطاقة القرار.'; }
       } else {
         const a = document.createElement('a');
@@ -2823,7 +2824,7 @@
   function ensureSim() {
     if (simReady) return Promise.resolve(true);
     return new Promise(resolve => {
-      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v50';
+      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v51';
       sc.onload = () => { simReady = typeof SimEngine !== 'undefined'; resolve(simReady); };
       sc.onerror = () => resolve(false);
       document.head.appendChild(sc);
@@ -2930,7 +2931,7 @@
       const m = save();
       $('#pmStatus').textContent = 'اتحفظ نموذج المشروع تلقائيًا على جهازك — المحاكاة وخريطة القرارات تستخدمان أحدث قيودك وصدماتك.';
       const imp = $('#shockImpact'); if (imp) imp.textContent = shockImpactText(SimEngine.normalizeProjectModel(project(), m));
-      if (window.TawwarDecisionOps && window.TawwarDecisionOps.refresh) window.TawwarDecisionOps.refresh();
+      if (window.QarariDecisionOps (TawwarDecisionOps) && window.QarariDecisionOps (TawwarDecisionOps).refresh) window.QarariDecisionOps (TawwarDecisionOps).refresh();
     }, 450);
   });
   $('#pmSaveBtn').onclick = async () => { if (await ensureSim()) { save(); render(); } };
@@ -3066,7 +3067,7 @@
     if (loaded || location.hash !== '#/intelligence') return;
     loaded = true;
     const sc = document.createElement('script');
-    sc.src = 'intelligence.js?v=v50';
+    sc.src = 'intelligence.js?v=v51';
     sc.onerror = () => { loaded = false; const st = document.querySelector('#intelStatus');
       if (st) st.textContent = 'تعذّر تحميل ذكاء القرار — حدّث الصفحة وحاول مجددًا.'; };
     document.head.appendChild(sc);

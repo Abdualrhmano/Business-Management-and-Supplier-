@@ -1,6 +1,6 @@
 // طبقة قرارات تشغيلية فوق بياناتك القائمة — لا تستبدل أدواتك ولا ترسل شيئًا خارج جهازك.
 // أنماط عامة مستلهمة من أنظمة ذكاء القرارات (نمذجة/قيود/حساب/تنفيذ باعتماد/مراقبة)
-// بهوية «طوّر شغلك» العربية الخاصة. الأرقام بالكود من مدخلاتك، والافتراضات موسومة.
+// بهوية «قراري» العربية الخاصة. الأرقام بالكود من مدخلاتك، والافتراضات موسومة.
 (function (root) {
   'use strict';
   const Core = root.PlatformCore || (typeof require !== 'undefined' ? require('./platform-core.js') : null);
@@ -296,7 +296,7 @@
       { id: 'report', label: 'تقرير قابل للطباعة/PDF وMarkdown وCSV', status: 'متاح الآن من وجهة التقرير' },
       { id: 'json', label: 'تصدير نموذج وخطة JSON', status: 'متاح الآن — زر تصدير أسفل، ملف على جهازك' },
       { id: 'embed', label: 'بطاقة قرار قابلة للتضمين', status: 'متاح الآن — مقتطف HTML ثابت بلا تتبع، انسخه في صفحتك' },
-      { id: 'api', label: 'API محلي داخل الصفحة', status: 'واجهة برمجية محلية window.TawwarDecisionOps في متصفحك فقط — لا خادم API عام موجود، ولن ندّعي غير ذلك' },
+      { id: 'api', label: 'API محلي داخل الصفحة', status: 'واجهة برمجية محلية window.QarariDecisionOps (TawwarDecisionOps) في متصفحك فقط — لا خادم API عام موجود، ولن ندّعي غير ذلك' },
       { id: 'hosting', label: 'استضافة', status: 'صفحة ثابتة على GitHub Pages وبياناتك محلية؛ لا حسابات ولا قاعدة بيانات خادمية' },
     ];
   }
@@ -310,7 +310,7 @@
   function embedCardHtml(data) {
     const d = data || {};
     return '<div style="font-family:system-ui;direction:rtl;border:1px solid #38bdf8;border-radius:14px;padding:16px;max-width:420px">'
-      + '<strong>قرار بالأرقام — طوّر شغلك</strong>'
+      + '<strong>قرار بالأرقام — قراري</strong>'
       + '<p>سعر: ' + esc(d.price == null ? '—' : d.price) + ' · طلب متوقع: ' + esc(d.demand == null ? '—' : d.demand)
       + '/شهر · هامش: ' + esc(d.margin == null ? '—' : d.margin) + '%</p>'
       + '<small>أرقام على مدخلات صاحب المشروع وافتراضاته المعلنة، لا وعد نتائج.</small></div>';
@@ -332,7 +332,7 @@
   function ensureSim() {
     if (simReady) return Promise.resolve(true);
     return new Promise(resolve => {
-      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v50';
+      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v51';
       sc.onload = () => { simReady = typeof root.SimEngine !== 'undefined'; resolve(simReady); };
       sc.onerror = () => resolve(false);
       document.head.appendChild(sc);
@@ -518,6 +518,7 @@
       '<details class="suite-card"><summary>' + esc(f.q) + '</summary><p class="note">' + esc(f.a) + '</p></details>').join('');
   }
   root.TawwarDecisionOps = { ...api, refresh: renderOps };
+  root.QarariDecisionOps = root.TawwarDecisionOps;
   renderHome();
   // v39 سرعة: لا تحميل لمحرك المحاكاة إلا عند دخول نموذج المشروع
   if ((location.hash || '').includes('project-model')) ensureSim().then(renderOps);

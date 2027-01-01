@@ -155,7 +155,7 @@
   }
   function proInterestText(profile) {
     const p = profile || {};
-    return `أهلًا، أنا ${s(p.business, 'صاحب نشاط صغير')} (${s(p.product, 'منتجات')}${p.city ? ' — ' + s(p.city) : ''}) وبستخدم «طوّر شغلك». مهتم بنسخة Pro التجريبية بسعر اختباري 99 ج.م/شهر لو فيها منتجات غير محدودة وبطاقات بهويتي وخطة أسبوعية. ابعتولي التفاصيل.`;
+    return `أهلًا، أنا ${s(p.business, 'صاحب نشاط صغير')} (${s(p.product, 'منتجات')}${p.city ? ' — ' + s(p.city) : ''}) وبستخدم «قراري». مهتم بنسخة Pro التجريبية بسعر اختباري 99 ج.م/شهر لو فيها منتجات غير محدودة وبطاقات بهويتي وخطة أسبوعية. ابعتولي التفاصيل.`;
   }
   // ===== تقرير المشروع الكامل — محرك قرارات حتمي بالكود (روح مكوك مصغرة) =====
   // كل رقم هنا محسوب بقاعدة معلنة من مدخلات المستخدم، لا بتخمين نموذج لغوي.
@@ -820,7 +820,7 @@
     L.push(`- عينة وطلب صغير أولًا؛ لا دفع كامل مقدمًا لجهة مجهولة؛ احذر سعرًا أقل بكثير من السوق وضغط «ادفع اليوم فقط» ورفض العينة.`);
     L.push(`- ادفع بوسيلة قابلة للتتبع، ووثّق الكمية والجودة والمهلة وسياسة العيوب كتابة.`);
     L.push(`- هذا التقرير أداة قرار من بياناتك وافتراضات معلنة، لا ضمان ربح ولا مشورة قانونية/ضريبية/استثمارية. تحقق من أي اسم أو سعر خارجي قبل الالتزام.`);
-    L.push(`\n---\nأُنشئ من بياناتك في «طوّر شغلك». حدّث البيانات كل شهر؛ القرار الجيد يتغير بتغير الأرقام.`);
+    L.push(`\n---\nأُنشئ من بياناتك في «قراري». حدّث البيانات كل شهر؛ القرار الجيد يتغير بتغير الأرقام.`);
     return L.join('\n');
   }
   // ===== خوارزميات متقدمة: كل نموذج بافتراض معلن، لا أمثلية مطلقة ولا أرقام سوق =====
@@ -1262,7 +1262,7 @@
       salt:bytesToB64(salt), iv:bytesToB64(iv), data:bytesToB64(cipher), createdAt:new Date().toISOString() };
   }
   async function decryptBackup(payload, password) {
-    if (!payload || payload.format !== BACKUP_FORMAT) throw new Error('ليست نسخة مشفرة صالحة من «طوّر شغلك»');
+    if (!payload || payload.format !== BACKUP_FORMAT) throw new Error('ليست نسخة مشفرة صالحة من «قراري»');
     const subtle = (root.crypto || globalThis.crypto || {}).subtle;
     if (!subtle) throw new Error('WebCrypto غير متاح في هذا المتصفح');
     const iterations = clamp(Math.round(Number(payload.iterations)||0), 10000, 2000000);
@@ -1539,7 +1539,7 @@
   }
   function feedbackText(input){
     const o=input||{}, done=Array.isArray(o.stepsDone)?o.stepsDone:(Number.isFinite(Number(o.stepsDone))&&o.stepsDone!=null?[String(o.stepsDone)+' خطوات']:[]);
-    return ['ملاحظات تجربة «طوّر شغلك»','خطوات اكتملت: '+(done.length?done.join('، '):'لا شيء بعد'),
+    return ['ملاحظات تجربة «قراري»','خطوات اكتملت: '+(done.length?done.join('، '):'لا شيء بعد'),
       'تقييم سهولة الاستخدام: '+(o.rating||'—')+'/5','أصعب خطوة: '+(o.hardest||'—'),'ملاحظاتي: '+(o.notes||'—'),
       '(نص جهّزته المنصة محليًا ولم يُرسل تلقائيًا؛ لا يحتوي مفاتيح أو بيانات مالية تفصيلية)'].join('\n');
   }
@@ -1551,7 +1551,7 @@
       .split(' ').map(w=>{ let x=w; if(x.length>4&&x.startsWith('ال'))x=x.slice(2); if(x.length>5&&/(ين|ون)$/.test(x))x=x.slice(0,-2); return x; }).join(' ');
   }
   const SEARCH_DESTINATIONS=[
-    {type:'وجهة',title:'الرئيسية',route:'#/',keywords:'بداية كل الأدوات وجهات'},
+    {type:'وجهة',title:'الرئيسية — قراري Qarari',route:'#/',keywords:'قراري qarari طوّر شغلك طور شغلك بداية كل الأدوات وجهات'},
     {type:'وجهة',title:'تسعير — احسب سعرك وهامشك',route:'#/pricing',priority:40,keywords:'تسعير حاسبة سعر تعادل هامش ربح خسارة تكلفة منتج خصم كوبون شحن مرتجعات توصيل'},
     {type:'وجهة',title:'رسائل واتساب',route:'#/messages',keywords:'رسالة عميل عملاء مورد تفاوض تذكير دفع اعتذار قالب قوالب فيسبوك انستجرام عرض متابعة'},
     {type:'وجهة',title:'خطة الأسبوع',route:'#/week',keywords:'خطة سبعة أيام أسبوع تسويق اعلان إعلان موسم رمضان محتوى مهام'},
@@ -1563,7 +1563,7 @@
     {type:'وجهة',title:'نموذجي وOpenRouter',route:'#/model',keywords:'ذكاء نموذج openrouter claude مفتاح وسيط ollama ربط مزود مزودين gemini groq deepseek mistral openai lm studio ملفات ربط'},
     {type:'وجهة',title:'بياناتي — استيراد وتصدير',route:'#/data',keywords:'csv excel اكسل استيراد تصدير منتجات مصروفات ربط أعمدة فاتورة فواتير صورة pdf استخراج حسابات ملفات جدول لصق مصروف ثابت تكرار ocr tsv xlsx'},
     {type:'وجهة',title:'لوحة قراراتي ومهامي',route:'#/decisions',keywords:'مهمة مهام قرارات أولوية موعد مسؤول تنبيه بطاقة قرار تراجع'},
-    {type:'وجهة',title:'ذكاء القرار',route:'#/intelligence',priority:40,keywords:'ذكاء قرار احتمالات ثقة ماذا لو حساسية خطة عمل سيناريوهات مذكرة حارس مدخلات سيولة احتياطي نقد سالب خطر هدف استرداد رأس مال تتابع أسوأ شهر'},
+    {type:'وجهة',title:'ذكاء القرار',route:'#/intelligence',priority:40,keywords:'قراري qarari ذكاء قرار احتمالات ثقة ماذا لو حساسية خطة عمل سيناريوهات مذكرة حارس مدخلات سيولة احتياطي نقد سالب خطر هدف استرداد رأس مال تتابع أسوأ شهر'},
     {type:'وجهة',title:'تجربة 5 دقائق',route:'#/trial',keywords:'تجربة بائع مثال ملاحظات مجاني مجانا بداية'},
     {type:'وجهة',title:'متقدم وPro والنسخ الاحتياطي',route:'#/advanced',keywords:'نسخة احتياطية مشفرة تشفير تثبيت pwa pro اشتراك إعدادات طباعة تراجع حذف بيانات'},
     {type:'إعدادات',title:'سهولة الاستخدام — خط وتباين ووضع سهل',route:'#a11y',keywords:'سهولة استخدام خط تباين حركة أهداف لمس وضع سهل إتاحة'},
@@ -1624,7 +1624,7 @@
     const rank=p=>p==='عالية'?0:p==='متوسطة'?1:2;
     const top=[...open].sort((x,y)=>rank(x.priority)-rank(y.priority)||String(x.due||'9999').localeCompare(String(y.due||'9999'))).slice(0,4);
     const fallback=(Array.isArray(decisions)?decisions:[]).slice(0,4).map(d=>({title:String(d.title||d),priority:'—',due:'',owner:'أنا'}));
-    return {title:'قراراتي القادمة',subtitle:'من «طوّر شغلك» — خطة صغيرة قابلة للتنفيذ',
+    return {title:'قراراتي القادمة',subtitle:'من «قراري» — خطة صغيرة قابلة للتنفيذ',
       progress:a.total?('أنجزت '+a.done+' من '+a.total+' ('+a.completionPercent+'%)'):'لا مهام مسجلة بعد',
       alert:a.message,items:(top.length?top:fallback).map(t=>({title:String(t.title||'قرار'),meta:['أولوية '+(t.priority||'—'),t.due?'موعد '+t.due:'',t.owner?'مسؤول '+t.owner:''].filter(Boolean).join(' · ')}))};
   }

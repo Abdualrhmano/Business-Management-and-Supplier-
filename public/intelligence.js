@@ -1,4 +1,4 @@
-/* طوّر شغلك v28 — طبقة ذكاء القرار: شرح احتمالات، ماذا-لو، خطة عمل، سيناريوهات محفوظة، تنبيهات مخاطرة، مذكرة قرار.
+/* قراري v28 — طبقة ذكاء القرار: شرح احتمالات، ماذا-لو، خطة عمل، سيناريوهات محفوظة، تنبيهات مخاطرة، مذكرة قرار.
    نواة نقية قابلة للاختبار + واجهة. لا أرقام مختلقة: كل ناتج من مدخلات المستخدم أو محرك المحاكاة. */
 (function (root) {
   'use strict';
@@ -290,7 +290,7 @@
     const plan = actionPlan(i);
     const L = [];
     L.push('# مذكرة قرار — ' + (i.business || 'مشروعي'));
-    L.push('التاريخ: ' + (i.date || new Date().toISOString().slice(0, 10)) + ' · أُنتجت من «طوّر شغلك» ببيانات محلية على الجهاز');
+    L.push('التاريخ: ' + (i.date || new Date().toISOString().slice(0, 10)) + ' · أُنتجت من «قراري» ببيانات محلية على الجهاز');
     L.push('');
     L.push('## القرار');
     L.push(i.decision || (exp ? exp.verdict : 'لم يُحسم بعد — شغّل المحاكاة أولًا.'));
@@ -360,7 +360,7 @@
   function ensureSim() {
     if (root.SimEngine) return Promise.resolve(true);
     return new Promise(res => {
-      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v50';
+      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v51';
       sc.onload = () => res(!!root.SimEngine); sc.onerror = () => res(false);
       document.head.appendChild(sc);
     });

@@ -10,7 +10,7 @@ import math, struct, zlib, pathlib
 OUT = pathlib.Path(__file__).resolve().parent.parent / "public"
 
 def lerp(a, b, t): return tuple(round(a[i] + (b[i] - a[i]) * t) for i in range(3))
-CYAN, VIOLET, AMBER, BG = (34, 211, 238), (139, 92, 246), (245, 158, 11), (7, 13, 31)
+CYAN, VIOLET, AMBER, BG = (34, 211, 238), (14, 165, 233), (245, 158, 11), (7, 13, 31)
 
 def gradient(x, y, size):
     t = (x + y) / (2 * size)

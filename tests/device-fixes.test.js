@@ -60,8 +60,8 @@ check('6 طاقة حقيقية أو غير مضبوطة وأرقام مفصول�
   return '120% من 1,000 / غير مضبوطة';
 });
 check('كاش v20', () => {
-  assert.ok(html.includes('platform.css?v=v50') && html.includes('platform.js?v=v50'));
-  assert.ok(fs.readFileSync('public/sw.js', 'utf8').includes('tawwar-shell-v50'));
+  assert.ok(html.includes('platform.css?v=v51') && html.includes('platform.js?v=v51'));
+  assert.ok(fs.readFileSync('public/sw.js', 'utf8').includes('qarari-shell-v51'));
   return "v20";
 });
 console.log('device-fixes: ' + passed + '/' + passed + ' ناجح');
