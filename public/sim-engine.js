@@ -3048,7 +3048,199 @@
   }
 
 
-  const api = { SIM_LEVELS, levelById, createStreamingStats, planBounds, currentPlan, derivePlan, planToFields, simContext, createSimJob, runSimulation, lhsPlans, seedPlans, mutatePlans, createSearchJob, runSearch, planScore, morrisSensitivity, paretoFront, expectedMonthlyNet, SHOCK_ASSUMPTIONS, SHOCK_CATALOG, normalizeProjectModel, pipeline, explainDecision, valueOfInformation, comparePlansDetailed, calibrateFromWeekly, tailCopulaComparison, minimaxRegret, realOptions, sobolIndices, advancedProbability, decisionGrid, stressScenarios, contributionWaterfall, planVsActual, sectorTemplates, funderOnePager, decisionChain, supplierChannelCompare, staffingCapacity, expansionCompare, proactiveAlerts, timedOfferCompare, timedChannelCompare, seasonalInventoryPlan, ALERT_THRESHOLDS, createUniformSampler, CAUSE_DEFS, REGRET_SCENARIOS };
+  // ===== قطاع v65: خطة تسويق موسمية باحتمالات =====
+  // توزيع ميزانية تسويقك الشهرية نفسها عبر أشهر موسميتك كما اخترتها
+  // (مسطحة صادقة إن كانت ثابتة): بالتساوي، أو تركيزًا على الذروة، أو
+  // صرفًا قبل الذروة بشهر، أو توزيعك الحقيقي (تركيز/قبل ذروة). الإجمالي
+  // ثابت بين الاستراتيجيات فالفرق توقيت فقط، واستجابة الطلب للصرف بعائد
+  // متناقص معلن هو منحنى المحرك نفسه. احتمالات بمحاكاة طلب متذبذب بنفس
+  // البذرة لكل استراتيجية: طلب إضافي متوقع واحتمال خسارة ونقد سالب وتعادل.
+  // لا أرقام سوق مختلقة ولا توصية إنفاق ملزمة.
+  function seasonalMarketingPlan(project, planInput, opts) {
+    const o = opts || {};
+    const p = Core.normalizeProject(project);
+    const plan = planInput || currentPlan(p);
+    const d = derivePlan(p, plan);
+    const finite = (v, fb) => Number.isFinite(Number(v)) && v !== '' && v != null ? Number(v) : fb;
+    if (!(d.sellPrice > 0) || !(d.expectedDemand > 0) || d.profitUnit == null) {
+      return { valid: false, strategies: [], ranked: [],
+        note: 'لا خطة تسويق موسمية بعد: تحتاج سعر بيع وطلبًا شهريًا وربح وحدة قابلًا للحساب من نموذج مشروعك أولًا.' };
+    }
+    const monthsCount = clamp(Math.round(finite(o.months, 6)), 3, 12);
+    const startMonth = clamp(Math.round(finite(o.startMonth, 1)), 1, 12);
+    const factorsAll = Core.demandForecast(p).map(m => clamp(finite(m.factor, 1), 0.05, 4));
+    const flat = Math.max(...factorsAll) === Math.min(...factorsAll);
+    const monthRows = Array.from({ length: monthsCount }, (_, i) => {
+      const month = ((startMonth - 1 + i) % 12) + 1;
+      const factor = factorsAll[month - 1];
+      return { index: i + 1, month, factor: r2(factor),
+        baseDemandUnits: r2(d.expectedDemand * factor) };
+    });
+    const monthlyBudget = Math.max(0, d.marketingBudget);
+    const budgetDeclared = p.marketingBudget > 0;
+    const totalBudget = r2(monthlyBudget * monthsCount);
+    const capacity = p.capacity > 0 ? p.capacity : Infinity;
+    const cv = clamp(finite(o.demandCv, 0.3), 0.05, 1);
+    // منحنى استجابة المحرك المعلن نفسه: صرف صفر يبقي 55% من الطلب،
+    // والعائد متناقص (أس 0.35) بسقف 1.65 — لا استجابة سوق مختلقة
+    const mktFactor = mult => mult <= 0 ? 0.55
+      : Math.min(1.65, 0.55 + 0.45 * Math.pow(mult, 0.35));
+    const defaults = [
+      { id: 'even', name: 'توزيع متساوٍ: ميزانيتك كما هي كل شهر (افتراضي معلن)',
+        peakTiltPercent: 0, prePeakPercent: 0,
+        source: 'حساسية افتراضية من مدخلاتك: نفس ميزانيتك الشهرية في كل شهر بلا تركيز موسمي — ليست خطة قناة حقيقية' },
+      { id: 'peak', name: 'تركيز على الذروة: صرف أثقل في أشهر الطلب (افتراضي معلن)',
+        peakTiltPercent: 100, prePeakPercent: 0,
+        source: 'حساسية افتراضية من مدخلاتك: توزيع نفس الإجمالي بوزن عامل موسميتك كل شهر — ليست خطة قناة حقيقية' },
+      { id: 'prepeak', name: 'صرف قبل الذروة: تقديم ميزانية الشهر التالي (افتراضي معلن)',
+        peakTiltPercent: 100, prePeakPercent: 100,
+        source: 'حساسية افتراضية من مدخلاتك: وزن كل شهر هو عامل موسمية الشهر الذي يليه فتصرف قبل الذروة بشهر — ليست خطة قناة حقيقية' },
+    ];
+    const custom = (Array.isArray(o.strategies) ? o.strategies : [])
+      .filter(a => a && typeof a === 'object').slice(0, 6)
+      .map((a, i) => ({ id: String(a.id || ('custom-marketing-' + (i + 1))).slice(0, 40),
+        name: String(a.name || ('توزيعك ' + (i + 1))).slice(0, 80),
+        peakTiltPercent: clamp(finite(a.peakTiltPercent, 50), 0, 100),
+        prePeakPercent: clamp(finite(a.prePeakPercent, 0), 0, 100),
+        source: 'توزيع أدخلته أنت على جهازك' }));
+    const defs = custom.length ? [defaults[0], ...custom] : defaults;
+    const trials = clamp(Math.round(finite(o.trials, 4000) / 2) * 2, 100, 50000);
+    const seed = Math.round(finite(o.seed, 65065));
+    const weightsOf = def => {
+      const tilt = def.peakTiltPercent / 100, pre = def.prePeakPercent / 100;
+      const base = monthRows.map(m => (1 - tilt) + tilt * m.factor);
+      const shifted = base.map((w, i) =>
+        (1 - pre) * w + pre * (i + 1 < base.length ? base[i + 1] : w));
+      const sum = shifted.reduce((a, w) => a + w, 0) || 1;
+      return shifted.map(w => w / sum * monthsCount); // متوسط المضاعف 1: الإجمالي ثابت
+    };
+    const runStrategy = (def, demandNoise) => {
+      const weights = weightsOf(def);
+      let cash = Math.max(0, p.capital), minCash = cash;
+      let totalSpend = 0, totalSales = 0, totalDemand = 0, totalNet = 0,
+        negativeMonths = 0;
+      const rows = monthRows.map((mr, i) => {
+        const mult = weights[i];
+        const spend = monthlyBudget * mult;
+        const demand = mr.baseDemandUnits * mktFactor(mult) *
+          (demandNoise ? demandNoise[i] : 1);
+        const sales = Math.min(demand, capacity);
+        const net = sales * d.profitUnit - spend - p.fixedMonthly;
+        // الصرف والثابت يخرجان قبل إيراد الشهر: النقد السالب يلتقط القاع
+        minCash = Math.min(minCash, cash - spend - p.fixedMonthly);
+        cash += net;
+        minCash = Math.min(minCash, cash);
+        totalSpend += spend; totalSales += sales; totalDemand += demand;
+        totalNet += net;
+        if (net < 0) negativeMonths++;
+        return { index: mr.index, month: mr.month, factor: mr.factor,
+          baseDemandUnits: mr.baseDemandUnits, weight: r2(mult),
+          spend: r2(spend), demandUnits: r2(demand), salesUnits: r2(sales),
+          net: r2(net), cashBalance: r2(cash) };
+      });
+      return { rows, totalSpend: r2(totalSpend), totalSalesUnits: r2(totalSales),
+        totalDemandUnits: r2(totalDemand), horizonNet: r2(totalNet),
+        negativeMonths, minCash: r2(minCash) };
+    };
+    const evenDet = runStrategy(defaults[0], null);
+    const strategies = defs.map(def => {
+      const det = runStrategy(def, null);
+      const rng = Core.seededRng(seed);
+      let lossTrials = 0, cashNegTrials = 0, netSum = 0, salesSum = 0;
+      const nets = new Float64Array(trials);
+      const sigma = Math.sqrt(Math.log(1 + cv * cv));
+      for (let t = 0; t < trials; t += 2) {
+        const zs = monthRows.map(() => {
+          let u = 0, v = 0;
+          while (u === 0) u = rng();
+          while (v === 0) v = rng();
+          return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+        });
+        for (const sign of [1, -1]) {
+          const noise = zs.map(z => Math.exp(sign * sigma * z - sigma * sigma / 2));
+          const r = runStrategy(def, noise);
+          if (r.horizonNet < 0) lossTrials++;
+          if (r.minCash < 0) cashNegTrials++;
+          netSum += r.horizonNet; salesSum += r.totalSalesUnits;
+          nets[t + (sign > 0 ? 0 : 1)] = r.horizonNet;
+        }
+      }
+      const sorted = [...nets].sort((a, b) => a - b);
+      const lossProbability = r2(lossTrials / trials * 100);
+      const cashNegativeProbability = r2(cashNegTrials / trials * 100);
+      const expectedNet = r2(netSum / trials);
+      const expectedSalesUnits = r2(salesSum / trials);
+      const extraUnits = r2(det.totalSalesUnits - evenDet.totalSalesUnits);
+      const breakEvenExtraUnits = d.profitUnit > 0
+        ? Math.ceil(totalBudget / d.profitUnit) : null;
+      const cashPenalty = (cashNegativeProbability / 100) * totalBudget * 0.1;
+      const score = r2(expectedNet - cashPenalty);
+      return { id: def.id, name: def.name, source: def.source,
+        peakTiltPercent: r2(def.peakTiltPercent),
+        prePeakPercent: r2(def.prePeakPercent),
+        months: det.rows, totalSpend: det.totalSpend,
+        totalSalesUnits: det.totalSalesUnits,
+        totalDemandUnits: det.totalDemandUnits,
+        horizonNet: det.horizonNet,
+        deltaVsEven: r2(det.horizonNet - evenDet.horizonNet),
+        extraUnitsVsEven: extraUnits,
+        expectedNet, expectedSalesUnits,
+        medianNet: r2(sorted[Math.floor(trials / 2)]),
+        worst5Net: r2(sorted[Math.min(trials - 1, Math.floor(trials * 0.05))]),
+        lossProbability, cashNegativeProbability,
+        negativeMonths: det.negativeMonths, minCash: det.minCash,
+        breakEvenExtraUnits,
+        breakEvenOverCapacity: breakEvenExtraUnits != null &&
+          Number.isFinite(capacity) && breakEvenExtraUnits > capacity * monthsCount,
+        score: Number.isFinite(score) ? score : null,
+        verdict: d.profitUnit <= 0
+          ? 'ربح وحدة غير موجب — كل طلب إضافي يجلبه التسويق يخسر، فلا توقيت صرف يعوّضه قبل إصلاح الهامش.'
+          : flat
+            ? 'موسميتك مسطحة كما أدخلتها فالتوزيعات متطابقة عمليًا — لا مكسب توقيت مختلق، والفرق الحقيقي يأتي من قناة وطلب فعليين.'
+            : det.horizonNet > evenDet.horizonNet + 0.01
+              ? 'يكسب عن التوزيع المتساوي على أفق الخطة داخل افتراضات الاستجابة المعلنة — قس طلبك الفعلي في شهر ذروة قبل نقل ميزانية أكبر.'
+              : det.horizonNet < evenDet.horizonNet - 0.01
+                ? 'لا يعوّض عن التوزيع المتساوي: العائد المتناقص يجعل تركيز الصرف أغلى من الطلب الإضافي الذي يجلبه داخل افتراضاتك.'
+                : 'مساوٍ للتوزيع المتساوي عمليًا داخل افتراضاتك — التوقيت وحده لا يصنع فرقًا هنا.' };
+    });
+    const ranked = [...strategies].sort((a, b) =>
+      (b.score == null ? -Infinity : b.score) - (a.score == null ? -Infinity : a.score));
+    ranked.forEach((a, i) => { a.rank = i + 1; });
+    const safest = [...strategies].sort((a, b) =>
+      a.cashNegativeProbability - b.cashNegativeProbability ||
+      a.lossProbability - b.lossProbability)[0];
+    const peak = monthRows.reduce((a, m) => (m.factor > a.factor ? m : a), monthRows[0]);
+    const trough = monthRows.reduce((a, m) => (m.factor < a.factor ? m : a), monthRows[0]);
+    return { valid: true, trials, seed, monthsCount, startMonth, flat,
+      seasonality: p.seasonality, monthRows, peak, trough,
+      strategies, ranked, bestByScore: ranked[0] || null, safest,
+      custom: custom.length > 0,
+      currentBase: { expectedDemand: r2(d.expectedDemand), profitUnit: d.profitUnit,
+        marketingMonthly: r2(monthlyBudget), totalBudget,
+        budgetDeclared, fixedMonthly: r2(p.fixedMonthly),
+        capital: r2(p.capital), capacity: r2(p.capacity) },
+      criteria: 'الترتيب بدرجة معلنة: صافي متوقع على أفق ' + monthsCount +
+        ' أشهر (مبيعات × ربح وحدة − تسويق − ثابت) ناقص عقوبة احتمال النقد السالب ' +
+        '(١٠٪ من إجمالي ميزانية الأفق عند يقين النقد السالب).',
+      assumptions: 'عوامل الموسمية من اختيارك في نموذج المشروع («' + p.seasonality + '»)' +
+        (flat ? ' وهي مسطحة كما أدخلتها فلا ذروة مختلقة' : '') +
+        '، وإجمالي ميزانية الأفق ثابت بين الاستراتيجيات (' + totalBudget + ' ج.م = ' +
+        monthsCount + ' × ميزانيتك الشهرية ' + r2(monthlyBudget) + ' ج.م' +
+        (budgetDeclared ? '' : ' وهي ميزانية مشتقة معلنة لأنك لم تدخل ميزانية تسويق') +
+        ') فالفرق توقيت الصرف فقط، واستجابة الطلب للصرف بمنحنى المحرك المعلن ' +
+        '(صرف صفر يبقي ٥٥٪ من الطلب، وعائد متناقص بأس ٠٫٣٥ وسقف ١٫٦٥)، ' +
+        'ومبيعات مقصوصة بطاقتك، وثابتك الشهري كل شهر، وتذبذب طلب معلن ' +
+        r2(cv * 100) + '%، وكل استراتيجية تُحاكى ' + trials + ' احتمالًا بنفس البذرة.',
+      limits: 'ترتيب إرشادي داخل افتراضاتك لا توصية إنفاق ملزمة؛ لا يراعي جودة إعلان أو قناة ' +
+        'أو منافسًا أو كفاية مخزون لطلب الذروة أو تأخر أثر الصرف عن شهره، والنقد تقريبي ' +
+        'بصرف وثابت قبل إيراد الشهر — قس تكلفة اكتساب عميلك الفعلية في شهر ذروة قبل تركيز أكبر.',
+      note: flat
+        ? 'خطة تسويق عبر أشهر بموسمية مسطحة كما أدخلتها: لا ذروة مختلقة، والتوزيعات متطابقة عمليًا.'
+        : 'خطة تسويق موسمية: نفس إجمالي الميزانية بتوقيتات مختلفة — متساوٍ، وتركيز ذروة، وصرف قبل الذروة — بصافي وطلب إضافي واحتمالات لكل توقيت.' };
+  }
+
+
+  const api = { SIM_LEVELS, levelById, createStreamingStats, planBounds, currentPlan, derivePlan, planToFields, simContext, createSimJob, runSimulation, lhsPlans, seedPlans, mutatePlans, createSearchJob, runSearch, planScore, morrisSensitivity, paretoFront, expectedMonthlyNet, SHOCK_ASSUMPTIONS, SHOCK_CATALOG, normalizeProjectModel, pipeline, explainDecision, valueOfInformation, comparePlansDetailed, calibrateFromWeekly, tailCopulaComparison, minimaxRegret, realOptions, sobolIndices, advancedProbability, decisionGrid, stressScenarios, contributionWaterfall, planVsActual, sectorTemplates, funderOnePager, decisionChain, supplierChannelCompare, staffingCapacity, expansionCompare, proactiveAlerts, timedOfferCompare, timedChannelCompare, seasonalInventoryPlan, seasonalMarketingPlan, ALERT_THRESHOLDS, createUniformSampler, CAUSE_DEFS, REGRET_SCENARIOS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.SimEngine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

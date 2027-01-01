@@ -2017,3 +2017,11 @@ html{scroll-padding-top:var(--sticky-offset)}
 html{scroll-padding-top:176px}
 .result-panel{scroll-margin-top:176px}
 @media(max-width:860px){html{scroll-padding-top:158px}.result-panel{scroll-margin-top:158px}}
+
+/* v65: خطة تسويق موسمية + إصلاح بقايا جهاز v64 (٪ مرصود/نماذج، أرقام تماسك/ثقة، جدول سياسات مزدحم) */
+.intel-seasonal-marketing-panel{grid-column:1/-1}
+.seasonal-marketing-table{min-width:860px;table-layout:fixed;width:100%}.seasonal-marketing-table th:nth-child(1){width:28%}.seasonal-marketing-table th:nth-child(2){width:20%}.seasonal-marketing-table th:nth-child(3){width:18%}.seasonal-marketing-table th:nth-child(4){width:16%}.seasonal-marketing-table th:nth-child(5){width:18%}.seasonal-marketing-table td:first-child{min-width:0}
+.seasonal-marketing-months-table{min-width:760px;table-layout:fixed;width:100%}.seasonal-marketing-months-table th:nth-child(1){width:18%}.seasonal-marketing-months-table th:nth-child(2){width:22%}.seasonal-marketing-months-table th:nth-child(3){width:18%}.seasonal-marketing-months-table th:nth-child(4){width:22%}.seasonal-marketing-months-table th:nth-child(5){width:20%}
+.seasonal-stock-table{min-width:860px}.seasonal-stock-table th:nth-child(1){width:30%}.seasonal-stock-table th:nth-child(2){width:18%}.seasonal-stock-table th:nth-child(3){width:14%}.seasonal-stock-table th:nth-child(4){width:20%}.seasonal-stock-table th:nth-child(5){width:18%}
+.seasonal-stock-table td,.seasonal-marketing-table td{padding-inline:10px}
+.seasonal-stock-table td small,.seasonal-marketing-table td small{margin-top:3px}

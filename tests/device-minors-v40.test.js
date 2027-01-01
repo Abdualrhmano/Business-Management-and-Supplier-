@@ -9,11 +9,11 @@ const sw = fs.readFileSync('public/sw.js', 'utf8');
 let passed = 0;
 function check(name, fn) { fn(); passed++; console.log(name + ': ناجح'); }
 
-check('ختم v64 وكسر كاش وعامل خدمة', () => {
-  assert.ok(html.includes('>v64<') && html.includes('إصدار v64') && html.includes('محسّن v64'));
+check('ختم v65 وكسر كاش وعامل خدمة', () => {
+  assert.ok(html.includes('>v65<') && html.includes('إصدار v65') && html.includes('محسّن v65'));
   for (const a of ['platform.css','platform.js','platform-core.js','accessibility.js','ai-config.js','decision-ops.js'])
-    assert.ok(html.includes(a + '?v=v64'), a);
-  assert.ok(sw.includes('qarari-shell-v64'));
+    assert.ok(html.includes(a + '?v=v65'), a);
+  assert.ok(sw.includes('qarari-shell-v65'));
 });
 check('(أ) زرا الاستخراج والمثال سطر واحد بارتفاع موحد', () => {
   assert.ok(css.includes('#invoiceForm .actions .btn{flex:1 1 0;min-width:0;white-space:nowrap'));

@@ -49,9 +49,9 @@ check('6 تباين محسوب فوق 4.5 فاتح وداكن', () => {
   return rs.map(r => r.toFixed(1)).join('/');
 });
 check('ختم v23 وكسر كاش', () => {
-  assert.ok(html.includes('>v64<') && html.includes('إصدار v64') && html.includes('platform.css?v=v64') && html.includes('platform.js?v=v64'));
-  assert.ok(sw.includes('qarari-shell-v64'));
-  assert.ok(js.includes("register('sw.js?v=v64'"));
+  assert.ok(html.includes('>v65<') && html.includes('إصدار v65') && html.includes('platform.css?v=v65') && html.includes('platform.js?v=v65'));
+  assert.ok(sw.includes('qarari-shell-v65'));
+  assert.ok(js.includes("register('sw.js?v=v65'"));
   assert.ok(!html.includes('v22') && !sw.includes('v22'));
   return 'v23';
 });

@@ -477,6 +477,29 @@
       L.push('- ' + i.seasonalStock.assumptions);
       L.push('- ' + i.seasonalStock.limits);
     }
+    if (i.seasonalMarketing && i.seasonalMarketing.valid) {
+      L.push(''); L.push('## خطة تسويق موسمية باحتمالات');
+      const mb = i.seasonalMarketing.currentBase;
+      L.push('- موسميتك «' + i.seasonalMarketing.seasonality + '» على أفق ' + i.seasonalMarketing.monthsCount +
+        ' أشهر من الشهر ' + i.seasonalMarketing.startMonth + '، طلب أساسي ' + fmt(mb.expectedDemand) +
+        ' وحدة/شهر، ميزانية تسويق شهرية ' + fmt(mb.marketingMonthly) + ' ج.م وإجمالي أفق ' +
+        fmt(mb.totalBudget) + ' ج.م ثابت بين التوزيعات.');
+      i.seasonalMarketing.ranked.forEach(a => L.push('- ' + a.rank + ') ' + a.name +
+        ': تركيز ذروة ' + a.peakTiltPercent + '% وصرف قبل الذروة ' + a.prePeakPercent +
+        '%، صرف كلي ' + fmt(a.totalSpend) + ' ج.م، مبيعات متوقعة ' + fmt(a.totalSalesUnits) +
+        ' وحدة (طلب إضافي عن المتساوي ' + fmtSigned(a.extraUnitsVsEven) + ' وحدة)، صافي أفق ' +
+        fmt(a.horizonNet) + ' ج.م (فرق عن المتساوي ' + fmtSigned(a.deltaVsEven) +
+        ')، صافي متوقع بالمحاكاة ' + fmt(a.expectedNet) + ' ج.م، احتمال خسارة ' +
+        a.lossProbability + '% ونقد سالب ' + a.cashNegativeProbability +
+        '%، تعادل طلبات إضافية لتغطية التسويق ' +
+        (a.breakEvenExtraUnits == null ? 'غير محسوب' : a.breakEvenExtraUnits + ' وحدة') +
+        '. ' + a.verdict + ' مصدرها: ' + a.source + '.'));
+      L.push('- خطة أشهر الأعلى درجة: ' + i.seasonalMarketing.bestByScore.months.map(m =>
+        'شهر ' + m.month + ' (عامل ' + m.factor + ') صرف ' + fmt(m.spend) +
+        ' ج.م وطلب ' + fmt(m.demandUnits) + ' وحدة وصافي ' + fmt(m.net) + ' ج.م').join('؛ ') + '.');
+      L.push('- ' + i.seasonalMarketing.assumptions);
+      L.push('- ' + i.seasonalMarketing.limits);
+    }
     if (i.onePager && i.onePager.valid) {
       L.push(''); L.push('## عرض ممول — صفحة واحدة');
       i.onePager.sections.forEach(sec => {
@@ -605,7 +628,7 @@
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v == null ? d : v; } catch (_) { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };
   const SCEN_KEY = 'platform-scenarios-v1';
-  let lastSummary = null, lastMeta = null, lastTornado = null, lastGrid = null, lastStress = null, lastWaterfall = null, lastPlanActual = null, lastTemplates = null, lastOnePager = null, lastChain = null, lastCompare = null, lastStaffing = null, lastExpansion = null, lastProactive = null, lastOffers = null, lastChannels = null, lastSeasonalStock = null;
+  let lastSummary = null, lastMeta = null, lastTornado = null, lastGrid = null, lastStress = null, lastWaterfall = null, lastPlanActual = null, lastTemplates = null, lastOnePager = null, lastChain = null, lastCompare = null, lastStaffing = null, lastExpansion = null, lastProactive = null, lastOffers = null, lastChannels = null, lastSeasonalStock = null, lastSeasonalMarketing = null;
   const GOAL_KEY = 'platform-goal-net-v1';
   const ALT_KEY = 'platform-alternatives-v1';
   const HIRE_KEY = 'platform-hiring-v1';
@@ -613,12 +636,13 @@
   const OFFERS_KEY = 'platform-timed-offers-v1';
   const CHANNELS_KEY = 'platform-timed-channels-v1';
   const SEASONAL_STOCK_KEY = 'platform-seasonal-stock-v1';
+  const SEASONAL_MARKETING_KEY = 'platform-seasonal-marketing-v1';
   function goalValue() { const el = $('#intelGoalInput'); const v = el ? el.value : load(GOAL_KEY, ''); return v === '' || v == null || !Number.isFinite(Number(v)) ? null : Number(v); }
 
   function ensureSim() {
     if (root.SimEngine) return Promise.resolve(true);
     return new Promise(res => {
-      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v64';
+      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v65';
       sc.onload = () => res(!!root.SimEngine); sc.onerror = () => res(false);
       document.head.appendChild(sc);
     });
@@ -630,7 +654,7 @@
   function renderGuard() {
     const box = $('#intelGuard'); if (!box) return null;
     const g = inputGuard(project());
-    box.innerHTML = '<p class="intel-guard-score ' + (g.blockers ? 'note intel-error' : 'note ok') + '"><b>درجة تماسك المدخلات: ' + g.score + '/100</b><span class="intel-guard-meter" role="img" aria-label="درجة التماسك ' + g.score + ' من 100"><i style="width:' + g.score + '%"></i></span><span>' + bidiRichText(g.verdict) + '</span></p>' +
+    box.innerHTML = '<p class="intel-guard-score ' + (g.blockers ? 'note intel-error' : 'note ok') + '"><b>درجة تماسك المدخلات: ' + toArDigits(g.score) + '/' + toArDigits(100) + '</b><span class="intel-guard-meter" role="img" aria-label="درجة التماسك ' + g.score + ' من 100"><i style="width:' + g.score + '%"></i></span><span>' + bidiRichText(g.verdict) + '</span></p>' +
       g.issues.map(x => '<article class="intel-alert"><b>' + esc(x.level) + ' — ' + bidiRichText(x.title) + '</b><p>' + bidiRichText(x.detail) + '</p><small>الإصلاح: ' + bidiRichText(x.fix) + '</small></article>').join('');
     return g;
   }
@@ -908,9 +932,9 @@
       '<label>الاسم<input name="altName" placeholder="مثال: مورد الجملة" autocomplete="off"></label>' +
       '<label>النوع<select name="altKind"><option>مورد</option><option>قناة</option></select></label>' +
       '<label>تكلفة المنتج (ج.م)<input name="altCost" type="number" inputmode="decimal" step="any" min="0"></label>' +
-      '<label>رسوم %<input name="altFee" type="number" inputmode="decimal" step="any" min="0"></label>' +
+      '<label>رسوم ٪<input name="altFee" type="number" inputmode="decimal" step="any" min="0"></label>' +
       '<label>مهلة (يوم)<input name="altLead" type="number" inputmode="decimal" step="any" min="0"></label>' +
-      '<label>تغير الطلب %<input name="altDemand" type="number" inputmode="decimal" step="any" placeholder="0"></label>' +
+      '<label>تغير الطلب ٪<input name="altDemand" type="number" inputmode="decimal" step="any" placeholder="0"></label>' +
       '<div class="actions"><button class="btn btn-primary btn-small" type="submit">قارن بديلي</button>' +
       (c.custom ? '<button class="btn btn-ghost btn-small" id="intelAltClear" type="button">ارجع للبدائل الافتراضية</button>' : '') +
       '</div><p class="note" id="intelAltStatus" role="status"></p></form>' +
@@ -1059,7 +1083,7 @@
       '<label>ثابت إضافي شهري (ج.م)<input name="expFixed" type="number" inputmode="decimal" step="any" min="0"></label>' +
       '<label>تسويق إضافي شهري (ج.م)<input name="expMarketing" type="number" inputmode="decimal" step="any" min="0"></label>' +
       '<label>طلب جديد متوقع (وحدة/شهر)<input name="expDemand" type="number" inputmode="decimal" step="any" min="0"></label>' +
-      '<label>أكل من الحالي %<input name="expCannibal" type="number" inputmode="decimal" step="any" min="0" max="100" placeholder="0"></label>' +
+      '<label>أكل من الحالي ٪<input name="expCannibal" type="number" inputmode="decimal" step="any" min="0" max="100" placeholder="0"></label>' +
       '<div class="actions"><button class="btn btn-primary btn-small" type="submit">قارن بديلي</button>' +
       (c.custom ? '<button class="btn btn-ghost btn-small" id="intelExpansionClear" type="button">ارجع للبدائل الافتراضية</button>' : '') +
       '</div><p class="note" id="intelExpansionStatus" role="status"></p></form>' +
@@ -1112,8 +1136,8 @@
       '<h4>' + numHtml(a.rank) + ') ' + bidiRichText(a.title) + '</h4>' +
       '<small>' + esc(a.category) + ' · مصدره: ' + bidiRichText(a.source) + '</small></div>' +
       '<p>' + bidiRichText(a.reason) + '</p>' +
-      '<p class="pro-meta"><span class="nowrap">المرصود: <b>' + numHtml(a.observed.value) + ' ' + esc(a.observed.unit) + '</b></span> · ' +
-      '<span class="nowrap">' + esc(a.threshold.label) + ': <b>' + numHtml(a.threshold.value) + ' ' + esc(a.threshold.unit) + '</b></span></p>' +
+      '<p class="pro-meta"><span class="nowrap">المرصود: <b>' + numHtml(a.observed.value) + ' ' + esc(String(a.observed.unit).replace(/%/g, '٪')) + '</b></span> · ' +
+      '<span class="nowrap">' + esc(a.threshold.label) + ': <b>' + numHtml(a.threshold.value) + ' ' + esc(String(a.threshold.unit).replace(/%/g, '٪')) + '</b></span></p>' +
       '<p><b>الإجراء المقترح بموافقتك:</b> ' + bidiRichText(a.action) + '</p>' +
       '<small>موعد المراجعة: ' + (a.reviewDate ? '<bdi class="bidi-iso" dir="ltr">' + esc(a.reviewDate) + '</bdi>'
         : '<span class="nowrap">خلال ' + numHtml(a.reviewInDays) + ' يوم</span>') +
@@ -1388,6 +1412,97 @@
     if (clear) clear.addEventListener('click', () => { save(SEASONAL_STOCK_KEY, []); renderSeasonalStock(E, proj, plan); });
   }
 
+  function renderSeasonalMarketing(E, proj, plan) {
+    const box = $('#intelSeasonalMarketing'); if (!box || !E.seasonalMarketingPlan) return;
+    const custom = load(SEASONAL_MARKETING_KEY, []);
+    lastSeasonalMarketing = E.seasonalMarketingPlan(proj, plan,
+      { strategies: Array.isArray(custom) ? custom : [],
+        startMonth: new Date().getMonth() + 1 });
+    const c = lastSeasonalMarketing;
+    if (!c.valid) {
+      box.innerHTML = '<div class="empty-state"><b>لا خطة تسويق بعد</b><p>' + bidiRichText(c.note) + '</p></div>';
+      return;
+    }
+    const money = n => '<bdi class="bidi-iso">' + numHtml(n) + ' ج.م</bdi>';
+    const cb = c.currentBase;
+    const maxAbs = Math.max(1, ...c.ranked.map(a => Math.abs(a.expectedNet)));
+    const rows = c.ranked.map(a =>
+      '<tr' + (a.rank === 1 ? ' class="intel-winner"' : '') + '><td><b>' + numHtml(a.rank) + ') ' + nameHtml(a.name) + '</b>' +
+      (a.rank === 1 ? ' ★' : '') + '<small>' + bidiRichText(a.verdict) + '</small>' +
+      '<small>' + bidiRichText(a.source) + '</small></td>' +
+      '<td>' + money(a.expectedNet) +
+      '<small><span class="nowrap">حتمي ' + money(a.horizonNet) + '</span></small>' +
+      '<small><span class="nowrap">فرق ' + signedHtml(a.deltaVsEven) + ' ج.م</span></small>' +
+      '<span class="cmp-track" aria-hidden="true"><span class="cmp-bar' + (a.expectedNet < 0 ? ' cmp-neg' : '') +
+      '\" style="width:' + Math.max(2, Math.abs(a.expectedNet) / maxAbs * 100).toFixed(1) + '%"></span></span></td>' +
+      '<td><span class="nowrap">' + numHtml(a.totalSalesUnits) + ' وحدة</span>' +
+      '<small><span class="nowrap">طلب إضافي ' + signedHtml(a.extraUnitsVsEven) + ' وحدة</span></small>' +
+      '<small><span class="nowrap">تعادل تسويق ' +
+      (a.breakEvenExtraUnits == null ? 'غير محسوب' : numHtml(a.breakEvenExtraUnits) + ' وحدة') +
+      '</span></small></td>' +
+      '<td><span class="nowrap">خسارة ' + arPctHtml(a.lossProbability) + '</span>' +
+      '<small><span class="nowrap">نقد سالب ' + arPctHtml(a.cashNegativeProbability) + '</span></small>' +
+      '<small><span class="nowrap">أسوأ ٥٪ ' + money(a.worst5Net) + '</span></small></td>' +
+      '<td>' + money(a.totalSpend) +
+      '<small><span class="nowrap">تركيز ذروة ' + arPctHtml(a.peakTiltPercent) + '</span></small>' +
+      '<small><span class="nowrap">قبل الذروة ' + arPctHtml(a.prePeakPercent) + '</span></small>' +
+      '<small><span class="nowrap">أشهر سالبة ' + numHtml(a.negativeMonths) + '</span></small>' +
+      '</td></tr>').join('');
+    const best = c.bestByScore;
+    const monthRows = best.months.map(m =>
+      '<tr><td><span class="nowrap">الشهر ' + numHtml(m.month) + '</span>' +
+      '<small><span class="nowrap">عامل موسم ' + numHtml(m.factor) + '</span></small></td>' +
+      '<td>' + money(m.spend) +
+      '<small><span class="nowrap">وزن ' + numHtml(m.weight) + '</span></small></td>' +
+      '<td>' + numHtml(m.baseDemandUnits) + ' وحدة</td>' +
+      '<td>' + numHtml(m.demandUnits) + ' وحدة' +
+      '<small><span class="nowrap">مبيعات ' + numHtml(m.salesUnits) + ' وحدة</span></small></td>' +
+      '<td>' + money(m.net) + '</td></tr>').join('');
+    box.innerHTML =
+      '<p class="note">' + bidiRichText(c.note) + ' موسميتك «' + esc(c.seasonality) +
+      '» على أفق ' + numHtml(c.monthsCount) + ' أشهر من الشهر ' + numHtml(c.startMonth) +
+      '، وطلب أساسي ' + numHtml(cb.expectedDemand) + ' وحدة/شهر وميزانية تسويق شهرية ' +
+      money(cb.marketingMonthly) + ' وإجمالي أفق ثابت ' + money(cb.totalBudget) +
+      '. الأعلى درجة: <b>' + nameHtml(best.name) + '</b> بصافي متوقع ' +
+      money(best.expectedNet) + '، والأأمن نقدًا: <b>' + nameHtml(c.safest.name) +
+      '</b> باحتمال نقد سالب ' + arPctHtml(c.safest.cashNegativeProbability) +
+      '. كل توزيع محاكاة ' + numHtml(c.trials) + ' احتمالًا بنفس البذرة.</p>' +
+      '<div class="intel-table-wrap" role="region" aria-label="خطة تسويق موسمية باحتمالات" tabindex="0">' +
+      '<table class="intel-table cmp-table seasonal-marketing-table"><caption>توزيعات تسويق مرتبة بالدرجة المعلنة على أفق ' +
+      toArDigits(c.monthsCount) + ' أشهر بإجمالي ثابت: صافي وطلب إضافي وخسارة ونقد سالب (ج.م)</caption>' +
+      '<thead><tr><th>التوزيع</th><th>صافي متوقع</th><th>مبيعات وطلب إضافي</th><th>احتمال خسارة</th><th>صرف وتوقيت</th></tr></thead>' +
+      '<tbody>' + rows + '</tbody></table></div>' +
+      '<h4>خطة الأشهر للتوزيع الأعلى درجة</h4>' +
+      '<div class="intel-table-wrap" role="region" aria-label="صرف وطلب أشهر التوزيع الأعلى درجة" tabindex="0">' +
+      '<table class="intel-table cmp-table seasonal-marketing-months-table"><caption>صرف شهري حتمي للتوزيع الأعلى درجة: ميزانية وطلب موسمي وصافي (ج.م ووحدة)</caption>' +
+      '<thead><tr><th>الشهر</th><th>صرف تسويق</th><th>طلب أساسي</th><th>طلب بعد التسويق</th><th>صافي الشهر</th></tr></thead>' +
+      '<tbody>' + monthRows + '</tbody></table></div>' +
+      '<form id="intelSeasonalMarketingForm" class="cmp-form"><h4>أضف توزيع تسويقك الحقيقي (اختياري، يبقى على جهازك)</h4>' +
+      '<label><span class="cmp-label">الاسم</span><input name="mktName" placeholder="مثال: تركيز قبل الموسم" autocomplete="off"></label>' +
+      '<label><span class="cmp-label">تركيز ذروة ٪</span><small>٠ متساوٍ، ١٠٠ بوزن الموسم</small><input name="mktTilt" type="number" inputmode="decimal" step="any" min="0" max="100" placeholder="50"></label>' +
+      '<label><span class="cmp-label">صرف قبل الذروة ٪</span><small>تقديم ميزانية الشهر التالي</small><input name="mktPre" type="number" inputmode="decimal" step="any" min="0" max="100" placeholder="0"></label>' +
+      '<div class="actions"><button class="btn btn-primary btn-small" type="submit">قارن توزيعي</button>' +
+      (c.custom ? '<button class="btn btn-ghost btn-small" id="intelSeasonalMarketingClear" type="button">ارجع للتوزيعات الافتراضية</button>' : '') +
+      '</div><p class="note" id="intelSeasonalMarketingStatus" role="status"></p></form>' +
+      '<p class="note"><b>معيار الترتيب:</b> ' + bidiRichText(c.criteria) + '</p>' +
+      '<p class="note"><b>الافتراضات:</b> ' + bidiRichText(c.assumptions) + '</p>' +
+      '<p class="note"><b>الحدود:</b> ' + bidiRichText(c.limits) + '</p>';
+    const form = $('#intelSeasonalMarketingForm');
+    if (form) form.addEventListener('submit', ev => {
+      ev.preventDefault();
+      const fd = new FormData(form);
+      const val = (k, fb) => { const v = fd.get(k); return v === '' || v == null ? fb : Number(v); };
+      const alt = { name: String(fd.get('mktName') || '').trim() || 'توزيعي',
+        peakTiltPercent: val('mktTilt', 50), prePeakPercent: val('mktPre', 0) };
+      save(SEASONAL_MARKETING_KEY, [alt]);
+      renderSeasonalMarketing(E, proj, plan);
+      const st = $('#intelSeasonalMarketingStatus');
+      if (st) st.textContent = 'اتقارن توزيعك «' + alt.name + '» بالمتساوي — محفوظ على جهازك فقط.';
+    });
+    const clear = $('#intelSeasonalMarketingClear');
+    if (clear) clear.addEventListener('click', () => { save(SEASONAL_MARKETING_KEY, []); renderSeasonalMarketing(E, proj, plan); });
+  }
+
   function renderOnePager(E, proj, plan) {
     const box = $('#intelOnePager'); if (!box || !E.funderOnePager) return;
     lastOnePager = E.funderOnePager(proj, plan, { summary: lastSummary, weeklyEntries: weekly(),
@@ -1471,7 +1586,7 @@
       status.className = 'note ok';
       status.textContent = 'اكتمل التحليل: ' + fmt(adv.trials) + ' احتمال على جهازك.';
       out.innerHTML = '<p class="intel-verdict">' + bidiRichText(exp.verdict) + '</p>' +
-        '<div class="intel-confidence" role="img" aria-label="ثقة النموذج ' + exp.confidence.score + ' من 100"><span>ثقة النموذج: <b>' + esc(exp.confidence.grade) + ' (' + exp.confidence.score + '/100)</b></span><span class="intel-meter"><i style="width:' + exp.confidence.score + '%"></i></span><small>' + bidiRichText(exp.confidence.reasons.join('؛ ')) + '</small></div>' +
+        '<div class="intel-confidence" role="img" aria-label="ثقة النموذج ' + exp.confidence.score + ' من 100"><span>ثقة النموذج: <b>' + esc(exp.confidence.grade) + ' (' + toArDigits(exp.confidence.score) + '/' + toArDigits(100) + ')</b></span><span class="intel-meter"><i style="width:' + exp.confidence.score + '%"></i></span><small>' + bidiRichText(exp.confidence.reasons.join('؛ ')) + '</small></div>' +
         '<ul class="intel-lines">' + exp.lines.map(x => '<li>' + bidiRichText(x) + '</li>').join('') + '</ul>';
       // حساسية ماذا-لو: صافي متوقع عند ±10% لكل عامل
       const base = E.expectedMonthlyNet(p, plan);
@@ -1492,7 +1607,7 @@
           '<p class="note">الأثر على الصافي الشهري المتوقع عند تغيير العامل ±١٠٪ وحده، بقية العوامل ثابتة.</p>' +
           '<div class="intel-whatif"><h4>جرّب بنفسك — منزلقات ماذا لو</h4>' +
           [['price','السعر ٪'],['demand','الطلب ٪'],['cost','التكلفة ٪']].map(([id,label]) =>
-            '<label class="intel-slider">' + label + ' <output id="intelWiOut-' + id + '">0%</output>' +
+            '<label class="intel-slider">' + label + ' <output id="intelWiOut-' + id + '">٠٪</output>' +
             '<input type="range" data-no-save id="intelWi-' + id + '" min="-30" max="30" step="1" value="0" aria-label="تغيير ' + label + '"></label>').join('') +
           '<p class="note" id="intelWiResult" aria-live="polite"></p></div>';
         const wiUpdate = () => {
@@ -1523,6 +1638,7 @@
       renderTimedOffers(E, p, plan);
       renderTimedChannels(E, p, plan);
       renderSeasonalStock(E, p, plan);
+      renderSeasonalMarketing(E, p, plan);
       renderOnePager(E, p, plan);
       renderGuard(); const alerts = renderAlerts(); renderScenarios(); renderPlan(alerts); renderGoal();
       const saveBtn = $('#intelSaveScenBtn'); if (saveBtn) saveBtn.disabled = false;
@@ -1550,7 +1666,7 @@
     if (memoBtn) memoBtn.addEventListener('click', () => {
       const p = project();
       const memo = decisionMemo({ business: p.business || p.name || 'مشروعي', summary: lastSummary, meta: lastMeta,
-        tornado: lastTornado, grid: lastGrid, stress: lastStress, waterfall: lastWaterfall, planActual: lastPlanActual, templates: lastTemplates, chain: lastChain, compare: lastCompare, staffing: lastStaffing, expansion: lastExpansion, proactive: lastProactive, offers: lastOffers, channels: lastChannels, seasonalStock: lastSeasonalStock, onePager: lastOnePager, current: { price: num(p.sellPrice || p.price) || null, marketing: num(p.marketingBudget || p.marketing) || null, fixedMonthly: num(p.fixedMonthly) || null },
+        tornado: lastTornado, grid: lastGrid, stress: lastStress, waterfall: lastWaterfall, planActual: lastPlanActual, templates: lastTemplates, chain: lastChain, compare: lastCompare, staffing: lastStaffing, expansion: lastExpansion, proactive: lastProactive, offers: lastOffers, channels: lastChannels, seasonalStock: lastSeasonalStock, seasonalMarketing: lastSeasonalMarketing, onePager: lastOnePager, current: { price: num(p.sellPrice || p.price) || null, marketing: num(p.marketingBudget || p.marketing) || null, fixedMonthly: num(p.fixedMonthly) || null },
         guard: inputGuard(p), alerts: JSON.parse(($('#intelPlan') || {}).dataset?.alerts || '[]') });
       const blob = new Blob([memo], { type: 'text/markdown;charset=utf-8' });
       const a = document.createElement('a');
@@ -1561,7 +1677,7 @@
     const copyBtn = $('#intelMemoCopyBtn');
     if (copyBtn) copyBtn.addEventListener('click', async () => {
       const p = project();
-      const memo = decisionMemo({ business: p.business || p.name || 'مشروعي', summary: lastSummary, meta: lastMeta, tornado: lastTornado, grid: lastGrid, stress: lastStress, waterfall: lastWaterfall, planActual: lastPlanActual, templates: lastTemplates, chain: lastChain, compare: lastCompare, staffing: lastStaffing, expansion: lastExpansion, proactive: lastProactive, offers: lastOffers, channels: lastChannels, seasonalStock: lastSeasonalStock, onePager: lastOnePager,
+      const memo = decisionMemo({ business: p.business || p.name || 'مشروعي', summary: lastSummary, meta: lastMeta, tornado: lastTornado, grid: lastGrid, stress: lastStress, waterfall: lastWaterfall, planActual: lastPlanActual, templates: lastTemplates, chain: lastChain, compare: lastCompare, staffing: lastStaffing, expansion: lastExpansion, proactive: lastProactive, offers: lastOffers, channels: lastChannels, seasonalStock: lastSeasonalStock, seasonalMarketing: lastSeasonalMarketing, onePager: lastOnePager,
         current: { price: num(p.sellPrice || p.price) || null, marketing: num(p.marketingBudget || p.marketing) || null, fixedMonthly: num(p.fixedMonthly) || null }, alerts: [] });
       try { await navigator.clipboard.writeText(memo); $('#intelStatus').textContent = 'اتنسخت مذكرة القرار — الصقها في واتساب أو مستند.'; }
       catch (_) { $('#intelStatus').textContent = 'النسخ غير متاح هنا — استخدم زر تنزيل المذكرة.'; }

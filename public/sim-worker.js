@@ -1,5 +1,5 @@
 // عامل محاكاة الخلفية: ملايين الاحتمالات دون تجميد الواجهة، مع تقدم حقيقي وإلغاء ونتائج جزئية
-importScripts('platform-core.js?v=v64', 'sim-engine.js?v=v64');
+importScripts('platform-core.js?v=v65', 'sim-engine.js?v=v65');
 let job = null, kind = null, startedAt = 0, cancelled = false, lastSummaryAt = 0;
 
 function postProgress(extra, forceSummary) {
