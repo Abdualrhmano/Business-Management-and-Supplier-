@@ -675,6 +675,60 @@
       note: 'سيناريوهات ضغط حتمية مركبة على الصافي المتوقع، لا احتمالات لها بذاتها؛ الاحتمالات من المحاكاة.' };
   }
 
+
+  // ===== قطاع v53: شلال مساهمات — تفكيك الصافي الشهري المتوقع من الإيراد إلى الصافي =====
+  // حساب حتمي على نفس مدخلات expectedMonthlyNet: مبيعات × ربح وحدة − تسويق − ثابت − احتفاظ.
+  // كل خطوة مبلغ موقّع، ومجموع الخطوات = الصافي حرفيًا (تسوية تقريب ربح الوحدة معلنة إن لزمت).
+  function contributionWaterfall(project, planInput) {
+    const p = Core.normalizeProject(project);
+    const plan = planInput || currentPlan(p);
+    const d = derivePlan(p, plan);
+    if (d.profitUnit == null) {
+      return { valid: false, steps: [], net: null, revenue: 0, salesUnits: 0,
+        note: 'لا شلال بعد: ربح الوحدة غير قابل للحساب على مدخلاتك (سعر/تكلفة/رسوم+مرتجعات) — راجع نموذج المشروع.' };
+    }
+    const hijriApplied = p.hijriEnabled || /هجرية|رمضانية/.test(p.seasonality || '');
+    const avgFactor = hijriApplied ? Core.hijriSeasonality(p).rows.reduce((a, r) => a + r.factor, 0) / 12 : 1;
+    const demand = d.expectedDemand * avgFactor;
+    const sales = Math.min(demand, p.capacity > 0 ? p.capacity : demand);
+    const feeRate = Math.min(p.feePercent, 99) / 100;
+    const returnRate = Math.min(p.returnRatePercent, 99) / 100;
+    const holding = d.stockTarget * p.productCost * p.holdingRatePercent / 100 / 12;
+    const raw = [
+      { id: 'revenue', label: 'إيراد المبيعات', amount: sales * d.sellPrice },
+      { id: 'returns', label: 'مرتجعات متوقعة', amount: -sales * d.sellPrice * returnRate },
+      { id: 'fees', label: 'رسوم بيع (نسبة + ثابتة)', amount: -sales * (d.sellPrice * feeRate + p.feeFixed) },
+      { id: 'product', label: 'تكلفة المنتج', amount: -sales * p.productCost },
+      { id: 'packShip', label: 'تغليف وشحن', amount: -sales * (p.packaging + p.shipping) },
+      { id: 'ad', label: 'إعلان لكل بيعة', amount: -sales * p.adPerSale },
+    ];
+    if (d.mixDelta) raw.push({ id: 'mix', label: 'أثر مزيج المنتجات', amount: sales * d.mixDelta });
+    raw.push(
+      { id: 'marketing', label: 'ميزانية التسويق', amount: -d.marketingBudget },
+      { id: 'fixed', label: 'مصاريف ثابتة شهرية', amount: -p.fixedMonthly },
+      { id: 'holding', label: 'تكلفة احتفاظ بالمخزون', amount: -holding },
+    );
+    const net = expectedMonthlyNet(p, plan);
+    const steps = raw.map(s => ({ id: s.id, label: s.label, amount: r2(s.amount) }));
+    const residual = r2(net - steps.reduce((a, s) => a + s.amount, 0));
+    if (Math.abs(residual) >= 0.01)
+      steps.push({ id: 'rounding', label: 'تسوية تقريب ربح الوحدة', amount: residual });
+    const revenue = steps[0].amount;
+    let cumulative = 0;
+    steps.forEach(s => {
+      s.before = r2(cumulative);
+      cumulative = r2(cumulative + s.amount);
+      s.cumulative = cumulative;
+      s.shareOfRevenuePercent = revenue > 0 ? r2(s.amount / revenue * 100) : null;
+    });
+    const drains = steps.filter(s => s.amount < 0);
+    const biggestDrain = drains.length ? drains.reduce((a, s) => (s.amount < a.amount ? s : a), drains[0]) : null;
+    return { valid: true, steps, net, revenue, salesUnits: r2(sales), sellPrice: d.sellPrice,
+      profitUnit: d.profitUnit, biggestDrain,
+      netShareOfRevenuePercent: revenue > 0 ? r2(net / revenue * 100) : null,
+      note: 'شلال حتمي على الصافي الشهري المتوقع عند مدخلاتك وخطتك الحالية: إيراد ثم كل استنزاف حتى الصافي، ومجموع الخطوات يطابق الصافي. افتراضات الطلب والسعة والموسمية كما في المحاكاة؛ لا توقع سوق.' };
+  }
+
   // ===== جبهة باريتو ثلاثية: ربح (P50) / مخاطرة (نقد سالب) / سيولة (نقد P10 وأشهر سالبة) =====
   function paretoFront(entries) {
     const liq = e => e.summary.cashP10 == null ? -Infinity : e.summary.cashP10;
@@ -1366,7 +1420,7 @@
     };
   }
 
-  const api = { SIM_LEVELS, levelById, createStreamingStats, planBounds, currentPlan, derivePlan, planToFields, simContext, createSimJob, runSimulation, lhsPlans, seedPlans, mutatePlans, createSearchJob, runSearch, planScore, morrisSensitivity, paretoFront, expectedMonthlyNet, SHOCK_ASSUMPTIONS, SHOCK_CATALOG, normalizeProjectModel, pipeline, explainDecision, valueOfInformation, comparePlansDetailed, calibrateFromWeekly, tailCopulaComparison, minimaxRegret, realOptions, sobolIndices, advancedProbability, decisionGrid, stressScenarios, createUniformSampler, CAUSE_DEFS, REGRET_SCENARIOS };
+  const api = { SIM_LEVELS, levelById, createStreamingStats, planBounds, currentPlan, derivePlan, planToFields, simContext, createSimJob, runSimulation, lhsPlans, seedPlans, mutatePlans, createSearchJob, runSearch, planScore, morrisSensitivity, paretoFront, expectedMonthlyNet, SHOCK_ASSUMPTIONS, SHOCK_CATALOG, normalizeProjectModel, pipeline, explainDecision, valueOfInformation, comparePlansDetailed, calibrateFromWeekly, tailCopulaComparison, minimaxRegret, realOptions, sobolIndices, advancedProbability, decisionGrid, stressScenarios, contributionWaterfall, createUniformSampler, CAUSE_DEFS, REGRET_SCENARIOS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.SimEngine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

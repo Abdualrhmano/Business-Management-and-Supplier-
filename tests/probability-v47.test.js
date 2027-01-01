@@ -1,4 +1,4 @@
-// v52: توسعة الاحتمالات — هدف المستخدم، نجاح مشترك، استرداد رأس مال، تتابع نقد، أسوأ شهر
+// v53: توسعة الاحتمالات — هدف المستخدم، نجاح مشترك، استرداد رأس مال، تتابع نقد، أسوأ شهر
 // كل فرضية آليًا بأرقام: بذرة، رتابة، حدود، شذوذ، تقارب، مئويات/ذيول، وحدات، اتساق حكم/احتياطي/خطة
 const assert = require('assert');
 const fs = require('fs');
@@ -30,7 +30,7 @@ console.log('stress goal/jointGoal/joint/recovery6/streak2/streak3/worstP50:',
   stress.capitalRecovery.byMonth6Percent, stress.negativeCashStreak.probAtLeast2Percent,
   stress.negativeCashStreak.probAtLeast3Percent, stress.worstMonthNet.p50);
 
-check('بذرة ثابتة تعيد كل أرقام v52 حرفيًا وبذرة أخرى قريبة', () => {
+check('بذرة ثابتة تعيد كل أرقام v53 حرفيًا وبذرة أخرى قريبة', () => {
   const again = Sim.runSimulation(proj, plan, { trials: 100000, seed: 42, goalMonthlyNet: 10000 });
   assert.deepStrictEqual(
     [again.goal, again.jointProfitCashSafePercent, again.capitalRecovery, again.negativeCashStreak, again.worstMonthNet],
@@ -157,11 +157,11 @@ check('مئويات وذيول ووحدات: ترتيب وCVaR واحتمالا�
   }
 });
 
-check('اتساق شرح/حكم/احتياطي/خطة مع أرقام v52', () => {
+check('اتساق شرح/حكم/احتياطي/خطة مع أرقام v53', () => {
   const adv = Sim.advancedProbability(stressed, Sim.currentPlan(stressed), null,
     { trials: 50000, seed: 42, weeklyEntries: [], goalMonthlyNet: 20000 });
   assert.ok(adv.summary.goal && adv.summary.capitalRecovery && adv.summary.negativeCashStreak && adv.summary.worstMonthNet,
-    'advanced bundle carries v52');
+    'advanced bundle carries v53');
   const out = I.goalOutlook(adv.summary);
   assert.strictEqual(out.rows.length, 5);
   assert.ok(out.rows[0].value === adv.summary.goal.probabilityPercent + '%', 'outlook goal = engine goal');
@@ -182,17 +182,17 @@ check('اتساق شرح/حكم/احتياطي/خطة مع أرقام v52', () =
   assert.deepStrictEqual(I.goalOutlook(null).rows, []);
 });
 
-check('واجهة v52: لوحة هدف وختم وكسر كاش وعامل خدمة', () => {
+check('واجهة v53: لوحة هدف وختم وكسر كاش وعامل خدمة', () => {
   const html = fs.readFileSync('public/index.html', 'utf8');
   const js = fs.readFileSync('public/intelligence.js', 'utf8');
   const css = fs.readFileSync('public/platform.css', 'utf8');
   const sw = fs.readFileSync('public/sw.js', 'utf8');
-  for (const m of ['id="intelGoalInput"', 'id="intelGoal"', 'هدفك واسترداد رأس المال', 'جديد v52', '>v52<', 'إصدار v52', 'platform.css?v=v52'])
+  for (const m of ['id="intelGoalInput"', 'id="intelGoal"', 'هدفك واسترداد رأس المال', 'جديد v53', '>v53<', 'إصدار v53', 'platform.css?v=v53'])
     assert.ok(html.includes(m), 'html ' + m);
-  for (const m of ['goalOutlook', 'goalMonthlyNet: goalValue()', 'platform-goal-net-v1', "sim-engine.js?v=v52"])
+  for (const m of ['goalOutlook', 'goalMonthlyNet: goalValue()', 'platform-goal-net-v1', "sim-engine.js?v=v53"])
     assert.ok(js.includes(m), 'js ' + m);
   assert.ok(css.includes('.intel-goal-stats') && css.includes('.intel-goal-panel'));
-  assert.ok(sw.includes('qarari-shell-v52'));
+  assert.ok(sw.includes('qarari-shell-v53'));
 });
 
-console.log('probability-v52: ' + passed + '/' + passed);
+console.log('probability-v53: ' + passed + '/' + passed);

@@ -1793,7 +1793,7 @@ html[data-theme="light"][data-a11y-contrast="high"]{--tabbar-fade:#fff}
   .view-bar strong{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.35}
 }
 
-/* ===== v52: قراري — شكل أنظف وأكثر احترافية =====
+/* ===== v53: قراري — شكل أنظف وأكثر احترافية =====
    قبل: 9 قيم انحناء ظاهرة و131 ظلًا مميزًا في مسح 128 لقطة، وبنفسجي
    خارج هوية السماوي/الذهبي. البنفسجي استُبدل بدرجات سماوية في الملف،
    وهنا تُوحَّد الانحناءات الشاذة على سلم 12/16/22 والظلال على درجتين. */
@@ -1802,10 +1802,27 @@ input,select,textarea,.field,.note,.badge-soft{border-radius:var(--r-sm)}
 .btn,.chip,.tab,.pill{border-radius:999px}
 .card,.panel{box-shadow:var(--shadow-sm)}
 
-/* v52: خريطة قرار سعر×طلب وسيناريوهات ضغط */
+/* v53: خريطة قرار سعر×طلب وسيناريوهات ضغط */
 .intel-grid-panel{grid-column:1/-1}
 .intel-heatmap td,.intel-heatmap th{text-align:center;white-space:nowrap}
 .intel-heat{font-weight:700;border-radius:8px}
 .intel-heat-current{outline:2px solid var(--gold,#f5c542);outline-offset:-2px}
 .intel-stress{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:12px}
 @media(max-width:760px){.intel-stress{grid-template-columns:1fr}}
+
+/* v53: شلال مساهمات + سالب خريطة مميز */
+.intel-waterfall-panel{grid-column:1/-1}
+.intel-heat-neg{color:#fca5a5}
+html[data-theme="light"] .intel-heat-neg{color:#991b1b}
+.wf-chart{display:grid;gap:8px;margin-top:10px}
+.wf-row{display:grid;grid-template-columns:minmax(120px,190px) 1fr minmax(130px,170px);gap:12px;align-items:center}
+.wf-label{font-weight:700}
+.wf-track{position:relative;height:22px;background:rgba(148,163,184,.14);border-radius:8px;overflow:hidden}
+.wf-zero{position:absolute;top:0;bottom:0;width:1px;background:rgba(100,116,139,.55)}
+.wf-bar{position:absolute;top:3px;bottom:3px;border-radius:6px;min-width:3px}
+.wf-revenue{background:rgba(34,211,238,.75)}
+.wf-drain{background:rgba(220,38,38,.55)}
+.wf-gain{background:rgba(245,197,66,.8)}
+.wf-amount{display:grid;gap:2px;text-align:left}
+.wf-amount small{opacity:.75}
+@media(max-width:760px){.wf-row{grid-template-columns:minmax(96px,130px) 1fr;grid-template-rows:auto auto}.wf-amount{grid-column:2;text-align:right}}

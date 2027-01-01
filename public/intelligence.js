@@ -313,6 +313,12 @@
       L.push(''); L.push('## خريطة قرار سعر × طلب');
       L.push('- خلايا رابحة ' + i.grid.profitableShare + '% من الخريطة، وأفضل تركيبة سعر ' + i.grid.best.pricePct + '% وطلب ' + i.grid.best.demandPct + '% بصافي ' + fmt(i.grid.best.net) + ' ج.م، وأثر تفاعل +10%/+10% هو ' + fmtSigned(i.grid.interaction) + ' ج.م فوق مجموع الأثرين منفردين.');
     }
+    if (i.waterfall && i.waterfall.valid && i.waterfall.steps && i.waterfall.steps.length) {
+      L.push(''); L.push('## شلال المساهمات (من الإيراد إلى الصافي الشهري المتوقع)');
+      i.waterfall.steps.forEach(s => L.push('- ' + s.label + ': ' + fmtSigned(s.amount) + ' ج.م (تراكمي ' + fmt(s.cumulative) + ' ج.م)'));
+      L.push('- الصافي الشهري المتوقع: ' + fmt(i.waterfall.net) + ' ج.م — مجموع خطوات الشلال يطابقه حرفيًا.');
+      if (i.waterfall.biggestDrain) L.push('- أكبر استنزاف: ' + i.waterfall.biggestDrain.label + ' بمبلغ ' + fmtSigned(i.waterfall.biggestDrain.amount) + ' ج.م شهريًا.');
+    }
     L.push('');
     L.push('## خطة العمل');
     plan.tasks.forEach(t => L.push('- [' + t.horizon + '] ' + t.title + ' — ' + t.why + ' (مقياس نجاح: ' + t.metric + ')'));
@@ -357,18 +363,25 @@
   const $ = s => document.querySelector(s);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   // عزل اتجاه الرقم الموقّع حتى لا تنفصل إشارته أو تنعكس في نص RTL
-  const signedHtml = n => '<span class="signed-num" dir="ltr">' + esc(fmtSigned(n)) + '</span>';
+  // ar-EG يسبق السالب بعلامة اتجاه عربية (U+061C) تقلب ترتيب الإشارة داخل عزل LTR؛ تُحذف هنا
+  const cleanNum = t => String(t).replace(/[\u061c\u200e\u200f]/g, '');
+  const signedHtml = n => '<span class="signed-num" dir="ltr">' + esc(cleanNum(fmtSigned(n))) + '</span>';
+  // نسبة موقّعة داخل عزل اتجاه واحد: الإشارة قبل الرقم و% ملتصقة به، فلا % يتيمة أول سطر ولا «20%+»
+  const signedPctHtml = n => '<span class="signed-num" dir="ltr">' + esc(cleanNum(fmtSigned(n))) + '%</span>';
+  const pctHtml = n => '<span class="signed-num" dir="ltr">' + esc(String(n)) + '%</span>';
+  const numHtml = n => '<span class="signed-num" dir="ltr">' + esc(cleanNum(fmt(n))) + '</span>';
+  const isolateSignedText = t => esc(t).replace(/([+\u2212-]\d+(?:\.\d+)?%)/g, '<span class="signed-num" dir="ltr">$1</span>');
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v == null ? d : v; } catch (_) { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };
   const SCEN_KEY = 'platform-scenarios-v1';
-  let lastSummary = null, lastMeta = null, lastTornado = null, lastGrid = null, lastStress = null;
+  let lastSummary = null, lastMeta = null, lastTornado = null, lastGrid = null, lastStress = null, lastWaterfall = null;
   const GOAL_KEY = 'platform-goal-net-v1';
   function goalValue() { const el = $('#intelGoalInput'); const v = el ? el.value : load(GOAL_KEY, ''); return v === '' || v == null || !Number.isFinite(Number(v)) ? null : Number(v); }
 
   function ensureSim() {
     if (root.SimEngine) return Promise.resolve(true);
     return new Promise(res => {
-      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v52';
+      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v53';
       sc.onload = () => res(!!root.SimEngine); sc.onerror = () => res(false);
       document.head.appendChild(sc);
     });
@@ -437,20 +450,52 @@
     const g = lastGrid, maxAbs = Math.max(1, ...g.rows.flatMap(r => r.cells.map(c => Math.abs(c.net))));
     const cell = c => {
       const a = Math.min(0.5, Math.abs(c.net) / maxAbs * 0.5).toFixed(2);
-      const bg = c.net >= 0 ? 'rgba(34,211,238,' + a + ')' : 'rgba(245,158,11,' + a + ')';
+      // السالب أحمر واضح بحد أدنى للتشبع حتى لا يشبه المنخفض الموجب السماوي الباهت
+      const bg = c.net >= 0 ? 'rgba(34,211,238,' + a + ')'
+        : 'rgba(220,38,38,' + Math.max(0.22, Number(a)).toFixed(2) + ')';
       const cur = c.pricePct === 0 && c.demandPct === 0;
-      return '<td class="intel-heat' + (cur ? ' intel-heat-current' : '') + '" style="background:' + bg + '" title="سعر ' + c.pricePct + '% وطلب ' + c.demandPct + '%">' + fmt(c.net) + (cur ? ' ★' : '') + '</td>';
+      return '<td class="intel-heat' + (c.net < 0 ? ' intel-heat-neg' : '') + (cur ? ' intel-heat-current' : '') + '" style="background:' + bg + '" title="سعر ' + c.pricePct + '% وطلب ' + c.demandPct + '%">' + numHtml(c.net) + (cur ? ' ★' : '') + '</td>';
     };
     box.innerHTML =
-      '<p class="note">كل خلية صافي شهري متوقع (ج.م) عند سعر وطلب معًا — ★ وضعك الحالي. الخلايا الرابحة ' + g.profitableShare + '% من الخريطة، وأفضلها سعر ' + signedHtml(g.best.pricePct) + '% وطلب ' + signedHtml(g.best.demandPct) + '% بصافي ' + fmt(g.best.net) + ' ج.م.</p>' +
+      '<p class="note">كل خلية صافي شهري متوقع (ج.م) عند سعر وطلب معًا — ★ وضعك الحالي، والخلية الحمراء خسارة والسماوية ربح. الخلايا الرابحة ' + pctHtml(g.profitableShare) + ' من الخريطة، وأفضلها سعر ' + signedPctHtml(g.best.pricePct) + ' وطلب ' + signedPctHtml(g.best.demandPct) + ' بصافي ' + numHtml(g.best.net) + ' ج.م.</p>' +
       '<div class="intel-table-wrap" role="region" aria-label="خريطة قرار سعر في طلب" tabindex="0"><table class="intel-table intel-heatmap"><caption>الصافي الشهري المتوقع (ج.م): الصفوف تغير الطلب والأعمدة تغير السعر</caption><thead><tr><th>طلب \\ سعر</th>' +
-      g.steps.map(x => '<th>' + (x > 0 ? '+' : '') + x + '%</th>').join('') + '</tr></thead><tbody>' +
-      g.rows.map(r => '<tr><th>' + (r.demandPct > 0 ? '+' : '') + r.demandPct + '%</th>' + r.cells.map(cell).join('') + '</tr>').join('') +
+      g.steps.map(x => '<th>' + signedPctHtml(x) + '</th>').join('') + '</tr></thead><tbody>' +
+      g.rows.map(r => '<tr><th>' + signedPctHtml(r.demandPct) + '</th>' + r.cells.map(cell).join('') + '</tr>').join('') +
       '</tbody></table></div>' +
-      '<p class="note">أثر تفاعل رفع السعر والطلب 10% معًا فوق مجموع أثريهما منفردين: <b>' + signedHtml(g.interaction) + ' ج.م</b> — التفاعل الذي لا تراه حساسية عامل واحد.</p>' +
+      '<p class="note">أثر التفاعل عند رفع السعر والطلب ' + signedPctHtml(10) + ' معًا: <b>' + signedHtml(g.interaction) + ' ج.م</b> فوق مجموع أثريهما منفردين — وهو ما لا تراه حساسية عامل واحد.</p>' +
       '<div class="intel-stress">' + lastStress.scenarios.map(x =>
-        '<article class="intel-goal-stat"><span>سيناريو ' + esc(x.label) + '</span><b>' + fmt(x.net) + ' ج.م</b><small>' + esc(x.detail) + ' · الفرق عن الأساس ' + signedHtml(x.delta) + ' ج.م</small></article>').join('') + '</div>' +
+        '<article class="intel-goal-stat"><span>سيناريو ' + esc(x.label) + '</span><b>' + numHtml(x.net) + ' ج.م</b><small>' + isolateSignedText(x.detail) + ' · الفرق عن الأساس ' + signedHtml(x.delta) + ' ج.م</small></article>').join('') + '</div>' +
       '<p class="note">' + esc(g.note) + ' ' + esc(lastStress.note) + '</p>';
+  }
+
+  function renderWaterfall(E, proj, plan) {
+    const box = $('#intelWaterfall'); if (!box || !E.contributionWaterfall) return;
+    lastWaterfall = E.contributionWaterfall(proj, plan);
+    const w = lastWaterfall;
+    if (!w.valid) {
+      box.innerHTML = '<div class="empty-state"><b>لا شلال بعد</b><p>' + esc(w.note) + '</p></div>';
+      return;
+    }
+    const lo = Math.min(0, ...w.steps.map(s => Math.min(s.before, s.cumulative)));
+    const hi = Math.max(1, ...w.steps.map(s => Math.max(s.before, s.cumulative)));
+    const span = hi - lo || 1;
+    const pos = v => ((v - lo) / span * 100).toFixed(2);
+    const zero = pos(0);
+    const rows = w.steps.map(s => {
+      const left = pos(Math.min(s.before, s.cumulative));
+      const width = Math.max(0.6, Math.abs(s.amount) / span * 100).toFixed(2);
+      const cls = s.id === 'revenue' ? 'wf-revenue' : (s.amount < 0 ? 'wf-drain' : 'wf-gain');
+      return '<div class="wf-row"><span class="wf-label">' + esc(s.label) + '</span>' +
+        '<span class="wf-track" dir="ltr" aria-hidden="true"><span class="wf-zero" style="left:' + zero + '%"></span>' +
+        '<span class="wf-bar ' + cls + '" style="left:' + left + '%;width:' + width + '%"></span></span>' +
+        '<span class="wf-amount"><span><b>' + signedHtml(s.amount) + '</b> ج.م</span><small>تراكمي ' + numHtml(s.cumulative) + ' ج.م</small></span></div>';
+    }).join('');
+    box.innerHTML =
+      '<p class="note">من إيراد ' + numHtml(w.revenue) + ' ج.م (' + numHtml(w.salesUnits) + ' بيعة متوقعة × ' + numHtml(w.sellPrice) + ' ج.م) إلى صافي شهري متوقع <b>' + numHtml(w.net) + ' ج.م</b>' +
+      (w.netShareOfRevenuePercent != null ? ' — أي ' + pctHtml(w.netShareOfRevenuePercent) + ' من الإيراد' : '') +
+      (w.biggestDrain ? '. أكبر استنزاف: ' + esc(w.biggestDrain.label) + ' بمبلغ ' + signedHtml(w.biggestDrain.amount) + ' ج.م.' : '.') + '</p>' +
+      '<div class="wf-chart" role="img" aria-label="شلال مساهمات: إيراد ' + esc(fmt(w.revenue)) + ' ج.م ينتهي بصافي ' + esc(fmt(w.net)) + ' ج.م، وأكبر استنزاف ' + esc(w.biggestDrain ? w.biggestDrain.label : 'لا شيء') + '">' + rows + '</div>' +
+      '<p class="note">' + esc(w.note) + '</p>';
   }
   async function runIntel() {
     const status = $('#intelStatus'), out = $('#intelExplain'), tor = $('#intelTornado');
@@ -520,6 +565,7 @@
         wiUpdate();
       }
       renderDecisionGrid(E, p, plan);
+      renderWaterfall(E, p, plan);
       renderGuard(); const alerts = renderAlerts(); renderScenarios(); renderPlan(alerts); renderGoal();
       const saveBtn = $('#intelSaveScenBtn'); if (saveBtn) saveBtn.disabled = false;
     } catch (e) {
@@ -546,7 +592,7 @@
     if (memoBtn) memoBtn.addEventListener('click', () => {
       const p = project();
       const memo = decisionMemo({ business: p.business || p.name || 'مشروعي', summary: lastSummary, meta: lastMeta,
-        tornado: lastTornado, grid: lastGrid, stress: lastStress, current: { price: num(p.sellPrice || p.price) || null, marketing: num(p.marketingBudget || p.marketing) || null, fixedMonthly: num(p.fixedMonthly) || null },
+        tornado: lastTornado, grid: lastGrid, stress: lastStress, waterfall: lastWaterfall, current: { price: num(p.sellPrice || p.price) || null, marketing: num(p.marketingBudget || p.marketing) || null, fixedMonthly: num(p.fixedMonthly) || null },
         guard: inputGuard(p), alerts: JSON.parse(($('#intelPlan') || {}).dataset?.alerts || '[]') });
       const blob = new Blob([memo], { type: 'text/markdown;charset=utf-8' });
       const a = document.createElement('a');
@@ -557,7 +603,7 @@
     const copyBtn = $('#intelMemoCopyBtn');
     if (copyBtn) copyBtn.addEventListener('click', async () => {
       const p = project();
-      const memo = decisionMemo({ business: p.business || p.name || 'مشروعي', summary: lastSummary, meta: lastMeta, tornado: lastTornado, grid: lastGrid, stress: lastStress,
+      const memo = decisionMemo({ business: p.business || p.name || 'مشروعي', summary: lastSummary, meta: lastMeta, tornado: lastTornado, grid: lastGrid, stress: lastStress, waterfall: lastWaterfall,
         current: { price: num(p.sellPrice || p.price) || null, marketing: num(p.marketingBudget || p.marketing) || null, fixedMonthly: num(p.fixedMonthly) || null }, alerts: [] });
       try { await navigator.clipboard.writeText(memo); $('#intelStatus').textContent = 'اتنسخت مذكرة القرار — الصقها في واتساب أو مستند.'; }
       catch (_) { $('#intelStatus').textContent = 'النسخ غير متاح هنا — استخدم زر تنزيل المذكرة.'; }
