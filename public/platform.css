@@ -2070,3 +2070,10 @@ html{scroll-padding-top:var(--sticky-offset)}
 .fees-shipping-table{min-width:860px;table-layout:fixed;width:100%}.fees-shipping-table th:nth-child(1){width:28%}.fees-shipping-table th:nth-child(2){width:20%}.fees-shipping-table th:nth-child(3){width:20%}.fees-shipping-table th:nth-child(4){width:16%}.fees-shipping-table th:nth-child(5){width:16%}.fees-shipping-table td:first-child{min-width:0}
 .fees-shipping-table td{padding-inline:10px}
 .fees-shipping-table td small{margin-top:3px}
+
+/* v70: لوحة تغليف/إعلان لكل بيعة (موضع ٪ في أسماء الصفوف عولج بعزل LTR في intelligence.js) */
+.intel-packaging-ad-panel{grid-column:1/-1}
+.packaging-ad-table{min-width:860px;table-layout:fixed;width:100%}.packaging-ad-table th:nth-child(1){width:28%}.packaging-ad-table th:nth-child(2){width:20%}.packaging-ad-table th:nth-child(3){width:20%}.packaging-ad-table th:nth-child(4){width:16%}.packaging-ad-table th:nth-child(5){width:16%}.packaging-ad-table td:first-child{min-width:0}
+.packaging-ad-table td{padding-inline:10px}
+.packaging-ad-table td small{margin-top:3px}
+.packaging-ad-weeks-table{min-width:760px;table-layout:fixed;width:100%}.packaging-ad-weeks-table th:nth-child(1){width:28%}.packaging-ad-weeks-table th:nth-child(2){width:18%}.packaging-ad-weeks-table th:nth-child(3){width:27%}.packaging-ad-weeks-table th:nth-child(4){width:27%}

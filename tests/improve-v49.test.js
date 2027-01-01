@@ -7,11 +7,11 @@ const ops = read('public/decision-ops.js'), core = read('public/platform-core.js
 let passed = 0;
 function check(name, fn) { fn(); passed++; console.log('✓ ' + name); }
 
-check('ختم v69 وكسر كاش وعامل خدمة', () => {
-  assert.ok(html.includes('>v69<') && html.includes('إصدار v69') && html.includes('محسّن v69'));
+check('ختم v70 وكسر كاش وعامل خدمة', () => {
+  assert.ok(html.includes('>v70<') && html.includes('إصدار v70') && html.includes('محسّن v70'));
   for (const a of ['platform.css', 'ai-config.js', 'platform-core.js', 'platform.js', 'decision-ops.js', 'accessibility.js'])
-    assert.ok(html.includes(a + '?v=v69'), a);
-  assert.ok(sw.includes('qarari-shell-v69'));
+    assert.ok(html.includes(a + '?v=v70'), a);
+  assert.ok(sw.includes('qarari-shell-v70'));
 });
 
 check('لا صفر سالب في أي منسّق أرقام', () => {

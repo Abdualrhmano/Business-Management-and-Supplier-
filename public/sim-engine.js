@@ -4020,7 +4020,221 @@
   }
 
 
-  const api = { SIM_LEVELS, levelById, createStreamingStats, planBounds, currentPlan, derivePlan, planToFields, simContext, createSimJob, runSimulation, lhsPlans, seedPlans, mutatePlans, createSearchJob, runSearch, planScore, morrisSensitivity, paretoFront, expectedMonthlyNet, SHOCK_ASSUMPTIONS, SHOCK_CATALOG, normalizeProjectModel, pipeline, explainDecision, valueOfInformation, comparePlansDetailed, calibrateFromWeekly, tailCopulaComparison, minimaxRegret, realOptions, sobolIndices, advancedProbability, decisionGrid, stressScenarios, contributionWaterfall, planVsActual, sectorTemplates, funderOnePager, decisionChain, supplierChannelCompare, staffingCapacity, expansionCompare, proactiveAlerts, timedOfferCompare, timedChannelCompare, seasonalInventoryPlan, seasonalMarketingPlan, competitorPriceCompare, elasticityCalibration, costReturnsSensitivity, feesShippingSensitivity, ALERT_THRESHOLDS, createUniformSampler, CAUSE_DEFS, REGRET_SCENARIOS };
+  // ===== حساسية التغليف والإعلان لكل بيعة من الفعلي الأسبوعي بحدود صدق (v70) =====
+  // من أسابيعك المسجلة فقط: تغليف وإعلان لكل بيعة مشاهدان منكمشان نحو
+  // مدخلاتك، وسيناريوهات حساسية معلنة (تغليف ±٢٥٪ وإعلان ±٢٥٪)
+  // وحدّا انقلاب الربح. اقتراح بموافقتك فقط — لا تطبيق تلقائي ولا
+  // معايرة مختلقة عند قلة البيانات.
+  function packagingAdSensitivity(project, planInput, opts) {
+    const o = opts || {};
+    const p = Core.normalizeProject(project);
+    const plan = planInput || currentPlan(p);
+    const d = derivePlan(p, plan);
+    const finite = (v, fb) => Number.isFinite(Number(v)) && v !== '' && v != null ? Number(v) : fb;
+    if (!(d.sellPrice > 0) || !(d.expectedDemand > 0) || d.profitUnit == null) {
+      return { valid: false, status: 'invalid', weeks: 0, rows: [], proposal: null,
+        applied: false, requiresApproval: true,
+        note: 'لا حساسية بعد: تحتاج سعر بيع وطلبًا شهريًا وربح وحدة قابلًا للحساب من نموذج مشروعك أولًا.' };
+    }
+    const MIN_WEEKS = 4, K = 4; // حد أسابيع ووزن أولي معلنان
+    const raw = Array.isArray(o.weeklyEntries) ? o.weeklyEntries : [];
+    const rows = [];
+    let rejectedCount = 0;
+    const given = v => v != null && v !== '' && Number.isFinite(Number(v)) && Number(v) >= 0;
+    for (const e of raw.slice(-52)) {
+      if (!e || typeof e !== 'object') { rejectedCount++; continue; }
+      let orders = Number(e.orders) > 0 ? Number(e.orders) : 0;
+      const sales = Number(e.sales) > 0 ? Number(e.sales) : 0;
+      if (!(orders > 0) && sales > 0) orders = sales / d.sellPrice;
+      let packaging = null, packagingSource = 'بلا تغليف مسجل';
+      if (given(e.packagingPerUnit)) {
+        packaging = clamp(Number(e.packagingPerUnit), 0, 1e7);
+        packagingSource = 'تغليف للبيعة سجلته';
+      } else if (given(e.packaging) && e.packaging !== 0) {
+        packaging = clamp(Number(e.packaging), 0, 1e7);
+        packagingSource = 'تغليف للبيعة سجلته';
+      } else if (orders > 0 && given(e.packagingTotal)) {
+        packaging = clamp(Number(e.packagingTotal) / orders, 0, 1e7);
+        packagingSource = 'مستنتج إجمالي تغليف÷طلبات';
+      }
+      let adPerSale = null, adSource = 'بلا إعلان مسجل';
+      if (given(e.adPerSale)) {
+        adPerSale = clamp(Number(e.adPerSale), 0, 1e7);
+        adSource = 'إعلان للبيعة سجلته';
+      } else if (orders > 0 && given(e.adTotal)) {
+        adPerSale = clamp(Number(e.adTotal) / orders, 0, 1e7);
+        adSource = 'مستنتج إجمالي إعلان÷طلبات';
+      } else if (orders > 0 && given(e.spend) && Number(e.spend) > 0) {
+        adPerSale = clamp(Number(e.spend) / orders, 0, 1e7);
+        adSource = 'مستنتج إنفاق تسويقي÷طلبات';
+      }
+      if (packaging == null && adPerSale == null) { rejectedCount++; continue; }
+      rows.push({ week: String(e.week || ('أسبوع ' + (rows.length + 1))).slice(0, 60),
+        orders: r2(clamp(orders, 0, 1e7)),
+        packaging: packaging == null ? null : r2(packaging), packagingSource,
+        adPerSale: adPerSale == null ? null : r2(adPerSale), adSource });
+    }
+    const stats = arr => {
+      const n = arr.length;
+      if (!n) return { n: 0, mean: null, sd: null };
+      const mean = arr.reduce((a, x) => a + x, 0) / n;
+      const sd = n > 1 ? Math.sqrt(arr.reduce((a, x) => a + (x - mean) ** 2, 0) / (n - 1)) : null;
+      return { n, mean, sd };
+    };
+    const dim = (current, obs) => {
+      const st = stats(obs);
+      const ready = st.n >= MIN_WEEKS;
+      const proposed = ready ? r2(clamp((K * current + st.n * st.mean) / (K + st.n), 0, 1e7)) : null;
+      return { ready, weeks: st.n, current: r2(current),
+        observedMean: st.mean == null ? null : r2(st.mean),
+        observedSd: st.sd == null ? null : r2(st.sd),
+        ci95: ready && st.sd != null
+          ? { low: r2(clamp(st.mean - 1.96 * st.sd / Math.sqrt(st.n), 0, 1e7)),
+              high: r2(clamp(st.mean + 1.96 * st.sd / Math.sqrt(st.n), 0, 1e7)) } : null,
+        proposed,
+        deltaPercent: proposed == null || !(current > 0) ? null
+          : r2((proposed / current - 1) * 100) };
+    };
+    const packagingDim = dim(p.packaging,
+      rows.filter(r => r.packaging != null).map(r => r.packaging));
+    const adDim = dim(p.adPerSale,
+      rows.filter(r => r.adPerSale != null).map(r => r.adPerSale));
+    const readyCount = [packagingDim, adDim].filter(x => x.ready).length;
+    const status = readyCount === 2 ? 'full' : readyCount > 0 ? 'partial' : 'insufficient';
+    const trials = clamp(Math.round(finite(o.trials, 8000) / 2) * 2, 100, 50000);
+    const seed = Math.round(finite(o.seed, 70070));
+    const cv = clamp(finite(o.demandCv, 0.3), 0.05, 1);
+    const monthlyOutflow = d.marketingBudget + p.fixedMonthly;
+    const capacity = p.capacity > 0 ? p.capacity : Infinity;
+    const salesBase = Math.min(d.expectedDemand, capacity);
+    const holding = d.stockTarget * p.productCost * p.holdingRatePercent / 100 / 12;
+    const profitUnitFor = (packaging, adPerSale) => {
+      const pc = Core.pricingCalc({ ...p, sellPrice: d.sellPrice, packaging, adPerSale });
+      return pc ? r2(pc.profit + d.mixDelta) : null;
+    };
+    const scenario = (id, name, packaging, adPerSale, source) => {
+      const profitUnit = profitUnitFor(packaging, adPerSale);
+      if (profitUnit == null) return { id, name, packaging: r2(packaging),
+        adPerSale: r2(adPerSale), profitUnit: null, net: null,
+        expectedNet: null, medianNet: null, worst5Net: null,
+        lossProbability: null, cashNegativeProbability: null, source,
+        verdict: 'ربح الوحدة غير قابل للحساب عند هذه التركيبة — الرسوم والمرتجعات تلتهم السعر كله.' };
+      const net = r2(salesBase * profitUnit - monthlyOutflow - holding);
+      const rng = Core.seededRng(seed);
+      const sigma = Math.sqrt(Math.log(1 + cv * cv));
+      let loss = 0, cashNeg = 0, sum = 0;
+      const nets = new Float64Array(trials);
+      for (let t = 0; t < trials; t += 2) {
+        let u = 0, v = 0;
+        while (u === 0) u = rng();
+        while (v === 0) v = rng();
+        const z = Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+        for (const sign of [1, -1]) {
+          const noise = Math.exp(sign * sigma * z - sigma * sigma / 2);
+          const simSales = Math.min(d.expectedDemand * noise, capacity);
+          const sn = simSales * profitUnit - monthlyOutflow - holding;
+          const minCash = Math.min(p.capital - monthlyOutflow, p.capital + sn);
+          if (sn < 0) loss++;
+          if (minCash < 0) cashNeg++;
+          sum += sn; nets[t + (sign > 0 ? 0 : 1)] = sn;
+        }
+      }
+      const sorted = [...nets].sort((a, b) => a - b);
+      return { id, name, packaging: r2(packaging), adPerSale: r2(adPerSale),
+        profitUnit, net,
+        expectedNet: r2(sum / trials),
+        medianNet: r2(sorted[Math.floor(trials / 2)]),
+        worst5Net: r2(sorted[Math.min(trials - 1, Math.floor(trials * 0.05))]),
+        lossProbability: r2(loss / trials * 100),
+        cashNegativeProbability: r2(cashNeg / trials * 100), source, verdict: '' };
+    };
+    const scenarios = [
+      scenario('current', 'مدخلاتك الحالية', p.packaging, p.adPerSale,
+        'تغليف وإعلان نموذج مشروعك كما هما'),
+      scenario('packaging-down', 'تغليف أقل ٢٥٪', p.packaging * 0.75, p.adPerSale,
+        'سيناريو حساسية معلن لا عرض مورد تغليف'),
+      scenario('packaging-up', 'تغليف أعلى ٢٥٪', p.packaging * 1.25, p.adPerSale,
+        'سيناريو حساسية معلن لا توقع أسعار خامات'),
+      scenario('ad-down', 'إعلان أقل ٢٥٪', p.packaging, p.adPerSale * 0.75,
+        'سيناريو حساسية معلن — لا يفترض ثبات الطلب عند خفض الإعلان فعلًا'),
+      scenario('ad-up', 'إعلان أعلى ٢٥٪', p.packaging, p.adPerSale * 1.25,
+        'سيناريو حساسية معلن لا توقع مزاد إعلاني'),
+    ];
+    if (status !== 'insufficient') {
+      scenarios.push(scenario('proposed', 'مقترح من فعليّك الأسبوعي',
+        packagingDim.ready ? packagingDim.proposed : p.packaging,
+        adDim.ready ? adDim.proposed : p.adPerSale,
+        'من أسابيعك المسجلة منكمشًا نحو مدخلاتك — اقتراح بموافقتك فقط'));
+    }
+    const current = scenarios[0];
+    for (const s of scenarios) {
+      s.deltaVsCurrent = s.net == null || current.net == null ? null
+        : r2(s.net - current.net);
+      if (!s.verdict) s.verdict = s.id === 'current'
+        ? 'خط أساسك الحالي: قارن به حساسية التغليف والإعلان والمقترح من فعليّك.'
+        : s.profitUnit <= 0
+          ? 'عند هذه التركيبة تخسر كل وحدة — لا طلب إضافي يعوّض قبل خفض تغليف أو إعلان أو رفع سعر.'
+          : s.deltaVsCurrent > 0.01
+            ? 'يكسب عن الحالي داخل افتراضاتك — تحقق أنه قابل للتحقيق فعلًا لا رقمًا على ورق.'
+            : s.deltaVsCurrent < -0.01
+              ? 'يخسر عن الحالي داخل افتراضاتك — هذا حجم ما يجب أن تحميه من تدهور التغليف أو الإعلان.'
+              : 'مساوٍ للحالي عمليًا داخل افتراضاتك.';
+    }
+    const flip = {
+      packagingIncreasePercentToZeroProfit: d.profitUnit > 0 && p.packaging > 0
+        ? r2(d.profitUnit / p.packaging * 100) : null,
+      adIncreasePercentToZeroProfit: d.profitUnit > 0 && p.adPerSale > 0
+        ? r2(d.profitUnit / p.adPerSale * 100) : null,
+      netPerPackagingPound: r2(-salesBase),
+      netPerAdPound: r2(-salesBase),
+    };
+    const proposal = status === 'insufficient' ? null : {
+      packaging: packagingDim.ready ? packagingDim.proposed : null,
+      adPerSale: adDim.ready ? adDim.proposed : null,
+      requiresApproval: true, applied: false,
+      instruction: 'اقتراح فقط بموافقتك: راجعه ثم عدّل ' +
+        [packagingDim.ready ? 'تغليفك للبيعة' : null,
+         adDim.ready ? 'إعلانك لكل بيعة' : null].filter(Boolean).join(' و') +
+        ' بنفسك في نموذج المشروع إن اقتنعت — لم نطبّق شيئًا على مدخلاتك.',
+    };
+    const cashExplanation = p.capital <= 0
+      ? 'احتمال نقد سالب ١٠٠٪ هنا لأن رأس مالك المعلن صفر والتسويق والثابت يخرجان قبل إيراد الشهر في النموذج — ليس حكم خسارة، وأدخل رأس مال حقيقيًا لقراءة سيولة أصدق.'
+      : null;
+    return { valid: true, status, weeks: rows.length, rejectedCount, rows,
+      trials, seed,
+      thresholds: { minWeeks: MIN_WEEKS, priorWeightWeeks: K },
+      currentBase: { sellPrice: r2(d.sellPrice), expectedDemand: r2(d.expectedDemand),
+        profitUnit: d.profitUnit, packaging: r2(p.packaging),
+        adPerSale: r2(p.adPerSale), capital: r2(p.capital) },
+      packaging: packagingDim, adPerSale: adDim,
+      scenarios, current, flip, proposal,
+      applied: false, requiresApproval: true, cashExplanation,
+      criteria: 'المقترح متوسط موزون معلن لكل بُعد وحده: مدخلاتك الحالية بوزن ٤ أسابيع تمتزج بمتوسط مشاهداتك، ' +
+        'وسيناريوهات الحساسية تغليف ±٢٥٪ وإعلان لكل بيعة ±٢٥٪ حول الحالي، وكل سيناريو يُحاكى ' +
+        trials + ' احتمالًا بنفس البذرة وتذبذب طلب معلن ' + r2(cv * 100) + '٪، ' +
+        'وحدّا الانقلاب من خطية ربح الوحدة في التغليف والإعلان.',
+      assumptions: 'من أسابيعك المسجلة فقط على جهازك — لا بيانات سوق خارجية. تغليف الأسبوع وإعلانه كما سجلتهما، ' +
+        'أو مستنتجين إجمالي تغليف÷طلبات وإجمالي إعلان أو إنفاق تسويقي÷طلبات. لا اقتراح لأي بُعد قبل ٤ أسابيع مسجلة فيه، ' +
+        'والبُعد غير الجاهز يبقى على مدخلاتك الحالية في سيناريو المقترح. حساسية الإعلان وحدها لا تفترض أن الطلب يثبت عند خفضه فعلًا.' +
+        (cashExplanation ? ' ' + cashExplanation : ''),
+      limits: 'اقتراح إرشادي بموافقتك فقط ولا يُطبَّق تلقائيًا؛ تغليف أسبوع قد يشمل شراء خامات بالجملة وإعلان أسبوع قد يثمر طلبات الأسبوع التالي، ' +
+        'فالمشاهد ارتباط بأسابيعك لا حقيقة ثابتة — راجع الأسابيع الشاذة قبل اعتماد المقترح.',
+      note: status === 'insufficient'
+        ? 'لا معايرة مختلقة بعد: أسابيع بتغليف مسجل ' + packagingDim.weeks +
+          ' وبإعلان مسجل ' + adDim.weeks + ' من ٤ لازمة لكل بُعد — ' +
+          'سجّل تغليف وإعلان الأسبوع في التسجيل الأسبوعي وسيظهر المقترح هنا، ' +
+          'وسيناريوهات الحساسية حول الحالي معروضة من الآن.'
+        : status === 'partial'
+          ? 'بُعد واحد قابل للمعايرة من فعليّك والآخر لا بعد: تغليف ' +
+            packagingDim.weeks + ' أسبوعًا وإعلان ' + adDim.weeks +
+            ' أسبوعًا من ٤ لازمة لكل بُعد.'
+          : 'معايرة كاملة من فعليّك: تغليف ' + packagingDim.weeks +
+            ' أسبوعًا وإعلان ' + adDim.weeks +
+            ' أسبوعًا، بموافقتك فقط وبلا تطبيق تلقائي.' };
+  }
+
+
+  const api = { SIM_LEVELS, levelById, createStreamingStats, planBounds, currentPlan, derivePlan, planToFields, simContext, createSimJob, runSimulation, lhsPlans, seedPlans, mutatePlans, createSearchJob, runSearch, planScore, morrisSensitivity, paretoFront, expectedMonthlyNet, SHOCK_ASSUMPTIONS, SHOCK_CATALOG, normalizeProjectModel, pipeline, explainDecision, valueOfInformation, comparePlansDetailed, calibrateFromWeekly, tailCopulaComparison, minimaxRegret, realOptions, sobolIndices, advancedProbability, decisionGrid, stressScenarios, contributionWaterfall, planVsActual, sectorTemplates, funderOnePager, decisionChain, supplierChannelCompare, staffingCapacity, expansionCompare, proactiveAlerts, timedOfferCompare, timedChannelCompare, seasonalInventoryPlan, seasonalMarketingPlan, competitorPriceCompare, elasticityCalibration, costReturnsSensitivity, feesShippingSensitivity, packagingAdSensitivity, ALERT_THRESHOLDS, createUniformSampler, CAUSE_DEFS, REGRET_SCENARIOS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.SimEngine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

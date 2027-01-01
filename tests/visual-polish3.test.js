@@ -29,8 +29,8 @@ check('حركة مخفضة وطباعة', () => {
   return 'reduced-motion + print';
 });
 check('ختم v20 وكسر كاش', () => {
-  assert.ok(html.includes('>v69<') && html.includes('إصدار v69') && html.includes('platform.css?v=v69'));
-  assert.ok(sw.includes('qarari-shell-v69'));
+  assert.ok(html.includes('>v70<') && html.includes('إصدار v70') && html.includes('platform.css?v=v70'));
+  assert.ok(sw.includes('qarari-shell-v70'));
   return 'v20';
 });
 console.log('visual-polish3: ' + passed + '/' + passed + ' ناجح');
