@@ -27,8 +27,8 @@ check('3 فراغ يسار المزيج: آخر فردي يمتد بعرض ال�
   return 'mixFocus بعرض الصف';
 });
 check('ختم v20 وكسر كاش', () => {
-  assert.ok(html.includes('>v83<') && html.includes('إصدار v83') && html.includes('platform.css?v=v83') && html.includes('platform.js?v=v83'));
-  assert.ok(sw.includes('qarari-shell-v83'));
+  assert.ok(html.includes('>v84<') && html.includes('إصدار v84') && html.includes('platform.css?v=v84') && html.includes('platform.js?v=v84'));
+  assert.ok(sw.includes('qarari-shell-v84'));
   assert.ok(js.includes("register('sw.js'"));
   return 'v20';
 });

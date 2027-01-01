@@ -1,4 +1,4 @@
-// v83: first-time testers must not silently inherit example core numbers,
+// v84: first-time testers must not silently inherit example core numbers,
 // invalid core numbers get a plain-English fix list instead of a saved
 // nonsense report or a silent dead click, headline capitalised, Admin
 // paints local details before the slow service-worker check.
@@ -8,10 +8,10 @@ const read = p => fs.readFileSync(p, 'utf8');
 let passed = 0;
 function check(name, fn) { fn(); passed++; console.log('✓ ' + name); }
 
-check('v83 stamps and cache', () => {
+check('v84 stamps and cache', () => {
   const html = read('public/index.html'), sw = read('public/sw.js');
-  assert.ok(html.includes('>v83<') && html.includes('إصدار v83'));
-  assert.ok(sw.includes('qarari-shell-v83') && sw.includes('i18n-en.js?v=v83'));
+  assert.ok(html.includes('>v84<') && html.includes('إصدار v84'));
+  assert.ok(sw.includes('qarari-shell-v84') && sw.includes('i18n-en.js?v=v84'));
   assert.ok(!html.includes('v80') && !sw.includes('qarari-shell-v80'));
 });
 
@@ -55,4 +55,4 @@ check('admin paints local details before service-worker check', () => {
   assert.ok(js.includes('paint(sw,cachesList,estimate);'));
 });
 
-console.log('sector-v83 checks:', passed);
+console.log('sector-v84 checks:', passed);

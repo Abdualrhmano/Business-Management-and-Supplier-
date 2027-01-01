@@ -72,10 +72,10 @@ for (const m of ['# مذكرة قرار — مخبز الحي', '## القرار
 const html = fs.readFileSync('public/index.html', 'utf8');
 for (const m of ['data-view="intelligence"', 'id="intelRunBtn"', 'id="intelSaveScenBtn"', 'id="intelMemoBtn"',
   'id="intelExplain"', 'id="intelTornado"', 'id="intelPlan"', 'id="intelAlerts"', 'id="intelScenarios"',
-  'href="#/intelligence"', '>v83<', 'إصدار v83', 'platform.css?v=v83'])
+  'href="#/intelligence"', '>v84<', 'إصدار v84', 'platform.css?v=v84'])
   assert.ok(html.includes(m), 'html marker: ' + m);
 assert.ok(fs.readFileSync('public/platform.js', 'utf8').includes("intelligence: 'ذكاء القرار'"), 'route title');
-assert.ok(fs.readFileSync('public/sw.js', 'utf8').includes('qarari-shell-v83'), 'sw v27');
+assert.ok(fs.readFileSync('public/sw.js', 'utf8').includes('qarari-shell-v84'), 'sw v27');
 assert.ok(!fs.readFileSync('public/sw.js', 'utf8').includes("'intelligence.js"), 'intelligence lazy outside shell v45');
 const css = fs.readFileSync('public/platform.css', 'utf8');
 for (const m of ['.empty-state', '.intel-loading', '.intel-error', '.tornado-row', '@media print', 'max-width:560px'])
