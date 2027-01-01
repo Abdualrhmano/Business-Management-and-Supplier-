@@ -98,8 +98,8 @@ check('الواجهة والمسارات: ملفات، جلب نماذج، اخ�
   assert.ok(html.includes('عبر الوسيط الخلفي (Worker)'), 'الإنتاج الآمن عبر Worker');
   assert.ok(platformJs.includes("settings.provider === 'profile'"), 'callAI يستخدم الملف المفعّل');
   assert.ok(shopJs.includes("settings.provider === 'profile'"), 'المحل يستخدم الملف المفعّل');
-  assert.ok(html.includes('>v60<') && html.includes('إصدار v60') && html.includes('platform.css?v=v60'));
-  assert.ok(sw.includes('qarari-shell-v60'));
+  assert.ok(html.includes('>v61<') && html.includes('إصدار v61') && html.includes('platform.css?v=v61'));
+  assert.ok(sw.includes('qarari-shell-v61'));
 });
 
 // نقل مزيف: يحاكي مزودًا متوافقًا مع OpenAI لكل نوع مزود دون أي مفتاح حقيقي أو شبكة

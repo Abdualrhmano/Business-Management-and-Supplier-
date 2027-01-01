@@ -1952,7 +1952,7 @@ html[data-theme="light"] .intel-heat-neg{color:#991b1b}
 .cmp-form label{display:grid;gap:4px;font-weight:700}
 .cmp-form .actions,.cmp-form .note{grid-column:1/-1}
 
-/* v60: توظيف/طاقة + إصلاح عيوب جهاز v58 */
+/* v59: توظيف/طاقة + إصلاح عيوب جهاز v58 */
 .intel-staffing-panel{grid-column:1/-1}
 .bidi-wrap{white-space:normal;overflow-wrap:anywhere}
 .chain-rows dd>b{display:inline;white-space:nowrap}
@@ -1963,7 +1963,7 @@ html[data-theme="light"] .intel-heat-neg{color:#991b1b}
 .cmp-table{min-width:760px}
 .cmp-table td:first-child,.cmp-table th:first-child{min-width:220px}
 
-/* v60: فرع ثانٍ/منتج جديد + إصلاح عيوب جهاز v60 */
+/* v60: فرع ثانٍ/منتج جديد + إصلاح عيوب جهاز v59 */
 .intel-expansion-panel{grid-column:1/-1}
 .signed-num{white-space:nowrap;word-break:keep-all}
 .cmp-table td .wrap-ok{white-space:normal;overflow-wrap:anywhere}
@@ -1971,3 +1971,26 @@ html[data-theme="light"] .intel-heat-neg{color:#991b1b}
 @media(max-width:640px){:root{--sticky-offset:194px}}
 html{scroll-padding-top:var(--sticky-offset)}
 .exp-table{min-width:780px;table-layout:fixed;width:100%}.exp-table th:nth-child(1){width:24%}.exp-table th:nth-child(2){width:19%}.exp-table th:nth-child(3){width:18%}.exp-table th:nth-child(4){width:14%}.exp-table th:nth-child(5){width:25%}.exp-table td:first-child{min-width:0}
+
+/* v61: تنبيهات استباقية + إصلاح التفاف جهاز v60 (شهر/الحالي لا تنفرد) */
+.intel-proactive-panel{grid-column:1/-1}
+.pro-counts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}
+.pro-count{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px;font-weight:800}
+.pro-track{display:block;height:12px;border-radius:999px;background:rgba(148,163,184,.18);overflow:hidden}
+.pro-bar{display:block;height:100%;border-radius:999px}
+.pro-bar.pro-high{background:#dc2626}.pro-bar.pro-medium{background:#f59e0b}.pro-bar.pro-low{background:#22d3ee}
+.pro-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+.pro-alert{border:1px solid var(--line-strong);border-inline-start:5px solid #22d3ee;border-radius:var(--r-md);padding:14px 16px;background:var(--glass)}
+.pro-alert.pro-high{border-inline-start-color:#dc2626}
+.pro-alert.pro-medium{border-inline-start-color:#f59e0b}
+.pro-alert p{margin:8px 0;color:var(--muted);line-height:1.7}
+.pro-alert small{color:var(--muted);line-height:1.6}
+.pro-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.pro-head h4{margin:0;font-size:1.02rem}
+.pro-head small{flex-basis:100%}
+.pro-badge{margin-inline-start:0}
+.pro-badge.pro-high{color:#fca5a5;background:rgba(220,38,38,.12);border-color:rgba(220,38,38,.45)}
+.pro-badge.pro-medium{color:#fcd34d;background:rgba(245,158,11,.12);border-color:rgba(245,158,11,.45)}
+.pro-badge.pro-low{color:var(--a)}
+.pro-meta{font-weight:700}
+@media(max-width:560px){.pro-counts{grid-template-columns:1fr}.pro-list{grid-template-columns:1fr}}

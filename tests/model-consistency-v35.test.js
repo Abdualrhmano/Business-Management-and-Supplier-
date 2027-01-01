@@ -79,12 +79,12 @@ check('بطاقات قديمة بارتفاع طبيعي في عمودين صر�
 });
 
 check('أختام v39 وكسر كاش وعامل خدمة', () => {
-  assert.ok(html.includes('>v60<') && html.includes('إصدار v60') && html.includes('مصلّح v60'));
+  assert.ok(html.includes('>v61<') && html.includes('إصدار v61') && html.includes('مصلّح v61'));
   for (const a of ['platform.css', 'platform.js', 'platform-core.js',  'accessibility.js']) {
-    assert.ok(html.includes(a + '?v=v60'), a);
+    assert.ok(html.includes(a + '?v=v61'), a);
   }
-  assert.ok(sw.includes('qarari-shell-v60'));
-  assert.ok(platformJs.includes("register('sw.js?v=v60'"));
+  assert.ok(sw.includes('qarari-shell-v61'));
+  assert.ok(platformJs.includes("register('sw.js?v=v61'"));
 });
 
 console.log('model-consistency-v39: ' + passed + '/' + passed);

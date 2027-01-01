@@ -407,6 +407,17 @@
       L.push('- ' + i.expansion.assumptions);
       L.push('- ' + i.expansion.limits);
     }
+    if (i.proactive && i.proactive.valid) {
+      L.push(''); L.push('## تنبيهات استباقية باحتمالات');
+      L.push('- ' + i.proactive.note);
+      i.proactive.alerts.forEach(a => L.push('- ' + a.rank + ') (' + a.severity + '، ' + a.category + ') ' +
+        a.title + ': ' + a.reason + ' المرصود ' + a.observed.value + ' ' + a.observed.unit +
+        '، ' + a.threshold.label + ' ' + a.threshold.value + ' ' + a.threshold.unit +
+        '. الإجراء المقترح بموافقتك: ' + a.action + ' موعد المراجعة: ' +
+        (a.reviewDate || ('خلال ' + a.reviewInDays + ' يوم')) + '. مصدره: ' + a.source + '.'));
+      L.push('- ' + i.proactive.assumptions);
+      L.push('- ' + i.proactive.limits);
+    }
     if (i.onePager && i.onePager.valid) {
       L.push(''); L.push('## عرض ممول — صفحة واحدة');
       i.onePager.sections.forEach(sec => {
@@ -523,10 +534,12 @@
     });
   };
   const arPctHtml = n => '<span class="signed-num" dir="ltr">' + esc(toArDigits(String(n))) + '%</span>';
+  // «(افتراضي معلن)» لا تنكسر وحدها لسطر ثانٍ في عمود البديل (جهاز v60)
+  const nameHtml = n => esc(n).replace('(افتراضي معلن)', '<span class="nowrap">(افتراضي معلن)</span>');
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v == null ? d : v; } catch (_) { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };
   const SCEN_KEY = 'platform-scenarios-v1';
-  let lastSummary = null, lastMeta = null, lastTornado = null, lastGrid = null, lastStress = null, lastWaterfall = null, lastPlanActual = null, lastTemplates = null, lastOnePager = null, lastChain = null, lastCompare = null, lastStaffing = null, lastExpansion = null;
+  let lastSummary = null, lastMeta = null, lastTornado = null, lastGrid = null, lastStress = null, lastWaterfall = null, lastPlanActual = null, lastTemplates = null, lastOnePager = null, lastChain = null, lastCompare = null, lastStaffing = null, lastExpansion = null, lastProactive = null;
   const GOAL_KEY = 'platform-goal-net-v1';
   const ALT_KEY = 'platform-alternatives-v1';
   const HIRE_KEY = 'platform-hiring-v1';
@@ -536,7 +549,7 @@
   function ensureSim() {
     if (root.SimEngine) return Promise.resolve(true);
     return new Promise(res => {
-      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v60';
+      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v61';
       sc.onload = () => res(!!root.SimEngine); sc.onerror = () => res(false);
       document.head.appendChild(sc);
     });
@@ -805,7 +818,7 @@
     const money = n => '<bdi class="bidi-iso">' + numHtml(n) + ' ج.م</bdi>';
     const maxAbs = Math.max(1, ...c.ranked.map(a => Math.abs(a.expectedNet)));
     const rows = c.ranked.map(a =>
-      '<tr' + (a.rank === 1 ? ' class="intel-winner"' : '') + '><td><b>' + numHtml(a.rank) + ') ' + esc(a.name) + '</b>' +
+      '<tr' + (a.rank === 1 ? ' class="intel-winner"' : '') + '><td><b>' + numHtml(a.rank) + ') ' + nameHtml(a.name) + '</b>' +
       (a.rank === 1 ? ' ★' : '') + '<small>' + esc(a.kind) + ' · ' + bidiRichText(a.source) + '</small></td>' +
       '<td>' + money(a.expectedNet) + '<small><span class="nowrap">فرق عن الحالي ' + signedHtml(a.deltaVsCurrent) + ' ج.م</span></small>' +
       '<span class="cmp-track" aria-hidden="true"><span class="cmp-bar' + (a.expectedNet < 0 ? ' cmp-neg' : '') +
@@ -869,7 +882,7 @@
     const cc = c.currentCapacity;
     const maxAbs = Math.max(1, ...c.ranked.map(a => Math.abs(a.expectedNet)));
     const rows = c.ranked.map(a =>
-      '<tr' + (a.rank === 1 ? ' class="intel-winner"' : '') + '><td><b>' + numHtml(a.rank) + ') ' + esc(a.name) + '</b>' +
+      '<tr' + (a.rank === 1 ? ' class="intel-winner"' : '') + '><td><b>' + numHtml(a.rank) + ') ' + nameHtml(a.name) + '</b>' +
       (a.rank === 1 ? ' ★' : '') + '<small>' + bidiRichText(a.verdict) + '</small>' +
       '<small>' + bidiRichText(a.source) + '</small></td>' +
       '<td>' + money(a.expectedNet) + '<small><span class="nowrap">فرق عن الحالي ' + signedHtml(a.deltaVsCurrent) + ' ج.م</span></small>' +
@@ -880,10 +893,12 @@
       '<td><span class="nowrap">راتب ' + money(a.salaryMonthly) + '</span>' +
       '<small><span class="nowrap">طاقة +' + numHtml(a.extraCapacityMonthly) + ' وحدة/شهر</span> · ' +
       '<span class="nowrap">تدريب ' + money(a.trainingCost) + '</span></small>' +
-      '<small><span class="nowrap">تعادل الراتب ' +
-      (a.breakEvenOrdersMonthly == null ? 'غير محسوب' : numHtml(a.breakEvenOrdersMonthly) + ' طلب/شهر') + '</span> · ' +
+      '<small><span class="wrap-ok">تعادل الراتب ' +
+      (a.breakEvenOrdersMonthly == null ? 'غير محسوب'
+        : '<span class="nowrap">' + numHtml(a.breakEvenOrdersMonthly) + ' طلب/شهر</span>') + '</span> · ' +
       '<span class="wrap-ok">استرداد ' +
-      (a.paybackMonths == null ? 'لا يسترد بالطلب الحالي' : numHtml(a.paybackMonths) + ' شهر') + '</span></small></td></tr>').join('');
+      (a.paybackMonths == null ? '<span class="nowrap">لا يسترد</span> <span class="nowrap">بالطلب الحالي</span>'
+        : '<span class="nowrap">' + numHtml(a.paybackMonths) + ' شهر</span>') + '</span></small></td></tr>').join('');
     box.innerHTML =
       '<p class="note">' + bidiRichText(c.note) + ' طاقتك الحالية <b>' + numHtml(cc.monthly) + ' وحدة/شهر</b> (' +
       numHtml(cc.daily) + ' طلب/يوم) مقابل طلب متوقع ' + numHtml(cc.expectedDemand) + ' وحدة/شهر — استخدام ' +
@@ -938,7 +953,7 @@
     const cb = c.currentBase;
     const maxAbs = Math.max(1, ...c.ranked.map(a => Math.abs(a.expectedNet)));
     const rows = c.ranked.map(a =>
-      '<tr' + (a.rank === 1 ? ' class="intel-winner"' : '') + '><td><b>' + numHtml(a.rank) + ') ' + esc(a.name) + '</b>' +
+      '<tr' + (a.rank === 1 ? ' class="intel-winner"' : '') + '><td><b>' + numHtml(a.rank) + ') ' + nameHtml(a.name) + '</b>' +
       (a.rank === 1 ? ' ★' : '') + '<small>' + bidiRichText(a.verdict) + '</small>' +
       '<small>' + bidiRichText(a.source) + '</small></td>' +
       '<td>' + money(a.expectedNet) + '<small><span class="nowrap">صافي إضافي ' + signedHtml(a.incrementalNet) + ' ج.م</span></small>' +
@@ -953,9 +968,11 @@
       '<span class="wrap-ok">أكل ' + arPctHtml(a.cannibalizationPercent) + '</span> · ' +
       '<span class="wrap-ok">صافي جديد ' + numHtml(a.netNewUnits) + ' وحدة</span></small>' +
       '<small><span class="wrap-ok">تعادل الطلبات ' +
-      (a.breakEvenNewDemandUnits == null ? 'غير محسوب' : numHtml(a.breakEvenNewDemandUnits) + ' وحدة جديدة/شهر') + '</span> · ' +
+      (a.breakEvenNewDemandUnits == null ? 'غير محسوب'
+        : '<span class="nowrap">' + numHtml(a.breakEvenNewDemandUnits) + ' وحدة جديدة/شهر</span>') + '</span> · ' +
       '<span class="wrap-ok">استرداد الفتح ' +
-      (a.paybackMonths == null ? 'لا يسترد بالطلب المتوقع' : numHtml(a.paybackMonths) + ' شهر') + '</span></small></td></tr>').join('');
+      (a.paybackMonths == null ? '<span class="nowrap">لا يسترد</span> <span class="nowrap">بالطلب المتوقع</span>'
+        : '<span class="nowrap">' + numHtml(a.paybackMonths) + ' شهر</span>') + '</span></small></td></tr>').join('');
     box.innerHTML =
       '<p class="note">' + bidiRichText(c.note) + ' قاعدتك الحالية: طلب متوقع <b>' + numHtml(cb.expectedDemand) +
       ' وحدة/شهر</b> وربح وحدة ' + money(cb.profitUnit) + ' ورأس مال معلن ' + money(cb.capital) +
@@ -997,6 +1014,51 @@
     });
     const clear = $('#intelExpansionClear');
     if (clear) clear.addEventListener('click', () => { save(EXPANSION_KEY, []); renderExpansion(E, proj, plan); });
+  }
+
+
+  function renderProactiveAlerts(E, proj, plan) {
+    const box = $('#intelProactiveAlerts'); if (!box || !E.proactiveAlerts) return;
+    lastProactive = E.proactiveAlerts(proj, plan, { summary: lastSummary,
+      weeklyEntries: weekly(), expansion: lastExpansion,
+      today: new Date().toISOString().slice(0, 10) });
+    const c = lastProactive;
+    if (!c.valid) {
+      box.innerHTML = '<div class="empty-state"><b>لا رصد بعد</b><p>' + bidiRichText(c.note) + '</p></div>';
+      return;
+    }
+    const sevCls = a => a.severityRank === 3 ? 'pro-high' : a.severityRank === 2 ? 'pro-medium' : 'pro-low';
+    const counts = [['عالٍ', c.counts.high, 'pro-high'], ['متوسط', c.counts.medium, 'pro-medium'],
+      ['منخفض', c.counts.low, 'pro-low']];
+    const maxCount = Math.max(1, c.counts.high, c.counts.medium, c.counts.low);
+    const countBars = '<div class="pro-counts" role="img" aria-label="تنبيهات استباقية: ' +
+      c.counts.high + ' عالٍ و' + c.counts.medium + ' متوسط و' + c.counts.low + ' منخفض">' +
+      counts.map(([label, n, cls]) => '<span class="pro-count"><span>' + label + '</span>' +
+        '<span class="pro-track" aria-hidden="true"><span class="pro-bar ' + cls +
+        '" style="width:' + Math.max(n ? 12 : 2, n / maxCount * 100).toFixed(1) + '%"></span></span>' +
+        '<b>' + numHtml(n) + '</b></span>').join('') + '</div>';
+    const cards = c.alerts.map(a =>
+      '<article class="pro-alert ' + sevCls(a) + '">' +
+      '<div class="pro-head"><span class="badge pro-badge ' + sevCls(a) + '">' + esc(a.severity) + '</span>' +
+      '<h4>' + numHtml(a.rank) + ') ' + bidiRichText(a.title) + '</h4>' +
+      '<small>' + esc(a.category) + ' · مصدره: ' + bidiRichText(a.source) + '</small></div>' +
+      '<p>' + bidiRichText(a.reason) + '</p>' +
+      '<p class="pro-meta"><span class="nowrap">المرصود: <b>' + numHtml(a.observed.value) + ' ' + esc(a.observed.unit) + '</b></span> · ' +
+      '<span class="nowrap">' + esc(a.threshold.label) + ': <b>' + numHtml(a.threshold.value) + ' ' + esc(a.threshold.unit) + '</b></span></p>' +
+      '<p><b>الإجراء المقترح بموافقتك:</b> ' + bidiRichText(a.action) + '</p>' +
+      '<small>موعد المراجعة: ' + (a.reviewDate ? '<bdi class="bidi-iso" dir="ltr">' + esc(a.reviewDate) + '</bdi>'
+        : '<span class="nowrap">خلال ' + numHtml(a.reviewInDays) + ' يوم</span>') +
+      ' · <span class="nowrap">لا إرسال خارجي تلقائي</span> <span class="nowrap">ولا تنفيذ تلقائي</span></small></article>').join('');
+    box.innerHTML =
+      '<p class="note">' + bidiRichText(c.note) + ' العتبات معلنة: نقد سالب خطر فوق ' +
+      arPctHtml(c.thresholds.cashNegativeHighPercent) + '، خسارة خطر فوق ' +
+      arPctHtml(c.thresholds.lossHighPercent) + '، تحقق خطة تحت ' +
+      arPctHtml(c.thresholds.attainmentWarnPercent) + '، إعادة طلب خلال ' +
+      numHtml(c.thresholds.reorderSoonDays) + ' يوم.</p>' + countBars +
+      (c.alerts.length ? '<div class="pro-list">' + cards + '</div>'
+        : '<div class="empty-state"><b>لا تنبيهات فوق العتبات المعلنة</b><p>على مدخلاتك الحالية لا عتبة مرصودة متجاوزة — استمر في التسجيل الأسبوعي وأعد التحليل عند تغير رقم.</p></div>') +
+      '<p class="note"><b>الافتراضات:</b> ' + bidiRichText(c.assumptions) + '</p>' +
+      '<p class="note"><b>الحدود:</b> ' + bidiRichText(c.limits) + '</p>';
   }
 
   function renderOnePager(E, proj, plan) {
@@ -1130,6 +1192,7 @@
       renderCompare(E, p, plan);
       renderStaffing(E, p, plan);
       renderExpansion(E, p, plan);
+      renderProactiveAlerts(E, p, plan);
       renderOnePager(E, p, plan);
       renderGuard(); const alerts = renderAlerts(); renderScenarios(); renderPlan(alerts); renderGoal();
       const saveBtn = $('#intelSaveScenBtn'); if (saveBtn) saveBtn.disabled = false;
@@ -1157,7 +1220,7 @@
     if (memoBtn) memoBtn.addEventListener('click', () => {
       const p = project();
       const memo = decisionMemo({ business: p.business || p.name || 'مشروعي', summary: lastSummary, meta: lastMeta,
-        tornado: lastTornado, grid: lastGrid, stress: lastStress, waterfall: lastWaterfall, planActual: lastPlanActual, templates: lastTemplates, chain: lastChain, compare: lastCompare, staffing: lastStaffing, expansion: lastExpansion, onePager: lastOnePager, current: { price: num(p.sellPrice || p.price) || null, marketing: num(p.marketingBudget || p.marketing) || null, fixedMonthly: num(p.fixedMonthly) || null },
+        tornado: lastTornado, grid: lastGrid, stress: lastStress, waterfall: lastWaterfall, planActual: lastPlanActual, templates: lastTemplates, chain: lastChain, compare: lastCompare, staffing: lastStaffing, expansion: lastExpansion, proactive: lastProactive, onePager: lastOnePager, current: { price: num(p.sellPrice || p.price) || null, marketing: num(p.marketingBudget || p.marketing) || null, fixedMonthly: num(p.fixedMonthly) || null },
         guard: inputGuard(p), alerts: JSON.parse(($('#intelPlan') || {}).dataset?.alerts || '[]') });
       const blob = new Blob([memo], { type: 'text/markdown;charset=utf-8' });
       const a = document.createElement('a');
@@ -1168,7 +1231,7 @@
     const copyBtn = $('#intelMemoCopyBtn');
     if (copyBtn) copyBtn.addEventListener('click', async () => {
       const p = project();
-      const memo = decisionMemo({ business: p.business || p.name || 'مشروعي', summary: lastSummary, meta: lastMeta, tornado: lastTornado, grid: lastGrid, stress: lastStress, waterfall: lastWaterfall, planActual: lastPlanActual, templates: lastTemplates, chain: lastChain, compare: lastCompare, staffing: lastStaffing, expansion: lastExpansion, onePager: lastOnePager,
+      const memo = decisionMemo({ business: p.business || p.name || 'مشروعي', summary: lastSummary, meta: lastMeta, tornado: lastTornado, grid: lastGrid, stress: lastStress, waterfall: lastWaterfall, planActual: lastPlanActual, templates: lastTemplates, chain: lastChain, compare: lastCompare, staffing: lastStaffing, expansion: lastExpansion, proactive: lastProactive, onePager: lastOnePager,
         current: { price: num(p.sellPrice || p.price) || null, marketing: num(p.marketingBudget || p.marketing) || null, fixedMonthly: num(p.fixedMonthly) || null }, alerts: [] });
       try { await navigator.clipboard.writeText(memo); $('#intelStatus').textContent = 'اتنسخت مذكرة القرار — الصقها في واتساب أو مستند.'; }
       catch (_) { $('#intelStatus').textContent = 'النسخ غير متاح هنا — استخدم زر تنزيل المذكرة.'; }

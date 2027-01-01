@@ -1978,7 +1978,7 @@
       note: 'مقارنة موردين/قنوات بصافي متوقع واحتمالات خسارة ونقد سالب لكل بديل، لا بسعر الشراء أو الرسوم وحدها.' };
   }
 
-  // ===== قطاع v60: توظيف/طاقة باحتمالات =====
+  // ===== قطاع v59: توظيف/طاقة باحتمالات =====
   // طاقة حالية من مدخلاتك (وحدة/شهر وطلب/يوم) وبدائل توظيف افتراضية معلنة
   // مشتقة من ربحك وطاقتك فقط — لا رواتب سوق مختلقة — أو بديلك الحقيقي
   // (راتب/طاقة إضافية/تدريب). كل بديل: صافي حتمي + محاكاة بنفس البذرة،
@@ -2211,7 +2211,339 @@
       note: 'فرع ثانٍ/منتج جديد بصافي إضافي بعد الأكل من الحالي واحتمالات وتعادل طلبات واسترداد تكلفة فتح، لا بحجم الطلب الجديد وحده.' };
   }
 
-  const api = { SIM_LEVELS, levelById, createStreamingStats, planBounds, currentPlan, derivePlan, planToFields, simContext, createSimJob, runSimulation, lhsPlans, seedPlans, mutatePlans, createSearchJob, runSearch, planScore, morrisSensitivity, paretoFront, expectedMonthlyNet, SHOCK_ASSUMPTIONS, SHOCK_CATALOG, normalizeProjectModel, pipeline, explainDecision, valueOfInformation, comparePlansDetailed, calibrateFromWeekly, tailCopulaComparison, minimaxRegret, realOptions, sobolIndices, advancedProbability, decisionGrid, stressScenarios, contributionWaterfall, planVsActual, sectorTemplates, funderOnePager, decisionChain, supplierChannelCompare, staffingCapacity, expansionCompare, createUniformSampler, CAUSE_DEFS, REGRET_SCENARIOS };
+  // ===== قطاع v61: تنبيهات استباقية باحتمالات =====
+  // رصد عتبات معلنة من مدخلاتك ونتائج المحركات القائمة (محاكاة، قوالب،
+  // خطة/فعلي، توسع) قبل وقوع الضيق لا بعده. كل تنبيه: سبب رقمي، عتبة،
+  // إجراء مقترح بموافقتك وموعد مراجعة. لا إرسال خارجي تلقائي لأي تنبيه
+  // ولا تنفيذ تلقائي لأي إجراء — التنبيه يظهر في المنصة والمذكرة فقط.
+  const ALERT_THRESHOLDS = {
+    cashNegativeWarnPercent: 10, cashNegativeHighPercent: 20,
+    lossWarnPercent: 15, lossHighPercent: 35,
+    attainmentWarnPercent: 90, attainmentHighPercent: 70,
+    reorderSoonDays: 7, capacityWarnPercent: 90,
+    goalWarnPercent: 50, recoveryWarnPercent: 50,
+    cashStreakWarnPercent: 20,
+  };
+  function proactiveAlerts(project, planInput, opts) {
+    const o = opts || {};
+    const base = Core.normalizeProject(project);
+    const plan = planInput || currentPlan(base);
+    const d = derivePlan(base, plan);
+    const finite = (v, fb) => Number.isFinite(Number(v)) && v !== '' && v != null ? Number(v) : fb;
+    const thIn = (o.thresholds && typeof o.thresholds === 'object') ? o.thresholds : {};
+    const th = {};
+    Object.keys(ALERT_THRESHOLDS).forEach(k => {
+      th[k] = clamp(finite(thIn[k], ALERT_THRESHOLDS[k]), 0, 1000);
+    });
+    if (!(d.sellPrice > 0) || !(d.expectedDemand > 0) || d.profitUnit == null) {
+      return { valid: false, alerts: [], counts: { high: 0, medium: 0, low: 0, total: 0 },
+        thresholds: th, externalSend: false,
+        note: 'لا تنبيهات بعد: الرصد يحتاج سعر بيع وطلبًا شهريًا وربح وحدة قابلًا للحساب من نموذج مشروعك أولًا.' };
+    }
+    const todayMs = (() => {
+      const t = Date.parse(String(o.today || ''));
+      return Number.isFinite(t) ? t : null;
+    })();
+    const reviewDate = days => todayMs == null ? null
+      : new Date(todayMs + days * 86400000).toISOString().slice(0, 10);
+    const alerts = [];
+    const add = a => alerts.push({ requiresApproval: true, externalSend: false,
+      reviewDate: reviewDate(a.reviewInDays), ...a });
+    const expectedNet = expectedMonthlyNet(base, plan);
+
+    // --- احتمالات المحاكاة: ملخص مُمرَّر من الواجهة أو محاكاة ببذرة معلنة ---
+    let summary = (o.summary && typeof o.summary === 'object') ? o.summary : null;
+    let summarySource = 'ملخص تحليل ذكاء القرار الحالي';
+    if (!summary) {
+      const trials = clamp(Math.round(finite(o.trials, 20000) / 2) * 2, 100, 100000);
+      const sim = runSimulation(base, plan, { trials, seed: Math.round(finite(o.seed, 61061)),
+        weeklyEntries: o.weeklyEntries || [], goalMonthlyNet: o.goalMonthlyNet, light: true });
+      summary = { netP5: sim.netP5, netP50: sim.netP50, lossProbability: sim.lossProbability,
+        cashNegativeProbability: sim.cashNegativeProbability, goal: sim.goal,
+        capitalRecovery: sim.capitalRecovery, negativeCashStreak: sim.negativeCashStreak };
+      summarySource = 'محاكاة ' + trials + ' احتمال ببذرة ثابتة داخل الرصد';
+    }
+    const pctVal = v => v == null || !Number.isFinite(Number(v)) ? null
+      : clamp(r2(Number(v)), 0, 100);
+    const cashP = pctVal(summary.cashNegativeProbability);
+    if (cashP != null && cashP > th.cashNegativeWarnPercent) {
+      const high = cashP > th.cashNegativeHighPercent;
+      add({ id: 'cash-negative', category: 'سيولة',
+        severity: high ? 'عالٍ' : 'متوسط', severityRank: high ? 3 : 2,
+        score: r2(cashP / Math.max(1, th.cashNegativeHighPercent)),
+        title: 'احتمال نقد سالب فوق عتبة السيولة',
+        reason: 'احتمال نقد سالب ' + cashP + '% في المحاكاة، فوق عتبة ' +
+          (high ? 'الخطر ' + th.cashNegativeHighPercent : 'الحذر ' + th.cashNegativeWarnPercent) + '% المعلنة.',
+        observed: { value: cashP, unit: '%' },
+        threshold: { label: 'عتبة خطر السيولة', value: th.cashNegativeHighPercent, unit: '%' },
+        action: 'ابنِ احتياطي نقدي وخفف مخزونًا أو صرفًا قبل أي توسع، ثم أعد التحليل.',
+        reviewInDays: high ? 7 : 14, source: summarySource });
+    }
+    const lossP = pctVal(summary.lossProbability);
+    if (lossP != null && lossP > th.lossWarnPercent) {
+      const high = lossP > th.lossHighPercent;
+      add({ id: 'loss-probability', category: 'ربحية',
+        severity: high ? 'عالٍ' : 'متوسط', severityRank: high ? 3 : 2,
+        score: r2(lossP / Math.max(1, th.lossHighPercent)),
+        title: 'احتمال شهر خاسر فوق العتبة',
+        reason: 'احتمال شهر خاسر ' + lossP + '% في المحاكاة، فوق عتبة ' +
+          (high ? 'الخطر ' + th.lossHighPercent : 'الحذر ' + th.lossWarnPercent) + '% المعلنة.',
+        observed: { value: lossP, unit: '%' },
+        threshold: { label: 'عتبة خطر الخسارة', value: th.lossHighPercent, unit: '%' },
+        action: 'راجع أكبر عامل حساسية (سعر/تكلفة/طلب) وعالجه قبل زيادة التزامات ثابتة.',
+        reviewInDays: high ? 7 : 14, source: summarySource });
+    }
+    if (expectedNet < 0) {
+      add({ id: 'expected-net-negative', category: 'ربحية',
+        severity: 'عالٍ', severityRank: 3, score: 2,
+        title: 'الصافي الشهري المتوقع سالب',
+        reason: 'الصافي الشهري المتوقع ' + expectedNet + ' ج.م على مدخلاتك وخطتك الحالية.',
+        observed: { value: expectedNet, unit: 'ج.م/شهر' },
+        threshold: { label: 'حد التعادل', value: 0, unit: 'ج.م/شهر' },
+        action: 'ارفع السعر أو خفّض التكلفة/الثابت، أو ارفع الطلب، حتى يعبر الصافي المتوقع الصفر.',
+        reviewInDays: 7, source: 'الصافي الحتمي المتوقع من نموذجك' });
+    }
+    // تعادل غير مغطى: طلبك المتوقع لا يغطي وحدات تعادل الثابت والتسويق
+    const fixedTotal = Math.max(0, base.fixedMonthly) + Math.max(0, d.marketingBudget);
+    const breakEvenUnits = d.profitUnit > 0 && fixedTotal > 0
+      ? Math.ceil(fixedTotal / d.profitUnit) : (fixedTotal > 0 ? null : 0);
+    if (breakEvenUnits != null && breakEvenUnits > 0 && d.expectedDemand < breakEvenUnits) {
+      const coverage = r2(d.expectedDemand / breakEvenUnits * 100);
+      add({ id: 'break-even-uncovered', category: 'تعادل',
+        severity: coverage < 70 ? 'عالٍ' : 'متوسط', severityRank: coverage < 70 ? 3 : 2,
+        score: r2(breakEvenUnits / Math.max(1, d.expectedDemand)),
+        title: 'طلبك المتوقع لا يغطي نقطة التعادل',
+        reason: 'تعادل الثابت والتسويق يحتاج ' + breakEvenUnits + ' وحدة/شهر، وطلبك المتوقع ' +
+          r2(d.expectedDemand) + ' وحدة/شهر — تغطية ' + coverage + '% فقط.',
+        observed: { value: coverage, unit: '%' },
+        threshold: { label: 'تغطية تعادل كاملة', value: 100, unit: '%' },
+        action: 'ارفع الطلب أو ربح الوحدة، أو خفّض الثابت والتسويق، حتى تصل التغطية إلى 100%.',
+        reviewInDays: 14, source: 'ربح وحدتك وثابتك وتسويقك كما أدخلتها' });
+    }
+    const goalP = summary.goal ? pctVal(summary.goal.probabilityPercent) : null;
+    if (goalP != null && goalP < th.goalWarnPercent) {
+      add({ id: 'goal-unlikely', category: 'هدف',
+        severity: 'متوسط', severityRank: 2, score: r2((100 - goalP) / 100),
+        title: 'احتمال بلوغ هدفك الشهري تحت النصف',
+        reason: 'احتمال بلوغ هدف ' + r2(finite(summary.goal.targetMonthlyNet, 0)) +
+          ' ج.م هو ' + goalP + '% فقط في المحاكاة.',
+        observed: { value: goalP, unit: '%' },
+        threshold: { label: 'عتبة احتمال الهدف', value: th.goalWarnPercent, unit: '%' },
+        action: 'اجعل الهدف مرحليًا أصغر أو حرّك رافعة (سعر/تكلفة/طلب) ثم أعد التحليل.',
+        reviewInDays: 14, source: summarySource });
+    }
+    const recP = summary.capitalRecovery ? pctVal(summary.capitalRecovery.byMonth6Percent) : null;
+    if (recP != null && base.capital > 0 && recP < th.recoveryWarnPercent) {
+      add({ id: 'capital-recovery-slow', category: 'سيولة',
+        severity: 'متوسط', severityRank: 2, score: r2((100 - recP) / 100),
+        title: 'استرداد رأس المال خلال 6 أشهر غير مرجح',
+        reason: 'احتمال استرداد رأس مالك المعلن (' + r2(base.capital) +
+          ' ج.م) خلال 6 أشهر هو ' + recP + '% فقط.',
+        observed: { value: recP, unit: '%' },
+        threshold: { label: 'عتبة احتمال الاسترداد', value: th.recoveryWarnPercent, unit: '%' },
+        action: 'خفّض رأس المال المجمّد في مخزون أو ارفع الصافي الشهري قبل التزام جديد.',
+        reviewInDays: 30, source: summarySource });
+    }
+    const streakP = summary.negativeCashStreak
+      ? pctVal(summary.negativeCashStreak.probAtLeast2Percent) : null;
+    if (streakP != null && streakP > th.cashStreakWarnPercent) {
+      add({ id: 'cash-streak', category: 'سيولة',
+        severity: 'متوسط', severityRank: 2, score: r2(streakP / Math.max(1, th.cashStreakWarnPercent)),
+        title: 'تتابع أشهر تحت حد النقد محتمل',
+        reason: 'احتمال شهرين متتاليين تحت حد النقد ' + streakP +
+          '% — التتابع أخطر من شهر منفرد لأن الالتزامات تتراكم.',
+        observed: { value: streakP, unit: '%' },
+        threshold: { label: 'عتبة تتابع النقد', value: th.cashStreakWarnPercent, unit: '%' },
+        action: 'رتّب مواعيد الدفع والتحصيل وابنِ احتياطيًا يغطي شهرين لا شهرًا واحدًا.',
+        reviewInDays: 14, source: summarySource });
+    }
+
+    // --- مخزون وإعادة طلب من القوالب ---
+    const templates = sectorTemplates(base, plan);
+    if (templates.valid) {
+      const r = templates.reorder;
+      if (r.orderNow) {
+        add({ id: 'reorder-now', category: 'مخزون',
+          severity: 'عالٍ', severityRank: 3, score: 2,
+          title: 'مخزونك عند نقطة إعادة الطلب أو تحتها',
+          reason: 'مخزونك الحالي ' + r.currentStock + ' وحدة ونقطة إعادة الطلب ' +
+            r.reorderPoint + ' وحدة (مهلة ' + r.leadTimeDays + ' يوم، تغطية ' + r.daysCover + ' يوم).',
+          observed: { value: r.currentStock, unit: 'وحدة' },
+          threshold: { label: 'نقطة إعادة الطلب', value: r.reorderPoint, unit: 'وحدة' },
+          action: 'راجع طلب ' + r.suggestedQty + ' وحدة بقيمة ' + r.orderValue +
+            ' ج.م بموافقتك، وقارنها بنقدك المتاح قبل الطلب.',
+          reviewInDays: 3, source: 'قالب إعادة طلب مخزون على مدخلاتك' });
+      } else if (r.daysUntilReorder != null && r.daysUntilReorder <= th.reorderSoonDays) {
+        add({ id: 'reorder-soon', category: 'مخزون',
+          severity: 'متوسط', severityRank: 2,
+          score: r2(1 - r.daysUntilReorder / Math.max(1, th.reorderSoonDays + 1)),
+          title: 'إعادة طلب المخزون قريبة',
+          reason: 'ستصل لنقطة إعادة الطلب (' + r.reorderPoint + ' وحدة) بعد نحو ' +
+            r.daysUntilReorder + ' يوم بالطلب الحالي، ومخزونك الآن ' + r.currentStock + ' وحدة.',
+          observed: { value: r.daysUntilReorder, unit: 'يوم' },
+          threshold: { label: 'أفق تنبيه إعادة الطلب', value: th.reorderSoonDays, unit: 'يوم' },
+          action: 'جهّز طلب ' + r.suggestedQty + ' وحدة (' + r.orderValue +
+            ' ج.م) وراجع نقدك ومهلة موردك قبل وصولك للنقطة.',
+          reviewInDays: Math.max(1, r.daysUntilReorder), source: 'قالب إعادة طلب مخزون على مدخلاتك' });
+      }
+      if (r.overCapital) {
+        add({ id: 'order-over-capital', category: 'سيولة',
+          severity: 'متوسط', severityRank: 2, score: r2(r.orderValue / Math.max(1, base.capital)),
+          title: 'قيمة طلب المخزون المقترح فوق رأس مالك المعلن',
+          reason: 'طلب المخزون المقترح ' + r.orderValue + ' ج.م مقابل رأس مال معلن ' +
+            r2(base.capital) + ' ج.م.',
+          observed: { value: r.orderValue, unit: 'ج.م' },
+          threshold: { label: 'رأس مالك المعلن', value: r2(base.capital), unit: 'ج.م' },
+          action: 'قسّم الطلب دفعات أو ارفع رأس المال المعلن بأرقامك الحقيقية قبل الطلب الكامل.',
+          reviewInDays: 7, source: 'قالب إعادة طلب مخزون على مدخلاتك' });
+      }
+    }
+
+    // --- طاقة: طلب فوق طاقتك المعلنة يضيع ---
+    if (base.capacity > 0) {
+      const util = r2(d.expectedDemand / base.capacity * 100);
+      const unserved = Math.max(0, r2(d.expectedDemand - base.capacity));
+      if (unserved > 0) {
+        add({ id: 'capacity-unserved', category: 'طاقة',
+          severity: 'عالٍ', severityRank: 3, score: r2(util / 100),
+          title: 'طلب متوقع غير مخدوم فوق طاقتك',
+          reason: 'طلبك المتوقع ' + r2(d.expectedDemand) + ' وحدة/شهر وطاقتك المعلنة ' +
+            r2(base.capacity) + ' وحدة/شهر — استخدام ' + util + '% وغير مخدوم ' + unserved + ' وحدة/شهر.',
+          observed: { value: unserved, unit: 'وحدة/شهر' },
+          threshold: { label: 'طاقتك المعلنة', value: r2(base.capacity), unit: 'وحدة/شهر' },
+          action: 'قارن توظيف/وردية في لوحة التوظيف أو ارفع طاقتك المعلنة إن كانت غير محدّثة.',
+          reviewInDays: 7, source: 'طاقتك وطلبك كما أدخلتهما' });
+      } else if (util >= th.capacityWarnPercent) {
+        add({ id: 'capacity-tight', category: 'طاقة',
+          severity: 'متوسط', severityRank: 2, score: r2(util / 100),
+          title: 'طاقتك شبه ممتلئة',
+          reason: 'استخدام طاقتك ' + util + '% (' + r2(d.expectedDemand) + ' من ' +
+            r2(base.capacity) + ' وحدة/شهر) — أي نمو طلب قادم سيصطدم بالسقف.',
+          observed: { value: util, unit: '%' },
+          threshold: { label: 'عتبة امتلاء الطاقة', value: th.capacityWarnPercent, unit: '%' },
+          action: 'خطط لطاقة إضافية أو حدّد أولوية طلبات قبل قبول نمو جديد.',
+          reviewInDays: 14, source: 'طاقتك وطلبك كما أدخلتهما' });
+      }
+    }
+
+    // --- خطة مقابل فعلي ونقطة ضيق نقد ---
+    const planActual = planVsActual(base, plan, o.weeklyEntries || []);
+    if (!planActual.hasActual) {
+      add({ id: 'no-actuals', category: 'فعلي',
+        severity: 'منخفض', severityRank: 1, score: 0.5,
+        title: 'لا أسابيع فعلية مسجلة بعد',
+        reason: 'كل التنبيهات من نموذج وافتراضات، لا من سجل تشغيل — الانحراف الحقيقي غير مرصود بعد.',
+        observed: { value: 0, unit: 'أسبوع' },
+        threshold: { label: 'أول تسجيل أسبوعي', value: 1, unit: 'أسبوع' },
+        action: 'سجّل أول أسبوع (طلبات/مبيعات/نقد/صرف) لتبدأ مقارنة خطة/فعلي الحقيقية.',
+        reviewInDays: 7, source: 'سجلك الأسبوعي المحفوظ على جهازك' });
+    } else if (planActual.summary && planActual.summary.salesAttainmentPercent != null) {
+      const att = planActual.summary.salesAttainmentPercent;
+      if (att < th.attainmentWarnPercent) {
+        const high = att < th.attainmentHighPercent;
+        add({ id: 'attainment-low', category: 'فعلي',
+          severity: high ? 'عالٍ' : 'متوسط', severityRank: high ? 3 : 2,
+          score: r2((100 - att) / 100),
+          title: 'تحقق المبيعات الفعلي تحت عتبة الخطة',
+          reason: 'تحقق مبيعاتك ' + att + '% من الخطة في ' + planActual.weeks +
+            ' أسبوعًا مسجلًا، بانحراف كلي ' + planActual.summary.totalSalesDeviation + ' ج.م.',
+          observed: { value: att, unit: '%' },
+          threshold: { label: 'عتبة تحقق الخطة', value: th.attainmentWarnPercent, unit: '%' },
+          action: high
+            ? 'راجع قناة/عرض/سعر قبل زيادة إنفاق، وحدّث النموذج بفعليّك.'
+            : 'تابع أسبوعين آخرين قبل تغيير كبير، وراقب اتجاه التحقق.',
+          reviewInDays: 7, source: 'سجلك الأسبوعي مقابل خطة طلبك المتوقع' });
+      }
+      const rows = planActual.rows;
+      if (rows.length >= 3 && rows[rows.length - 1].sales < rows[rows.length - 2].sales &&
+          rows[rows.length - 2].sales < rows[rows.length - 3].sales) {
+        add({ id: 'sales-declining', category: 'فعلي',
+          severity: 'متوسط', severityRank: 2, score: 0.8,
+          title: 'ثلاثة أسابيع مبيعات متراجعة متتالية',
+          reason: 'مبيعات آخر ثلاثة أسابيع: ' + rows[rows.length - 3].sales + ' ثم ' +
+            rows[rows.length - 2].sales + ' ثم ' + rows[rows.length - 1].sales + ' ج.م.',
+          observed: { value: rows[rows.length - 1].sales, unit: 'ج.م/أسبوع' },
+          threshold: { label: 'مبيعات الأسبوع قبل الماضي', value: rows[rows.length - 2].sales, unit: 'ج.م/أسبوع' },
+          action: 'حدّث النموذج بفعليّك وراجع سبب التراجع قبل قرار توسع أو صرف جديد.',
+          reviewInDays: 7, source: 'سجلك الأسبوعي المحفوظ على جهازك' });
+      }
+    }
+    const pinch = planActual.pinch;
+    if (pinch && pinch.firstPinchMonth) {
+      const m = pinch.firstPinchMonth.month;
+      add({ id: 'cash-pinch', category: 'سيولة',
+        severity: m <= 2 ? 'عالٍ' : 'متوسط', severityRank: m <= 2 ? 3 : 2,
+        score: r2(1 / m + pinch.reserveNeeded / Math.max(1, Math.abs(pinch.weakestCashMonth.cash) + pinch.reserveNeeded)),
+        title: 'نقطة ضيق نقد متوقعة في الشهر ' + m,
+        reason: 'النقد ينزل تحت الحد في الشهر ' + m + ' من التوقع الحتمي، وأضعف نقد ' +
+          pinch.weakestCashMonth.cash + ' ج.م في الشهر ' + pinch.weakestCashMonth.month +
+          '، والاحتياطي اللازم ' + pinch.reserveRecommended + ' ج.م.',
+        observed: { value: pinch.weakestCashMonth.cash, unit: 'ج.م' },
+        threshold: { label: 'حد النقد في التوقع', value: pinch.cashFloor, unit: 'ج.م' },
+        action: 'ابنِ احتياطي ' + pinch.reserveRecommended +
+          ' ج.م قبل الشهر ' + m + ' أو أجّل مشتريات غير عاجلة.',
+        reviewInDays: m <= 2 ? 7 : 30, source: 'توقع نقد حتمي 12 شهرًا بموسمية مشروعك' });
+    }
+
+    // --- توسع: فتح فوق رأس المال أو تعادل طلبات غير مغطى ---
+    const expansion = (o.expansion && o.expansion.valid) ? o.expansion
+      : expansionCompare(base, plan, { trials: clamp(Math.round(finite(o.expansionTrials, 2000) / 2) * 2, 100, 20000),
+          alternatives: Array.isArray(o.expansionAlternatives) ? o.expansionAlternatives : [] });
+    if (expansion && expansion.valid && expansion.bestByScore &&
+        expansion.bestByScore.id !== 'current') {
+      const best = expansion.bestByScore;
+      if (best.overCapital) {
+        add({ id: 'expansion-over-capital', category: 'توسع',
+          severity: 'متوسط', severityRank: 2,
+          score: r2(best.openingCost / Math.max(1, base.capital + best.openingCost)),
+          title: 'أعلى بدائل التوسع درجة فتحه فوق رأس مالك المعلن',
+          reason: '«' + best.name + '» تكلفة فتحه ' + best.openingCost +
+            ' ج.م مقابل رأس مال معلن ' + r2(base.capital) + ' ج.م، رغم صافي إضافي ' +
+            best.incrementalNet + ' ج.م/شهر داخل افتراضاته.',
+          observed: { value: best.openingCost, unit: 'ج.م' },
+          threshold: { label: 'رأس مالك المعلن', value: r2(base.capital), unit: 'ج.م' },
+          action: 'السيولة أولًا: اجمع تكلفة الفتح واحتياطي تشغيل، أو اختر بديلًا أخف، قبل أي فتح.',
+          reviewInDays: 30, source: 'مقارنة فرع ثانٍ/منتج جديد باحتمالات' });
+      }
+      if (best.breakEvenNewDemandUnits != null &&
+          best.breakEvenNewDemandUnits > best.newDemandUnits) {
+        add({ id: 'expansion-break-even-uncovered', category: 'توسع',
+          severity: 'متوسط', severityRank: 2,
+          score: r2(best.breakEvenNewDemandUnits / Math.max(1, best.newDemandUnits)),
+          title: 'تعادل طلبات التوسع غير مغطى بالطلب الجديد المتوقع',
+          reason: '«' + best.name + '» يحتاج ' + best.breakEvenNewDemandUnits +
+            ' وحدة جديدة/شهر للتعادل، والمتوقع ' + best.newDemandUnits + ' وحدة جديدة/شهر فقط.',
+          observed: { value: best.newDemandUnits, unit: 'وحدة/شهر' },
+          threshold: { label: 'تعادل طلبات التوسع', value: best.breakEvenNewDemandUnits, unit: 'وحدة/شهر' },
+          action: 'أثبت طلبًا جديدًا أكبر بتجربة/طلبات مسبقة أو خفّض ثابتات التوسع قبل الفتح.',
+          reviewInDays: 30, source: 'مقارنة فرع ثانٍ/منتج جديد باحتمالات' });
+      }
+    }
+
+    alerts.sort((a, b) => b.severityRank - a.severityRank || b.score - a.score ||
+      String(a.id).localeCompare(String(b.id)));
+    alerts.forEach((a, i) => { a.rank = i + 1; });
+    const counts = { high: alerts.filter(a => a.severityRank === 3).length,
+      medium: alerts.filter(a => a.severityRank === 2).length,
+      low: alerts.filter(a => a.severityRank === 1).length, total: alerts.length };
+    return { valid: true, alerts, counts, thresholds: th, expectedNet,
+      breakEvenUnits, summarySource, externalSend: false,
+      highestSeverity: counts.high ? 'عالٍ' : counts.medium ? 'متوسط' : counts.low ? 'منخفض' : null,
+      assumptions: 'العتبات معلنة وقابلة للضبط في المحرك: نقد سالب حذر ' + th.cashNegativeWarnPercent +
+        '% وخطر ' + th.cashNegativeHighPercent + '%، خسارة حذر ' + th.lossWarnPercent +
+        '% وخطر ' + th.lossHighPercent + '%، تحقق خطة ' + th.attainmentWarnPercent +
+        '%، إعادة طلب خلال ' + th.reorderSoonDays + ' يوم، امتلاء طاقة ' + th.capacityWarnPercent +
+        '%. كل سبب رقمي من مدخلاتك أو ' + summarySource + ' أو قوالب وخطة/فعلي وتوسع قائمة.',
+      limits: 'تنبيهات استباقية داخل افتراضات نموذجك فقط، لا إرسال خارجي تلقائي ولا تنفيذ تلقائي: ' +
+        'كل إجراء مقترح بموافقتك، وموعد المراجعة إرشادي من تاريخ التحليل، وراجع الأرقام بفعليّك قبل أي التزام.',
+      note: counts.total
+        ? counts.total + ' تنبيهًا استباقيًا مرتبًا بالخطورة (' + counts.high + ' عالٍ، ' +
+          counts.medium + ' متوسط، ' + counts.low + ' منخفض) — عالجه الأعلى أولًا بموافقتك.'
+        : 'لا تنبيهات فوق العتبات المعلنة على مدخلاتك الحالية — استمر في التسجيل الأسبوعي وإعادة التحليل عند تغير رقم.' };
+  }
+
+
+  const api = { SIM_LEVELS, levelById, createStreamingStats, planBounds, currentPlan, derivePlan, planToFields, simContext, createSimJob, runSimulation, lhsPlans, seedPlans, mutatePlans, createSearchJob, runSearch, planScore, morrisSensitivity, paretoFront, expectedMonthlyNet, SHOCK_ASSUMPTIONS, SHOCK_CATALOG, normalizeProjectModel, pipeline, explainDecision, valueOfInformation, comparePlansDetailed, calibrateFromWeekly, tailCopulaComparison, minimaxRegret, realOptions, sobolIndices, advancedProbability, decisionGrid, stressScenarios, contributionWaterfall, planVsActual, sectorTemplates, funderOnePager, decisionChain, supplierChannelCompare, staffingCapacity, expansionCompare, proactiveAlerts, ALERT_THRESHOLDS, createUniformSampler, CAUSE_DEFS, REGRET_SCENARIOS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.SimEngine = api;
 })(typeof window !== 'undefined' ? window : globalThis);
