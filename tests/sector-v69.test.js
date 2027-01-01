@@ -17,17 +17,17 @@ const weeks = fees.map((f, i) => ({ week: 'أسبوع ' + (i + 1), orders: 70,
 let passed = 0;
 function check(name, fn) { fn(); passed++; console.log('✓ ' + name); }
 
-check('ختم v72 وكسر كاش وعامل خدمة ولوحة حساسية', () => {
+check('ختم v73 وكسر كاش وعامل خدمة ولوحة حساسية', () => {
   const html = read('public/index.html'), sw = read('public/sw.js'),
     css = read('public/platform.css');
-  assert.ok(html.includes('>v72<') && html.includes('إصدار v72') && html.includes('محسّن v72'));
-  assert.ok(html.includes('جديد v72') && html.includes('intelFeesShipping') &&
+  assert.ok(html.includes('>v73<') && html.includes('إصدار v73') && html.includes('محسّن v73'));
+  assert.ok(html.includes('جديد v73') && html.includes('intelFeesShipping') &&
     html.includes('حساسية الرسوم والشحن من فعليّك الأسبوعي'));
   assert.ok(html.includes('name="feePercent"') && html.includes('name="feeFixed"') &&
     html.includes('name="shippingPerUnit"'));
-  assert.ok(sw.includes('qarari-shell-v72'));
+  assert.ok(sw.includes('qarari-shell-v73'));
   for (const a of ['platform.css', 'platform.js', 'decision-ops.js', 'accessibility.js'])
-    assert.ok(html.includes(a + '?v=v72'), a);
+    assert.ok(html.includes(a + '?v=v73'), a);
   assert.ok(css.includes('.intel-fees-shipping-panel') && css.includes('.fees-shipping-table'));
 });
 

@@ -2096,3 +2096,15 @@ html{scroll-padding-top:var(--sticky-offset)}
 .capital-reserve-table td{padding-inline:10px}
 .capital-reserve-table td small{margin-top:3px}
 .capital-reserve-weeks-table{min-width:760px;table-layout:fixed;width:100%}.capital-reserve-weeks-table th:nth-child(1){width:28%}.capital-reserve-weeks-table th:nth-child(2){width:36%}.capital-reserve-weeks-table th:nth-child(3){width:36%}
+
+/* v73: لوحة مخزون/مهلة + إصلاح قص عمود أدنى نقد الأيسر (جهاز v72:
+   عبارة nowrap بعرض 188.9px داخل خلية 145px عند 1024 فخرجت يسار اللوحة؛
+   الآن العبارة تلفّ داخل خليتها والعمود الأخير أوسع وmin-width:0) */
+.intel-stock-lead-panel{grid-column:1/-1}
+.stock-lead-table{min-width:860px;table-layout:fixed;width:100%}.stock-lead-table th:nth-child(1){width:27%}.stock-lead-table th:nth-child(2){width:20%}.stock-lead-table th:nth-child(3){width:19%}.stock-lead-table th:nth-child(4){width:17%}.stock-lead-table th:nth-child(5){width:17%}.stock-lead-table td:first-child{min-width:0}
+.stock-lead-table td{padding-inline:10px}
+.stock-lead-table td small{margin-top:3px}
+.stock-lead-weeks-table{min-width:760px;table-layout:fixed;width:100%}.stock-lead-weeks-table th:nth-child(1){width:28%}.stock-lead-weeks-table th:nth-child(2){width:36%}.stock-lead-weeks-table th:nth-child(3){width:36%}
+.capital-reserve-table th:nth-child(1){width:26%}.capital-reserve-table th:nth-child(2){width:19%}.capital-reserve-table th:nth-child(3){width:20%}.capital-reserve-table th:nth-child(4){width:16%}.capital-reserve-table th:nth-child(5){width:19%}
+.capital-reserve-table td:last-child,.stock-lead-table td:last-child{min-width:0;overflow-wrap:anywhere}
+.capital-reserve-table td:last-child .nowrap,.stock-lead-table td:last-child .nowrap{white-space:normal;overflow-wrap:anywhere}

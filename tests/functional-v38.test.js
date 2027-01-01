@@ -11,10 +11,10 @@ let passed = 0;
 function check(name, fn) { fn(); passed++; console.log(name + ': ناجح'); }
 
 check('ختم v39 وكسر كاش وعامل خدمة', () => {
-  assert.ok(html.includes('>v72<') && html.includes('إصدار v72'));
+  assert.ok(html.includes('>v73<') && html.includes('إصدار v73'));
   for (const a of ['platform.css','platform.js','platform-core.js','accessibility.js','ai-config.js','decision-ops.js'])
-    assert.ok(html.includes(a + '?v=v72'), a);
-  assert.ok(sw.includes('qarari-shell-v72') && !sw.includes("'sim-engine.js'"));
+    assert.ok(html.includes(a + '?v=v73'), a);
+  assert.ok(sw.includes('qarari-shell-v73') && !sw.includes("'sim-engine.js'"));
 });
 check('اكتشاف نوع الاستيراد تلقائيًا من العناوين', () => {
   assert.strictEqual(Core.detectImportKind('المنتج,سعر البيع,التكلفة\nعباية,399,180').kind, 'products');

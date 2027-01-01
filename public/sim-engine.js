@@ -4691,7 +4691,287 @@
   }
 
 
-  const api = { SIM_LEVELS, levelById, createStreamingStats, planBounds, currentPlan, derivePlan, planToFields, simContext, createSimJob, runSimulation, lhsPlans, seedPlans, mutatePlans, createSearchJob, runSearch, planScore, morrisSensitivity, paretoFront, expectedMonthlyNet, SHOCK_ASSUMPTIONS, SHOCK_CATALOG, normalizeProjectModel, pipeline, explainDecision, valueOfInformation, comparePlansDetailed, calibrateFromWeekly, tailCopulaComparison, minimaxRegret, realOptions, sobolIndices, advancedProbability, decisionGrid, stressScenarios, contributionWaterfall, planVsActual, sectorTemplates, funderOnePager, decisionChain, supplierChannelCompare, staffingCapacity, expansionCompare, proactiveAlerts, timedOfferCompare, timedChannelCompare, seasonalInventoryPlan, seasonalMarketingPlan, competitorPriceCompare, elasticityCalibration, costReturnsSensitivity, feesShippingSensitivity, packagingAdSensitivity, fixedMarketingSensitivity, capitalReserveSensitivity, ALERT_THRESHOLDS, createUniformSampler, CAUSE_DEFS, REGRET_SCENARIOS };
+  // ===== حساسية المخزون الحالي ومهلة التوريد من الفعلي الأسبوعي بحدود صدق (v73) =====
+  // من أسابيعك المسجلة فقط: مخزون حالي ومهلة توريد مشاهدان منكمشان نحو
+  // مدخلاتك، وسيناريوهات حساسية معلنة (مخزون ±٢٥٪ ومهلة ±٢٥٪، وعند
+  // مخزون صفر معلن خطوة طلب أسبوع معلنة بدل نسبة من صفر). الأثر: احتمال
+  // نفاد خلال المهلة وعجز متوقع وتغطية أيام ونقطة إعادة طلب واحتفاظ
+  // ونقد مربوط، وصافي شهري مرسّى على الحالي (فرق احتفاظ + فرق هامش عجز
+  // متوقع) فلا مكسب مختلق من رفع المخزون. اقتراح بموافقتك فقط.
+  function stockLeadSensitivity(project, planInput, opts) {
+    const o = opts || {};
+    const p = Core.normalizeProject(project);
+    const plan = planInput || currentPlan(p);
+    const d = derivePlan(p, plan);
+    const finite = (v, fb) => Number.isFinite(Number(v)) && v !== '' && v != null ? Number(v) : fb;
+    if (!(d.sellPrice > 0) || !(d.expectedDemand > 0) || d.profitUnit == null) {
+      return { valid: false, status: 'invalid', weeks: 0, rows: [], proposal: null,
+        applied: false, requiresApproval: true,
+        note: 'لا حساسية بعد: تحتاج سعر بيع وطلبًا شهريًا وربح وحدة قابلًا للحساب من نموذج مشروعك أولًا.' };
+    }
+    const MIN_WEEKS = 4, K = 4; // حد ووزن أولي معلنان
+    const raw = Array.isArray(o.weeklyEntries) ? o.weeklyEntries : [];
+    const rows = [];
+    let rejectedCount = 0;
+    const given = v => v != null && v !== '' && Number.isFinite(Number(v)) && Number(v) >= 0;
+    for (const e of raw.slice(-52)) {
+      if (!e || typeof e !== 'object') { rejectedCount++; continue; }
+      let stock = null, stockSource = 'بلا مخزون مسجل';
+      if (given(e.stockActual)) {
+        stock = clamp(Number(e.stockActual), 0, 1e9);
+        stockSource = 'مخزون حالي سجلته';
+      } else if (given(e.currentStock)) {
+        stock = clamp(Number(e.currentStock), 0, 1e9);
+        stockSource = 'مخزون حالي سجلته';
+      } else if (given(e.stock)) {
+        stock = clamp(Number(e.stock), 0, 1e9);
+        stockSource = 'مخزون سجلته';
+      }
+      let lead = null, leadSource = 'بلا مهلة مسجلة';
+      if (given(e.leadTimeActual)) {
+        lead = clamp(Number(e.leadTimeActual), 0, 365);
+        leadSource = 'مهلة توريد سجلتها';
+      } else if (given(e.leadTimeDays)) {
+        lead = clamp(Number(e.leadTimeDays), 0, 365);
+        leadSource = 'مهلة توريد سجلتها';
+      } else if (given(e.leadDays)) {
+        lead = clamp(Number(e.leadDays), 0, 365);
+        leadSource = 'مهلة توريد سجلتها';
+      }
+      if (stock == null && lead == null) { rejectedCount++; continue; }
+      rows.push({ week: String(e.week || ('أسبوع ' + (rows.length + 1))).slice(0, 60),
+        stock: stock == null ? null : r2(stock), stockSource,
+        leadTimeDays: lead == null ? null : r2(lead), leadSource });
+    }
+    const stats = arr => {
+      const n = arr.length;
+      if (!n) return { n: 0, mean: null, sd: null };
+      const mean = arr.reduce((a, x) => a + x, 0) / n;
+      const sd = n > 1 ? Math.sqrt(arr.reduce((a, x) => a + (x - mean) ** 2, 0) / (n - 1)) : null;
+      return { n, mean, sd };
+    };
+    const dim = (current, obs, cap) => {
+      const st = stats(obs);
+      const ready = st.n >= MIN_WEEKS;
+      const proposed = ready ? r2(clamp((K * current + st.n * st.mean) / (K + st.n), 0, cap)) : null;
+      return { ready, weeks: st.n, current: r2(current),
+        observedMean: st.mean == null ? null : r2(st.mean),
+        observedSd: st.sd == null ? null : r2(st.sd),
+        ci95: ready && st.sd != null
+          ? { low: r2(clamp(st.mean - 1.96 * st.sd / Math.sqrt(st.n), 0, cap)),
+              high: r2(clamp(st.mean + 1.96 * st.sd / Math.sqrt(st.n), 0, cap)) } : null,
+        proposed,
+        deltaPercent: proposed == null || !(current > 0) ? null
+          : r2((proposed / current - 1) * 100) };
+    };
+    const currentStock = Math.max(0, finite(p.currentStock, 0));
+    const currentLead = clamp(finite(p.leadTimeDays, 7) || 7, 0, 365);
+    const stockDim = dim(currentStock,
+      rows.filter(r => r.stock != null).map(r => r.stock), 1e9);
+    const leadDim = dim(currentLead,
+      rows.filter(r => r.leadTimeDays != null).map(r => r.leadTimeDays), 365);
+    const readyCount = [stockDim, leadDim].filter(x => x.ready).length;
+    const status = readyCount === 2 ? 'full' : readyCount > 0 ? 'partial' : 'insufficient';
+    const trials = clamp(Math.round(finite(o.trials, 8000) / 2) * 2, 100, 50000);
+    const seed = Math.round(finite(o.seed, 73073));
+    const cv = clamp(finite(o.demandCv, 0.3), 0.05, 1);
+    const capacity = p.capacity > 0 ? p.capacity : Infinity;
+    const daily = d.expectedDemand / 30;
+    const service = clamp(finite(p.serviceLevelPercent, 95) || 95, 50, 99.5);
+    const zService = Math.max(0, invNorm(service / 100));
+    const baseNet = expectedMonthlyNet(p, plan);
+    const holdingFor = stock => stock * p.productCost * p.holdingRatePercent / 100 / 12;
+    const normCdf = z => 0.5 * (1 + Math.tanh(0.7978845608028654 * z *
+      (1 + 0.044715 * z * z))); // تقريب معلن لاحتمال النفاد والعجز المتوقع
+    // طلب المهلة لوغاريتمي طبيعي كالمحاكاة: متوسط يومي×مهلة وتذبذب
+    // نسبي cv÷جذر المهلة (أيام مستقلة معلنة)، فالتحليلي والمحاكاة متسقان
+    const leadStats = (stock, lead) => {
+      const mean = daily * lead;
+      const sd = daily * cv * Math.sqrt(Math.max(lead, 0));
+      if (!(mean > 0)) return { mean, sd: 0,
+        stockoutProbability: 0, expectedShortage: 0 };
+      if (!(stock > 0)) return { mean, sd,
+        stockoutProbability: 100, expectedShortage: mean };
+      const cvLead = cv / Math.sqrt(lead);
+      const sigma = Math.sqrt(Math.log(1 + cvLead * cvLead));
+      const mu = Math.log(mean) - sigma * sigma / 2;
+      const z = (Math.log(stock) - mu) / sigma;
+      return { mean, sd,
+        stockoutProbability: r2(clamp((1 - normCdf(z)) * 100, 0, 100)),
+        expectedShortage: Math.max(0,
+          mean * normCdf((mu + sigma * sigma - Math.log(stock)) / sigma) -
+          stock * (1 - normCdf(z))) };
+    };
+    const currentLeadStats = leadStats(currentStock, currentLead);
+    const scenario = (id, name, stock, lead, source) => {
+      const ls = leadStats(stock, lead);
+      const holding = holdingFor(stock);
+      const holdingDelta = holding - holdingFor(currentStock);
+      const shortageDelta = ls.expectedShortage - currentLeadStats.expectedShortage;
+      // صافي حتمي مرسّى: الحالي يطابق expectedMonthlyNet حرفيًا، والفرق
+      // احتفاظ إضافي + هامش عجز متوقع إضافي خلال مهلة واحدة في الشهر
+      const net = r2(baseNet - holdingDelta - shortageDelta * d.profitUnit);
+      const safetyStock = Math.ceil(zService * daily * cv * Math.sqrt(Math.max(lead, 0)));
+      const reorderPoint = Math.ceil(daily * lead + safetyStock);
+      const rng = Core.seededRng(seed);
+      const sigma = Math.sqrt(Math.log(1 + cv * cv));
+      const leadSigma = lead > 0 ? cv / Math.sqrt(lead) : 0;
+      const sigmaLead = Math.sqrt(Math.log(1 + leadSigma * leadSigma));
+      let loss = 0, cashNeg = 0, stockout = 0, sum = 0, shortageSum = 0;
+      const nets = new Float64Array(trials);
+      const outflow = d.marketingBudget + p.fixedMonthly + holding;
+      for (let t = 0; t < trials; t += 2) {
+        let u = 0, v = 0;
+        while (u === 0) u = rng();
+        while (v === 0) v = rng();
+        const z = Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+        for (const sign of [1, -1]) {
+          const noise = Math.exp(sign * sigma * z - sigma * sigma / 2);
+          const monthDemand = Math.min(d.expectedDemand * noise, capacity);
+          const leadDemand = lead > 0
+            ? daily * lead * Math.exp(sign * sigmaLead * z - sigmaLead * sigmaLead / 2) : 0;
+          const shortage = Math.max(0, leadDemand - stock);
+          const sn = baseNet + (monthDemand - d.expectedDemand) * d.profitUnit -
+            holdingDelta - (shortage - currentLeadStats.expectedShortage) * d.profitUnit;
+          const minCash = Math.min(p.capital - outflow, p.capital + sn);
+          if (sn < 0) loss++;
+          if (minCash < 0) cashNeg++;
+          if (leadDemand > stock) stockout++;
+          sum += sn; shortageSum += shortage;
+          nets[t + (sign > 0 ? 0 : 1)] = sn;
+        }
+      }
+      const sorted = [...nets].sort((a, b) => a - b);
+      return { id, name, stock: r2(stock), leadTimeDays: r2(lead),
+        daysCover: daily > 0 ? r2(stock / daily) : null,
+        leadDemandMean: r2(ls.mean), safetyStock, reorderPoint,
+        daysUntilReorder: daily > 0 ? r2(Math.max(0, (stock - reorderPoint) / daily)) : null,
+        stockValue: r2(stock * (p.productCost + p.packaging)),
+        holdingMonthly: r2(holding),
+        stockoutProbability: ls.stockoutProbability,
+        stockoutSimProbability: r2(stockout / trials * 100),
+        expectedShortage: r2(ls.expectedShortage),
+        expectedShortageSim: r2(shortageSum / trials),
+        net, expectedNet: r2(sum / trials),
+        medianNet: r2(sorted[Math.floor(trials / 2)]),
+        worst5Net: r2(sorted[Math.min(trials - 1, Math.floor(trials * 0.05))]),
+        lossProbability: r2(loss / trials * 100),
+        cashNegativeProbability: r2(cashNeg / trials * 100),
+        source, verdict: '' };
+    };
+    // خطوة مخزون معلنة: ٢٥٪، وعند صفر معلن طلب أسبوع واحد بدل نسبة من صفر
+    const stockStep = currentStock > 0 ? currentStock * 0.25 : daily * 7;
+    const stockName = dir => currentStock > 0
+      ? 'مخزون ' + dir + ' ٢٥٪' : 'مخزون ' + dir + ' طلب أسبوع';
+    const scenarios = [
+      scenario('current', 'مدخلاتك الحالية', currentStock, currentLead,
+        'مخزون ومهلة نموذج مشروعك كما هما'),
+      scenario('stock-down', stockName('أقل'),
+        Math.max(0, currentStock - stockStep), currentLead,
+        'سيناريو حساسية معلن لا نصيحة بتصفية مخزون'),
+      scenario('stock-up', stockName('أعلى'),
+        currentStock + stockStep, currentLead,
+        'سيناريو حساسية معلن لا أمر شراء'),
+      scenario('lead-down', 'مهلة أقصر ٢٥٪', currentStock, currentLead * 0.75,
+        'سيناريو حساسية معلن لا وعد مورد'),
+      scenario('lead-up', 'مهلة أطول ٢٥٪', currentStock, currentLead * 1.25,
+        'سيناريو حساسية معلن لا توقع تأخير'),
+    ];
+    if (status !== 'insufficient') {
+      scenarios.push(scenario('proposed', 'مقترح من فعليّك الأسبوعي',
+        stockDim.ready ? stockDim.proposed : currentStock,
+        leadDim.ready ? leadDim.proposed : currentLead,
+        'من أسابيعك المسجلة منكمشًا نحو مدخلاتك — اقتراح بموافقتك فقط'));
+    }
+    const current = scenarios[0];
+    for (const s of scenarios) {
+      s.deltaVsCurrent = r2(s.net - current.net);
+      s.stockoutDeltaPoints = r2(s.stockoutProbability - current.stockoutProbability);
+      if (!s.verdict) s.verdict = s.id === 'current'
+        ? 'خط أساسك الحالي: قارن به حساسية المخزون والمهلة والمقترح من فعليّك.'
+        : s.stockoutDeltaPoints > 0.01
+          ? 'خطر نفاد أعلى داخل افتراضاتك — هذا ثمن مخزون أقل أو مهلة أطول قبل وصول التوريد.'
+          : s.stockoutDeltaPoints < -0.01
+            ? 'خطر نفاد أقل داخل افتراضاتك، مقابل احتفاظ ونقد مربوط يظهران في الصافي والقيمة.'
+            : s.deltaVsCurrent > 0.01
+              ? 'يكسب عن الحالي داخل افتراضاتك بلا فرق نفاد يذكر — تحقق أنه قابل للتحقيق فعلًا.'
+              : s.deltaVsCurrent < -0.01
+                ? 'يخسر عن الحالي داخل افتراضاتك بلا فرق نفاد يذكر عند هذا المستوى.'
+                : 'مساوٍ للحالي عمليًا داخل افتراضاتك.';
+    }
+    // عتبات خدمة: مخزون لازم لاحتمال نفاد عند مستوى خدمتك، وأطول مهلة
+    // يتحملها مخزونك الحالي عند المستوى نفسه (حل تربيعي لجذر المهلة)
+    const stockForService = Math.ceil(daily * currentLead +
+      zService * daily * cv * Math.sqrt(Math.max(currentLead, 0)));
+    let maxLeadForService = null;
+    if (daily > 0 && currentStock > 0) {
+      const b = zService * cv, c = -currentStock / daily;
+      const root = (-b + Math.sqrt(b * b - 4 * c)) / 2;
+      maxLeadForService = r2(root * root);
+    } else if (currentStock <= 0) maxLeadForService = 0;
+    const flip = {
+      serviceLevelPercent: r2(service),
+      stockForService,
+      extraStockForService: Math.max(0, stockForService - Math.round(currentStock)),
+      maxLeadForService,
+      leadReductionForService: maxLeadForService == null ? null
+        : r2(Math.max(0, currentLead - maxLeadForService)),
+      reorderPointCurrent: current.reorderPoint,
+      daysCoverCurrent: current.daysCover,
+      daysUntilReorderCurrent: current.daysUntilReorder,
+      holdingPerStockUnit: r2(p.productCost * p.holdingRatePercent / 100 / 12),
+      stockValueCurrent: current.stockValue,
+    };
+    const proposal = status === 'insufficient' ? null : {
+      stock: stockDim.ready ? stockDim.proposed : null,
+      leadTimeDays: leadDim.ready ? leadDim.proposed : null,
+      requiresApproval: true, applied: false,
+      instruction: 'اقتراح فقط بموافقتك: راجعه ثم عدّل ' +
+        [stockDim.ready ? 'مخزونك الحالي' : null,
+         leadDim.ready ? 'مهلة توريدك' : null].filter(Boolean).join(' و') +
+        ' بنفسك في نموذج المشروع إن اقتنعت — لم نطبّق شيئًا على مدخلاتك ولا طلبنا شراءً.',
+    };
+    const cashExplanation = p.capital <= 0
+      ? 'احتمال نقد سالب ١٠٠٪ هنا لأن رأس مالك المعلن صفر والتسويق والثابت والاحتفاظ تخرج قبل إيراد الشهر في النموذج — ليس حكم خسارة، وأدخل رأس مال حقيقيًا لقراءة سيولة أصدق.'
+      : null;
+    return { valid: true, status, weeks: rows.length, rejectedCount, rows,
+      trials, seed,
+      thresholds: { minWeeks: MIN_WEEKS, priorWeightWeeks: K },
+      currentBase: { sellPrice: r2(d.sellPrice), expectedDemand: r2(d.expectedDemand),
+        dailyDemand: r2(daily), profitUnit: d.profitUnit,
+        stock: r2(currentStock), leadTimeDays: r2(currentLead),
+        serviceLevelPercent: r2(service), capital: r2(p.capital) },
+      stock: stockDim, leadTimeDays: leadDim,
+      scenarios, current, flip, proposal,
+      applied: false, requiresApproval: true, cashExplanation,
+      criteria: 'المقترح متوسط موزون معلن لكل بُعد وحده: مدخلاتك الحالية بوزن ٤ أسابيع تمتزج بمتوسط مشاهداتك، ' +
+        'وسيناريوهات الحساسية مخزون ±٢٥٪ ومهلة ±٢٥٪ حول الحالي (وعند مخزون صفر معلن خطوة طلب أسبوع معلنة بدل نسبة من صفر)، ' +
+        'وكل سيناريو يُحاكى ' + trials + ' احتمالًا بنفس البذرة وتذبذب طلب معلن ' +
+        r2(cv * 100) + '٪، واحتمال النفاد والعجز المتوقع من طلب مهلة لوغاريتمي طبيعي كالمحاكاة، ' +
+        'وعتبة مخزون/مهلة لمستوى خدمتك المعلن ' + r2(service) + '٪.',
+      assumptions: 'من أسابيعك المسجلة فقط على جهازك — لا بيانات سوق خارجية. المخزون والمهلة كما سجلتهما فقط بلا استنتاج. ' +
+        'لا اقتراح لأي بُعد قبل ٤ أسابيع مسجلة فيه، والبُعد غير الجاهز يبقى على مدخلاتك الحالية في سيناريو المقترح. ' +
+        'طلب أيام المهلة مستقل بتذبذب معلن، والعجز يضيع هامشه مرة واحدة في الشهر عند وصول التوريد، ' +
+        'والاحتفاظ على تكلفة المنتج بمعدلك المعلن، والصافي مرسّى على الحالي فالفرق احتفاظ وعجز فقط.' +
+        (cashExplanation ? ' ' + cashExplanation : ''),
+      limits: 'اقتراح إرشادي بموافقتك فقط ولا يُطبَّق تلقائيًا ولا يطلب شراءً؛ مخزون أسبوع قد يشمل بضاعة تالفة أو محجوزة، ' +
+        'ومهلة أسبوع قد تكون استثناء مورد لا قاعدة، فالمشاهد ارتباط بأسابيعك لا حقيقة ثابتة — راجع الأسابيع الشاذة قبل اعتماد المقترح.',
+      note: status === 'insufficient'
+        ? 'لا معايرة مختلقة بعد: أسابيع بمخزون مسجل ' + stockDim.weeks +
+          ' وبمهلة مسجلة ' + leadDim.weeks + ' من ٤ لازمة لكل بُعد — ' +
+          'سجّل مخزون ومهلة الأسبوع في التسجيل الأسبوعي وسيظهر المقترح هنا، ' +
+          'وسيناريوهات الحساسية حول الحالي معروضة من الآن.'
+        : status === 'partial'
+          ? 'بُعد واحد قابل للمعايرة من فعليّك والآخر لا بعد: مخزون ' +
+            stockDim.weeks + ' أسبوعًا ومهلة ' + leadDim.weeks +
+            ' أسبوعًا من ٤ لازمة لكل بُعد.'
+          : 'معايرة كاملة من فعليّك: مخزون ' + stockDim.weeks +
+            ' أسبوعًا ومهلة ' + leadDim.weeks +
+            ' أسبوعًا، بموافقتك فقط وبلا تطبيق تلقائي.' };
+  }
+
+
+  const api = { SIM_LEVELS, levelById, createStreamingStats, planBounds, currentPlan, derivePlan, planToFields, simContext, createSimJob, runSimulation, lhsPlans, seedPlans, mutatePlans, createSearchJob, runSearch, planScore, morrisSensitivity, paretoFront, expectedMonthlyNet, SHOCK_ASSUMPTIONS, SHOCK_CATALOG, normalizeProjectModel, pipeline, explainDecision, valueOfInformation, comparePlansDetailed, calibrateFromWeekly, tailCopulaComparison, minimaxRegret, realOptions, sobolIndices, advancedProbability, decisionGrid, stressScenarios, contributionWaterfall, planVsActual, sectorTemplates, funderOnePager, decisionChain, supplierChannelCompare, staffingCapacity, expansionCompare, proactiveAlerts, timedOfferCompare, timedChannelCompare, seasonalInventoryPlan, seasonalMarketingPlan, competitorPriceCompare, elasticityCalibration, costReturnsSensitivity, feesShippingSensitivity, packagingAdSensitivity, fixedMarketingSensitivity, capitalReserveSensitivity, stockLeadSensitivity, ALERT_THRESHOLDS, createUniformSampler, CAUSE_DEFS, REGRET_SCENARIOS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.SimEngine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

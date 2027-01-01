@@ -6,12 +6,12 @@ const read = p => fs.readFileSync(p, 'utf8');
 let passed = 0;
 function check(name, fn) { fn(); passed++; console.log('  ✓ ' + name); }
 
-check('ختم v72 وكسر كاش وعامل خدمة', () => {
+check('ختم v73 وكسر كاش وعامل خدمة', () => {
   const html = read('public/index.html'), sw = read('public/sw.js');
-  assert.ok(html.includes('>v72<') && html.includes('إصدار v72') && html.includes('محسّن v72'));
+  assert.ok(html.includes('>v73<') && html.includes('إصدار v73') && html.includes('محسّن v73'));
   for (const a of ['platform.css', 'platform.js', 'platform-core.js', 'decision-ops.js', 'accessibility.js', 'ai-config.js'])
-    assert.ok(html.includes(a + '?v=v72'), a);
-  assert.ok(sw.includes('qarari-shell-v72'));
+    assert.ok(html.includes(a + '?v=v73'), a);
+  assert.ok(sw.includes('qarari-shell-v73'));
 });
 
 check('بحث فوري: لا صفر لميزات موجودة (كانت 25 كلمة صفرًا)', () => {

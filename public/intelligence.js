@@ -779,6 +779,47 @@
       L.push('- ' + cr.assumptions);
       L.push('- ' + cr.limits);
     }
+    if (i.stockLead && i.stockLead.valid) {
+      const sl = i.stockLead;
+      L.push(''); L.push('## حساسية المخزون الحالي ومهلة التوريد من فعليّك الأسبوعي');
+      L.push('- ' + sl.note);
+      L.push('- مخزونك الحالي ' + fmtExact(sl.currentBase.stock) +
+        ' وحدة ومهلتك ' + fmtExact(sl.currentBase.leadTimeDays) +
+        ' يوم وربح وحدتك ' + fmtExact(sl.currentBase.profitUnit) +
+        ' ج.م عند طلب ' + fmt(sl.currentBase.expectedDemand) + ' وحدة/شهر.');
+      sl.scenarios.forEach(s2 => L.push('- ' + s2.name + ': مخزون ' +
+        fmtExact(s2.stock) + ' وحدة ومهلة ' + fmtExact(s2.leadTimeDays) +
+        ' يوم وتغطية ' + (s2.daysCover == null ? 'غير محسوبة' : fmtExact(s2.daysCover) + ' يوم') +
+        ' ونقطة إعادة طلب ' + fmt(s2.reorderPoint) + ' وحدة' +
+        '، صافي شهري ' + fmt(s2.net) +
+        ' ج.م (فرق عن الحالي ' + fmtSigned(s2.deltaVsCurrent) + ')' +
+        '، صافي متوقع بالمحاكاة ' + fmt(s2.expectedNet) + ' ج.م' +
+        '، احتمال نفاد خلال المهلة ' + s2.stockoutProbability + '%' +
+        ' وعجز متوقع ' + fmtExact(s2.expectedShortage) + ' وحدة' +
+        '، احتمال خسارة ' + s2.lossProbability + '%' +
+        ' ونقد سالب ' + s2.cashNegativeProbability + '%' +
+        '. ' + s2.verdict + ' مصدرها: ' + s2.source + '.'));
+      if (sl.stock.proposed != null) L.push('- مخزون مشاهد: متوسط ' +
+        fmtExact(sl.stock.observedMean) + ' وحدة من ' + sl.stock.weeks +
+        ' أسبوعًا، ومقترح منكمش نحو مدخلاتك: ' + fmtExact(sl.stock.proposed) +
+        ' وحدة (فرق ' + fmtSigned(sl.stock.deltaPercent) + '%).');
+      if (sl.leadTimeDays.proposed != null) L.push('- مهلة مشاهدة: متوسط ' +
+        fmtExact(sl.leadTimeDays.observedMean) + ' يوم من ' + sl.leadTimeDays.weeks +
+        ' أسبوعًا، ومقترح منكمش نحو مدخلاتك: ' + fmtExact(sl.leadTimeDays.proposed) +
+        ' يوم (فرق ' + fmtSigned(sl.leadTimeDays.deltaPercent) + '%).');
+      L.push('- عتبات الخدمة: مخزون لازم لمستوى خدمة ' + sl.flip.serviceLevelPercent +
+        '% عند مهلتك الحالية ' + fmt(sl.flip.stockForService) +
+        ' وحدة (إضافي لازم ' + fmt(sl.flip.extraStockForService) + ')' +
+        '، وأطول مهلة يتحملها مخزونك الحالي عند المستوى نفسه ' +
+        (sl.flip.maxLeadForService == null ? 'غير محسوبة' : fmtExact(sl.flip.maxLeadForService) + ' يوم') +
+        '، ونقطة إعادة طلبك الحالية ' + fmt(sl.flip.reorderPointCurrent) +
+        ' وحدة بعد ' + fmtExact(sl.flip.daysUntilReorderCurrent) + ' يوم بالطلب الحالي.');
+      if (sl.proposal) L.push('- ' + sl.proposal.instruction);
+      if (sl.cashExplanation) L.push('- ' + sl.cashExplanation);
+      L.push('- ' + sl.criteria);
+      L.push('- ' + sl.assumptions);
+      L.push('- ' + sl.limits);
+    }
     if (i.onePager && i.onePager.valid) {
       L.push(''); L.push('## عرض ممول — صفحة واحدة');
       i.onePager.sections.forEach(sec => {
@@ -924,7 +965,7 @@
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v == null ? d : v; } catch (_) { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };
   const SCEN_KEY = 'platform-scenarios-v1';
-  let lastSummary = null, lastMeta = null, lastTornado = null, lastGrid = null, lastStress = null, lastWaterfall = null, lastPlanActual = null, lastTemplates = null, lastOnePager = null, lastChain = null, lastCompare = null, lastStaffing = null, lastExpansion = null, lastProactive = null, lastOffers = null, lastChannels = null, lastSeasonalStock = null, lastSeasonalMarketing = null, lastCompetitors = null, lastCalibration = null, lastCostReturns = null, lastFeesShipping = null, lastPackagingAd = null, lastFixedMarketing = null, lastCapitalReserve = null;
+  let lastSummary = null, lastMeta = null, lastTornado = null, lastGrid = null, lastStress = null, lastWaterfall = null, lastPlanActual = null, lastTemplates = null, lastOnePager = null, lastChain = null, lastCompare = null, lastStaffing = null, lastExpansion = null, lastProactive = null, lastOffers = null, lastChannels = null, lastSeasonalStock = null, lastSeasonalMarketing = null, lastCompetitors = null, lastCalibration = null, lastCostReturns = null, lastFeesShipping = null, lastPackagingAd = null, lastFixedMarketing = null, lastCapitalReserve = null, lastStockLead = null;
   const GOAL_KEY = 'platform-goal-net-v1';
   const ALT_KEY = 'platform-alternatives-v1';
   const HIRE_KEY = 'platform-hiring-v1';
@@ -939,7 +980,7 @@
   function ensureSim() {
     if (root.SimEngine) return Promise.resolve(true);
     return new Promise(res => {
-      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v72';
+      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v73';
       sc.onload = () => res(!!root.SimEngine); sc.onerror = () => res(false);
       document.head.appendChild(sc);
     });
@@ -2441,8 +2482,8 @@
       (s.coverageMonths == null ? 'غير محسوبة' : numExactHtml(s.coverageMonths) + ' شهر') + '</span>' +
       '<small><span class="nowrap">عجز خروج ' + moneyExact(s.shortfall) + '</span></small>' +
       '<small><span class="nowrap">صافي ' + money(s.net) + '</span></small></td>' +
-      '<td><span class="nowrap">أدنى نقد وسيط ' + money(s.medianMinCash) + '</span>' +
-      '<small><span class="nowrap">أسوأ ' + arPctHtml(5) + ' ' + money(s.worst5MinCash) + '</span></small></td></tr>').join('');
+      '<td>أدنى نقد وسيط ' + money(s.medianMinCash) +
+      '<small>أسوأ ' + arPctHtml(5) + ' ' + money(s.worst5MinCash) + '</small></td></tr>').join('');
     const dimLine = (label, dim, deltaHtml) => '<p class="note"><b>' + label +
       ':</b> حالي ' + moneyExact(dim.current) +
       '، أسابيع مسجلة ' + numHtml(dim.weeks) + ' من ' +
@@ -2492,6 +2533,105 @@
         ? '<div class="intel-table-wrap" role="region" aria-label="أسابيعك المسجلة المستخدمة في حساسية رأس المال والاحتياطي" tabindex="0">' +
           '<table class="intel-table cmp-table capital-reserve-weeks-table"><caption>أسابيعك المسجلة المستخدمة: رأس مال واحتياطي كما سجلتهما</caption>' +
           '<thead><tr><th>الأسبوع</th><th>رأس مال/نقد متاح</th><th>احتياطي منفصل</th></tr></thead>' +
+          '<tbody>' + weekRows + '</tbody></table></div>' : '') +
+      foot;
+  }
+
+
+  function renderStockLead(E, proj, plan) {
+    const box = $('#intelStockLead'); if (!box || !E.stockLeadSensitivity) return;
+    lastStockLead = E.stockLeadSensitivity(proj, plan, { weeklyEntries: weekly() });
+    const c = lastStockLead;
+    if (!c.valid) {
+      box.innerHTML = '<div class="empty-state"><b>لا حساسية بعد</b><p>' + bidiRichText(c.note) + '</p></div>';
+      return;
+    }
+    const money = n => '<bdi class="bidi-iso">' + numHtml(n) + ' ج.م</bdi>';
+    const moneyExact = n => '<bdi class="bidi-iso">' + numExactHtml(n) + ' ج.م</bdi>';
+    const cb = c.currentBase;
+    const head = '<p class="note">' + bidiRichText(c.note) + ' مخزونك الحالي ' +
+      numExactHtml(cb.stock) + ' وحدة ومهلتك ' + numExactHtml(cb.leadTimeDays) +
+      ' يوم وربح وحدتك ' + moneyExact(cb.profitUnit) +
+      ' عند طلب ' + numHtml(cb.expectedDemand) + ' وحدة/شهر. كل سيناريو محاكاة ' +
+      numHtml(c.trials) + ' احتمالًا بنفس البذرة.</p>';
+    const foot = (c.cashExplanation ? '<p class="note"><b>تفسير النقد السالب:</b> ' + bidiRichText(c.cashExplanation) + '</p>' : '') +
+      '<p class="note"><b>معيار الاقتراح:</b> ' + bidiRichText(c.criteria) + '</p>' +
+      '<p class="note"><b>الافتراضات:</b> ' + bidiRichText(c.assumptions) + '</p>' +
+      '<p class="note"><b>الحدود:</b> ' + bidiRichText(c.limits) + '</p>';
+    const maxAbs = Math.max(1, ...c.scenarios.map(s => Math.abs(s.expectedNet || 0)));
+    const rows = c.scenarios.map(s =>
+      '<tr' + (s.id === 'proposed' ? ' class="intel-winner"' : '') + '><td><b>' +
+      (s.id === 'proposed' ? '★ ' : '') + nameHtml(s.name) + '</b>' +
+      '<small>' + bidiRichText(s.verdict) + '</small>' +
+      '<small>' + bidiRichText(s.source) + '</small></td>' +
+      '<td>' + money(s.expectedNet) +
+      '<small><span class="nowrap">حتمي ' + money(s.net) + '</span></small>' +
+      '<small><span class="nowrap">فرق عن الحالي ' + signedHtml(s.deltaVsCurrent) + ' ج.م</span></small>' +
+      '<span class="cmp-track" aria-hidden="true"><span class="cmp-bar' +
+      (s.expectedNet < 0 ? ' cmp-neg' : '') + '" style="width:' +
+      Math.max(2, Math.abs(s.expectedNet) / maxAbs * 100).toFixed(1) + '%"></span></span>' +
+      '</td>' +
+      '<td><span class="nowrap">مخزون ' + numExactHtml(s.stock) + ' وحدة</span>' +
+      '<small><span class="nowrap">مهلة ' + numExactHtml(s.leadTimeDays) + ' يوم</span></small>' +
+      '<small><span class="nowrap">تغطية ' +
+      (s.daysCover == null ? 'غير محسوبة' : numExactHtml(s.daysCover) + ' يوم') + '</span></small>' +
+      '<small><span class="nowrap">إعادة طلب ' + numHtml(s.reorderPoint) + ' وحدة</span></small></td>' +
+      '<td><span class="nowrap">نفاد ' + arPctHtml(s.stockoutProbability) + '</span>' +
+      '<small><span class="nowrap">عجز متوقع ' + numExactHtml(s.expectedShortage) + ' وحدة</span></small>' +
+      '<small><span class="nowrap">خسارة ' + arPctHtml(s.lossProbability) + '</span></small>' +
+      '<small><span class="nowrap">نقد سالب ' + arPctHtml(s.cashNegativeProbability) + '</span></small></td>' +
+      '<td>وسيط ' + money(s.medianNet) +
+      '<small>أسوأ ' + arPctHtml(5) + ' ' + money(s.worst5Net) + '</small></td></tr>').join('');
+    const dimLine = (label, dim, unit, deltaHtml) => '<p class="note"><b>' + label +
+      ':</b> حالي ' + numExactHtml(dim.current) + ' ' + unit +
+      '، أسابيع مسجلة ' + numHtml(dim.weeks) + ' من ' +
+      numHtml(c.thresholds.minWeeks) + ' لازمة' +
+      (dim.observedMean == null ? ' — لا مشاهدات بعد.'
+        : '، مشاهد متوسط ' + numExactHtml(dim.observedMean) + ' ' + unit +
+          (dim.ci95 ? ' (ثقة ' + arPctHtml(95) + ' ' +
+            numExactHtml(dim.ci95.low) + '–' + numExactHtml(dim.ci95.high) + ')' : '') +
+          (dim.proposed == null ? ' — لا اقتراح قبل اكتمال الأسابيع.'
+            : '، ومقترح منكمش نحو مدخلاتك <b>' + numExactHtml(dim.proposed) +
+              ' ' + unit + '</b>' + (deltaHtml ? ' (' + deltaHtml + ')' : '') + '.')) + '</p>';
+    const flipLine = '<p class="note"><b>عتبات الخدمة:</b> مخزون لازم لمستوى خدمة ' +
+      arPctHtml(c.flip.serviceLevelPercent) + ' عند مهلتك الحالية ' +
+      numHtml(c.flip.stockForService) + ' وحدة (إضافي لازم ' +
+      numHtml(c.flip.extraStockForService) + ' وحدة)، وأطول مهلة يتحملها مخزونك الحالي ' +
+      (c.flip.maxLeadForService == null ? 'غير محسوبة'
+        : numExactHtml(c.flip.maxLeadForService) + ' يوم') +
+      ' عند المستوى نفسه، ونقطة إعادة طلبك الحالية ' +
+      numHtml(c.flip.reorderPointCurrent) + ' وحدة بعد ' +
+      numExactHtml(c.flip.daysUntilReorderCurrent) +
+      ' يوم بالطلب الحالي، وقيمة مخزونك المربوطة ' + moneyExact(c.flip.stockValueCurrent) + '.</p>';
+    const weekRows = c.rows.map(r =>
+      '<tr><td>' + esc(r.week) + '</td>' +
+      '<td>' + (r.stock == null ? 'بلا مخزون مسجل' : numExactHtml(r.stock) + ' وحدة') +
+      '<small>' + esc(r.stockSource) + '</small></td>' +
+      '<td>' + (r.leadTimeDays == null ? 'بلا مهلة مسجلة' : numExactHtml(r.leadTimeDays) + ' يوم') +
+      '<small>' + esc(r.leadSource) + '</small></td></tr>').join('');
+    box.innerHTML = head +
+      (c.status === 'insufficient'
+        ? '<div class="empty-state"><b>لا معايرة مختلقة بعد</b><p>سجّل مخزون ومهلة الأسبوع في التسجيل الأسبوعي — ' +
+          numHtml(c.thresholds.minWeeks) +
+          ' أسابيع لكل بُعد — وسيظهر مقترح من فعليّك هنا؛ سيناريوهات الحساسية حول مدخلاتك الحالية معروضة أسفل من الآن.</p>' +
+          '<div class="actions"><a class="btn btn-primary btn-small" href="#/weekly">سجّل أسبوعك</a></div></div>'
+        : '') +
+      '<div class="intel-table-wrap" role="region" aria-label="حساسية المخزون الحالي ومهلة التوريد من فعليك الأسبوعي" tabindex="0">' +
+      '<table class="intel-table cmp-table stock-lead-table"><caption>صافي مدخلاتك الحالية مقابل حساسية مخزون ±٢٥٪ ومهلة توريد ±٢٥٪ والمقترح من أسابيعك المسجلة: صافي ومخزون ومهلة واحتمال نفاد ووسيط (ج.م ووحدة ويوم)</caption>' +
+      '<thead><tr><th>السيناريو</th><th>صافي متوقع</th><th>مخزون ومهلة</th><th>احتمال نفاد</th><th>وسيط</th></tr></thead>' +
+      '<tbody>' + rows + '</tbody></table></div>' +
+      dimLine('المخزون الحالي', c.stock, 'وحدة',
+        c.stock.deltaPercent == null ? '' : 'فرق ' + signedPctHtml(c.stock.deltaPercent)) +
+      dimLine('مهلة التوريد', c.leadTimeDays, 'يوم',
+        c.leadTimeDays.deltaPercent == null ? '' : 'فرق ' + signedPctHtml(c.leadTimeDays.deltaPercent)) +
+      flipLine +
+      (c.proposal
+        ? '<p class="note ok"><b>اقتراح بموافقتك فقط:</b> ' +
+          bidiRichText(c.proposal.instruction) + '</p>' : '') +
+      (c.rows.length
+        ? '<div class="intel-table-wrap" role="region" aria-label="أسابيعك المسجلة المستخدمة في حساسية المخزون والمهلة" tabindex="0">' +
+          '<table class="intel-table cmp-table stock-lead-weeks-table"><caption>أسابيعك المسجلة المستخدمة: مخزون ومهلة كما سجلتهما</caption>' +
+          '<thead><tr><th>الأسبوع</th><th>مخزون حالي</th><th>مهلة توريد</th></tr></thead>' +
           '<tbody>' + weekRows + '</tbody></table></div>' : '') +
       foot;
   }
@@ -2640,6 +2780,7 @@
       renderPackagingAd(E, p, plan);
       renderFixedMarketing(E, p, plan);
       renderCapitalReserve(E, p, plan);
+      renderStockLead(E, p, plan);
       renderOnePager(E, p, plan);
       renderGuard(); const alerts = renderAlerts(); renderScenarios(); renderPlan(alerts); renderGoal();
       const saveBtn = $('#intelSaveScenBtn'); if (saveBtn) saveBtn.disabled = false;
@@ -2667,7 +2808,7 @@
     if (memoBtn) memoBtn.addEventListener('click', () => {
       const p = project();
       const memo = decisionMemo({ business: p.business || p.name || 'مشروعي', summary: lastSummary, meta: lastMeta,
-        tornado: lastTornado, grid: lastGrid, stress: lastStress, waterfall: lastWaterfall, planActual: lastPlanActual, templates: lastTemplates, chain: lastChain, compare: lastCompare, staffing: lastStaffing, expansion: lastExpansion, proactive: lastProactive, offers: lastOffers, channels: lastChannels, seasonalStock: lastSeasonalStock, seasonalMarketing: lastSeasonalMarketing, competitors: lastCompetitors, calibration: lastCalibration, costReturns: lastCostReturns, feesShipping: lastFeesShipping, packagingAd: lastPackagingAd, fixedMarketing: lastFixedMarketing, capitalReserve: lastCapitalReserve, onePager: lastOnePager, current: { price: num(p.sellPrice || p.price) || null, marketing: num(p.marketingBudget || p.marketing) || null, fixedMonthly: num(p.fixedMonthly) || null },
+        tornado: lastTornado, grid: lastGrid, stress: lastStress, waterfall: lastWaterfall, planActual: lastPlanActual, templates: lastTemplates, chain: lastChain, compare: lastCompare, staffing: lastStaffing, expansion: lastExpansion, proactive: lastProactive, offers: lastOffers, channels: lastChannels, seasonalStock: lastSeasonalStock, seasonalMarketing: lastSeasonalMarketing, competitors: lastCompetitors, calibration: lastCalibration, costReturns: lastCostReturns, feesShipping: lastFeesShipping, packagingAd: lastPackagingAd, fixedMarketing: lastFixedMarketing, capitalReserve: lastCapitalReserve, stockLead: lastStockLead, onePager: lastOnePager, current: { price: num(p.sellPrice || p.price) || null, marketing: num(p.marketingBudget || p.marketing) || null, fixedMonthly: num(p.fixedMonthly) || null },
         guard: inputGuard(p), alerts: JSON.parse(($('#intelPlan') || {}).dataset?.alerts || '[]') });
       const blob = new Blob([memo], { type: 'text/markdown;charset=utf-8' });
       const a = document.createElement('a');
@@ -2678,7 +2819,7 @@
     const copyBtn = $('#intelMemoCopyBtn');
     if (copyBtn) copyBtn.addEventListener('click', async () => {
       const p = project();
-      const memo = decisionMemo({ business: p.business || p.name || 'مشروعي', summary: lastSummary, meta: lastMeta, tornado: lastTornado, grid: lastGrid, stress: lastStress, waterfall: lastWaterfall, planActual: lastPlanActual, templates: lastTemplates, chain: lastChain, compare: lastCompare, staffing: lastStaffing, expansion: lastExpansion, proactive: lastProactive, offers: lastOffers, channels: lastChannels, seasonalStock: lastSeasonalStock, seasonalMarketing: lastSeasonalMarketing, competitors: lastCompetitors, calibration: lastCalibration, costReturns: lastCostReturns, feesShipping: lastFeesShipping, packagingAd: lastPackagingAd, fixedMarketing: lastFixedMarketing, capitalReserve: lastCapitalReserve, onePager: lastOnePager,
+      const memo = decisionMemo({ business: p.business || p.name || 'مشروعي', summary: lastSummary, meta: lastMeta, tornado: lastTornado, grid: lastGrid, stress: lastStress, waterfall: lastWaterfall, planActual: lastPlanActual, templates: lastTemplates, chain: lastChain, compare: lastCompare, staffing: lastStaffing, expansion: lastExpansion, proactive: lastProactive, offers: lastOffers, channels: lastChannels, seasonalStock: lastSeasonalStock, seasonalMarketing: lastSeasonalMarketing, competitors: lastCompetitors, calibration: lastCalibration, costReturns: lastCostReturns, feesShipping: lastFeesShipping, packagingAd: lastPackagingAd, fixedMarketing: lastFixedMarketing, capitalReserve: lastCapitalReserve, stockLead: lastStockLead, onePager: lastOnePager,
         current: { price: num(p.sellPrice || p.price) || null, marketing: num(p.marketingBudget || p.marketing) || null, fixedMonthly: num(p.fixedMonthly) || null }, alerts: [] });
       try { await navigator.clipboard.writeText(memo); $('#intelStatus').textContent = 'اتنسخت مذكرة القرار — الصقها في واتساب أو مستند.'; }
       catch (_) { $('#intelStatus').textContent = 'النسخ غير متاح هنا — استخدم زر تنزيل المذكرة.'; }
