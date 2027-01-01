@@ -1024,8 +1024,8 @@
       ]},
       { id: 'probability', title: 'الاحتمالات (محاكاة)', rows: [
         row('وسيط الصافي الشهري', summary.netP50),
-        row('أسوأ 5% (P5)', summary.netP5),
-        row('أفضل 5% (P95)', summary.netP95),
+        row('أسوأ ٥% من الاحتمالات', summary.netP5),
+        row('أفضل ٥% من الاحتمالات', summary.netP95),
         row('احتمال شهر خاسر', summary.lossProbability, '%'),
         row('احتمال نقد سالب', summary.cashNegativeProbability, '%'),
         ...(summary.goal ? [row('احتمال بلوغ الهدف الشهري', summary.goal.probabilityPercent, '%', 'هدف ' + summary.goal.targetMonthlyNet + ' ج.م')] : []),
@@ -1067,6 +1067,140 @@
       limits: 'ملخص قرار صفحة واحدة للمراجعة والنقاش، لا وعد عائد ولا عرض تمويل ولا موافقة ممول؛ ' +
         'الاحتمالات داخل افتراضات النموذج المعلنة وتتغير بتغير التكلفة والطلب والفعلي الأسبوعي.',
       note: 'عرض ممول بلا أرقام جديدة عن التحليل: إن تغيّرت مدخلاتك أعد التحليل قبل مشاركته.' };
+  }
+
+
+  // ===== قطاع v57: سلاسل قرار مركبة — قوالب وخريطة وضغط في خطة تنفيذ ومراقبة =====
+  // لا رقم جديد: كل خطوة تنقل مخرجات sectorTemplates وdecisionGrid و
+  // stressScenarios وplanVsActual كما هي، وتربطها بترتيب واعتماد وشرط بدء
+  // وأثر متوقع ومؤشر مراقبة وعتبة انحراف وإجراء عند تجاوزها. لا تنفيذ
+  // تلقائي لأي إجراء خارجي: كل خطوة بموافقة المستخدم الصريحة.
+  function decisionChain(project, planInput, opts) {
+    const o = opts || {};
+    const p = Core.normalizeProject(project);
+    const plan = planInput || currentPlan(p);
+    const d = derivePlan(p, plan);
+    if (!(d.sellPrice > 0) || !(d.expectedDemand > 0) || d.profitUnit == null) {
+      return { valid: false, steps: [], totalCashNeeded: null,
+        note: 'لا سلسلة بعد: السلسلة تحتاج سعر بيع وطلبًا شهريًا وربح وحدة قابلًا للحساب — راجع نموذج المشروع، ولن نختلق خطوات بلا أرقام.' };
+    }
+    const templates = sectorTemplates(p, plan);
+    const grid = decisionGrid(p, plan);
+    const stress = stressScenarios(p, plan);
+    const planActual = planVsActual(p, plan, o.weeklyEntries || []);
+    const summary = o.summary || null;
+    const baseNet = expectedMonthlyNet(p, plan);
+    const bear = stress.scenarios.find(x => x.id === 'bear');
+    const bull = stress.scenarios.find(x => x.id === 'bull');
+    const r = templates.reorder, s = templates.seasonal, b = templates.bundle;
+    const pinch = planActual.pinch;
+    const attainment = planActual.summary ? planActual.summary.salesAttainmentPercent : null;
+    const cashNeg = summary && Number.isFinite(Number(summary.cashNegativeProbability))
+      ? r2(Number(summary.cashNegativeProbability)) : null;
+    const step = (id, title, source, dependsOn, trigger, action, expectedEffect, monitor, deviationAction) => ({
+      id, title, source, dependsOn, trigger, action, expectedEffect, monitor, deviationAction,
+      requiresApproval: true });
+    const steps = [
+      step('reorder', 'أمّن المخزون قبل أي تحريك سعر أو خصم', 'قالب إعادة طلب مخزون', [],
+        r.orderNow
+          ? { label: 'الآن: مخزونك عند نقطة إعادة الطلب أو تحتها', value: r.currentStock, unit: 'وحدة' }
+          : { label: 'عند وصول المخزون إلى نقطة إعادة الطلب (بعد نحو ' + r.daysUntilReorder + ' يوم بالطلب الحالي)',
+              value: r.reorderPoint, unit: 'وحدة' },
+        r.action,
+        { label: 'تغطية مستهدفة بعد الطلب', value: r.coverDaysTarget, unit: 'يوم',
+          detail: 'قيمة الطلب ' + r.orderValue + ' ج.م' +
+            (r.cashAfterOrder == null ? '' : '، والنقد بعدها من رأس مالك المعلن ' + r.cashAfterOrder + ' ج.م') +
+            (r.overCapital ? ' — تنبيه: قيمة الطلب فوق رأس المال المعلن، قلّل الكمية أو قسّطها بموافقتك.' : '') },
+        { indicator: 'مخزونك الحالي بالوحدة', cadence: 'أسبوعيًا',
+          thresholdLabel: 'لا ينزل عن نقطة إعادة الطلب', thresholdValue: r.reorderPoint, unit: 'وحدة' },
+        'إن نزل المخزون تحت النقطة قبل الطلب: اطلب فورًا بموافقتك أو أوقف أي خصم كمية حتى يصل المخزون، وأعد التحليل بطلبك الفعلي.'),
+      step('cash', 'احمِ النقد: احتياطي الضيق قبل التوسع', 'نقطة ضيق النقد وخريطة القرار', ['reorder'],
+        pinch.firstPinchMonth
+          ? { label: 'قبل شهر الضيق المتوقع', value: pinch.firstPinchMonth.month, unit: 'شهر' }
+          : { label: 'الآن كاحتياط، ولا شهر ضيق متوقع في 12 شهرًا', value: pinch.reserveRecommended, unit: 'ج.م' },
+        pinch.reserveRecommended > 0
+          ? 'خصّص احتياطيًا ' + pinch.reserveRecommended + ' ج.م منفصلًا عن قيمة طلب المخزون قبل أي صرف توسعي.'
+          : 'لا احتياطي ضيق لازم في هذا التوقع؛ أبقِ نقدك فوق الحد وراقب أضعف شهر متوقع ' +
+            pinch.weakestCashMonth.cash + ' ج.م (الشهر ' + pinch.weakestCashMonth.month + ').' +
+            (cashNeg != null && cashNeg > 20
+              ? ' لكن احتمال نقد سالب في المحاكاة ' + cashNeg + '% فوق عتبة 20% — السيولة خطرة رغم التوقع الحتمي، فخفف المخزون أو أجّل صرفًا.'
+              : ''),
+        { label: 'أضعف شهر نقدًا في التوقع الحتمي', value: pinch.weakestCashMonth.cash, unit: 'ج.م',
+          detail: 'الشهر ' + pinch.weakestCashMonth.month + '، بداية من ' + pinch.startCashSource + ' ' + pinch.startCash + ' ج.م' },
+        { indicator: 'نقدك الفعلي آخر كل أسبوع مسجل', cadence: 'أسبوعيًا',
+          thresholdLabel: 'لا ينزل تحت حد النقد', thresholdValue: pinch.cashFloor, unit: 'ج.م' },
+        'إن نزل النقد تحت الحد أو اقترب منه أسبوعين متتاليين: أجّل طلبًا غير عاجل وخصمًا جديدًا، وحدّث النموذج بفعليّك قبل قرار توسع.'),
+      step('seasonal', s.flat ? 'السعر: لا تحريك موسمي قبل إدخال موسمية حقيقية' : 'حرّك السعر مع الموسم بعد تأمين مخزون ونقد',
+        'قالب تسعير موسمي', ['reorder', 'cash'],
+        s.flat
+          ? { label: 'عند اختيار موسمية مشروعك من التقرير وإعادة التحليل', value: null, unit: '' }
+          : { label: 'قبل شهر الذروة', value: s.peak.month, unit: 'شهر' },
+        s.action,
+        s.flat
+          ? { label: 'مكسب موسمي محسوب', value: null, unit: 'ج.م',
+              detail: 'موسميتك ثابتة كما أدخلتها — لا مكسب مختلق، وخريطة القرار تقول إن ' + grid.profitableShare +
+                '% من تركيبات سعر/طلب ±20% رابحة على مدخلاتك.' }
+          : { label: 'مكسب سعر الذروة عن سعر اليوم (شهريًا في شهر الذروة)', value: s.peakGain, unit: 'ج.م',
+              detail: 'ومكسب سعر الركود ' + s.troughGain + ' ج.م على شبكة السعر المعلنة، وخريطة القرار: ' +
+                grid.profitableShare + '% من تركيبات سعر/طلب ±20% رابحة.' },
+        { indicator: 'طلبك الأسبوعي الفعلي مقابل خطة الأسبوع', cadence: 'أسبوعيًا',
+          thresholdLabel: 'تحقق المبيعات لا ينزل عن', thresholdValue: 70, unit: '%' },
+        'إن نزل تحقق المبيعات عن 70% من الخطة بعد تحريك السعر: ارجع لسعر اليوم وراجع المرونة المدخلة قبل محاولة أخرى.'),
+      step('bundle', b.bestTier ? 'جرّب خصم الكمية كتجربة مقاسة لا قرارًا دائمًا' : 'لا خصم كمية الآن',
+        'قالب خصم كمية', ['reorder', 'seasonal'],
+        b.bestTier
+          ? { label: 'بعد وصول طلب المخزون وتأمين التغطية، ولمدة أسبوعين قياس', value: 2, unit: 'أسبوع' }
+          : { label: 'بعد رفع السعر الأساسي أو خفض التكلفة وإعادة التحليل', value: null, unit: '' },
+        b.action,
+        b.bestTier
+          ? { label: 'وحدات شهرية لازمة لتعويض الخصم والحفاظ على الربح', value: b.bestTier.requiredUnits, unit: 'وحدة',
+              detail: 'زيادة طلب لازمة ' + b.bestTier.requiredUpliftPercent + '% عن طلبك الحالي، وحد الخصم قبل التعادل ' +
+                b.maxDiscountPercent + '%.' }
+          : { label: 'درجة خصم آمنة', value: null, unit: '',
+              detail: 'كل الدرجات المعلنة إما ربح وحدتها غير موجب أو تحتاج زيادة طلب فوق 50% — لا تجربة خصم على هذه المدخلات.' },
+        b.bestTier
+          ? { indicator: 'وحداتك المباعة أسبوعيًا أثناء التجربة', cadence: 'أسبوعيًا',
+              thresholdLabel: 'لا تقل عن وتيرة التعويض الأسبوعية', thresholdValue: r2(b.bestTier.requiredUnits / 4.33), unit: 'وحدة/أسبوع' }
+          : { indicator: 'ربح الوحدة بعد أي تغيير سعر أو تكلفة', cadence: 'عند كل إعادة تحليل',
+              thresholdLabel: 'يبقى موجبًا قبل أي خصم', thresholdValue: 0, unit: 'ج.م/بيعة' },
+        b.bestTier
+          ? 'إن لم تبلغ وتيرة التعويض أسبوعين متتاليين: أوقف الخصم فورًا — الخصم بلا زيادة طلب كافية يأكل ربح الوحدة.'
+          : 'إن بقي ربح الوحدة ضعيفًا: لا خصم، وعالج السعر أو التكلفة أولًا ثم أعد التحليل.'),
+      step('stress', 'بوابة الضغط: ماذا لو جاء السيناريو الصعب؟', 'سيناريوهات الضغط المركبة', ['cash'],
+        { label: 'عند أول انحراف فعلي: تحقق مبيعات تحت 70% أو ثلاثة أسابيع متراجعة', value: 70, unit: '%' },
+        'السيناريو الصعب (' + bear.detail + ') صافيُه المتوقع ' + bear.net + ' ج.م مقابل أساس ' + baseNet +
+          ' ج.م وجيد ' + bull.net + ' ج.م — جهّز قرارك قبل وقوعه لا بعده.',
+        { label: 'فرق السيناريو الصعب عن الأساس شهريًا', value: bear.delta, unit: 'ج.م',
+          detail: bear.net < 0 ? 'الصعب خاسر على مدخلاتك: الاحتياطي وتخفيف الالتزامات الثابتة قبل التوسع.'
+            : 'الصعب ما زال موجبًا على مدخلاتك، لكنه يأكل جزءًا من صافيك.' },
+        { indicator: 'تحقق مبيعاتك الفعلي من خطة الأسبوع', cadence: 'أسبوعيًا',
+          thresholdLabel: 'لا ينزل عن', thresholdValue: 70, unit: '%' },
+        'إن تحقق الانحراف: جمّد الخصم والتوسع، راجع قناة/عرض/سعر، وحدّث النموذج بفعليّك ثم أعد التحليل قبل أي التزام جديد.'),
+      step('review', 'حلقة المراجعة الأسبوعية وإعادة الحساب', 'خطة مقابل فعلي', ['reorder', 'cash', 'seasonal', 'bundle', 'stress'],
+        { label: 'كل أسبوع: سجّل طلباتك ومبيعاتك ونقدك الفعلي', value: 1, unit: 'أسبوع' },
+        planActual.hasActual
+          ? 'عندك ' + planActual.weeks + ' أسابيع مسجلة وتحقق مبيعاتك ' +
+            (attainment == null ? 'بلا خطة مقارنة' : attainment + '%') +
+            ' — حدّث السجل أسبوعيًا وأعد التحليل عند أي انحراف فوق العتبات.'
+          : 'لا أسابيع فعلية مسجلة بعد — سجّل أول أسبوع في «التسجيل» لتبدأ مراقبة الانحراف الحقيقية بدل الافتراضات.',
+        { label: 'خطة مبيعات الأسبوع للمقارنة', value: planActual.plan.weeklySales, unit: 'ج.م/أسبوع',
+          detail: 'خطة طلبات الأسبوع ' + planActual.plan.weeklyOrders + ' طلب من طلب خطتك الحالية المتوقع ÷ 4.33.' },
+        { indicator: 'أسابيع فعلية مسجلة وتحقق المبيعات', cadence: 'أسبوعيًا',
+          thresholdLabel: 'تحقق لا ينزل عن', thresholdValue: 70, unit: '%' },
+        'إن تراجعت المبيعات ثلاثة أسابيع متتالية أو نزل التحقق عن 70%: أعد التحليل بفعليّك وعدّل الخطوة المنحرفة وحدها، لا السلسلة كلها دفعة واحدة.'),
+    ];
+    steps.forEach((x, i) => { x.order = i + 1; });
+    return { valid: true, steps,
+      baseNet, bearNet: bear.net, bullNet: bull.net,
+      orderValue: r.orderValue, reserveRecommended: pinch.reserveRecommended,
+      totalCashNeeded: r2(r.orderValue + pinch.reserveRecommended),
+      profitableShare: grid.profitableShare, cashNegativeProbability: cashNeg,
+      hasActual: planActual.hasActual, attainmentPercent: attainment,
+      assumptions: 'سلسلة حتمية من مخرجات القوالب وخريطة القرار وسيناريوهات الضغط وخطة/فعلي على مدخلاتك وخطتك الحالية، ' +
+        'بافتراضات كل محرك المعلنة وعتبات انحراف معلنة داخل كل خطوة (تحقق 70%، نقد عند حدّك، مخزون عند نقطة إعادة الطلب).',
+      limits: 'خطة تنفيذ ومراقبة للمراجعة بموافقتك خطوة خطوة، لا تنفيذ تلقائي ولا طلب شراء ولا تغيير سعر من المنصة؛ ' +
+        'الأثر المتوقع داخل افتراضات النموذج ويتغير بفعليّك الأسبوعي.',
+      note: 'كل خطوة بشرط بدء وأثر متوقع ومؤشر مراقبة وعتبة انحراف وإجراء عند تجاوزها — ولا خطوة تُنفَّذ خارجيًا بلا موافقتك.' };
   }
 
   // ===== جبهة باريتو ثلاثية: ربح (P50) / مخاطرة (نقد سالب) / سيولة (نقد P10 وأشهر سالبة) =====
@@ -1760,7 +1894,7 @@
     };
   }
 
-  const api = { SIM_LEVELS, levelById, createStreamingStats, planBounds, currentPlan, derivePlan, planToFields, simContext, createSimJob, runSimulation, lhsPlans, seedPlans, mutatePlans, createSearchJob, runSearch, planScore, morrisSensitivity, paretoFront, expectedMonthlyNet, SHOCK_ASSUMPTIONS, SHOCK_CATALOG, normalizeProjectModel, pipeline, explainDecision, valueOfInformation, comparePlansDetailed, calibrateFromWeekly, tailCopulaComparison, minimaxRegret, realOptions, sobolIndices, advancedProbability, decisionGrid, stressScenarios, contributionWaterfall, planVsActual, sectorTemplates, funderOnePager, createUniformSampler, CAUSE_DEFS, REGRET_SCENARIOS };
+  const api = { SIM_LEVELS, levelById, createStreamingStats, planBounds, currentPlan, derivePlan, planToFields, simContext, createSimJob, runSimulation, lhsPlans, seedPlans, mutatePlans, createSearchJob, runSearch, planScore, morrisSensitivity, paretoFront, expectedMonthlyNet, SHOCK_ASSUMPTIONS, SHOCK_CATALOG, normalizeProjectModel, pipeline, explainDecision, valueOfInformation, comparePlansDetailed, calibrateFromWeekly, tailCopulaComparison, minimaxRegret, realOptions, sobolIndices, advancedProbability, decisionGrid, stressScenarios, contributionWaterfall, planVsActual, sectorTemplates, funderOnePager, decisionChain, createUniformSampler, CAUSE_DEFS, REGRET_SCENARIOS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.SimEngine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1912,3 +1912,28 @@ html[data-theme="light"] .intel-heat-neg{color:#991b1b}
   body.print-onepager .onepager-kpi,body.print-onepager .onepager-table th,body.print-onepager .onepager-table td{border-color:#bbb}
   body.print-onepager .onepager-head p,body.print-onepager .onepager-kpi span,body.print-onepager .onepager-table td small{color:#444}
 }
+
+/* v57: سلاسل قرار مركبة + إصلاح جداول العرض الممول من جهاز v56 */
+.intel-chain-panel{grid-column:1/-1}
+.chain-list{list-style:none;margin:0;padding:0;display:grid;gap:12px;position:relative}
+.chain-step{border:1px solid var(--border,rgba(148,163,184,.35));border-radius:var(--r-lg);padding:14px;display:grid;gap:10px;min-width:0;background:var(--surface,transparent)}
+.chain-head{display:flex;gap:12px;align-items:flex-start;min-width:0}
+.chain-order{flex:0 0 auto;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-weight:900;background:var(--accent,#0ea5b7);color:#06202a}
+.chain-head h4{margin:0;font-size:1.05rem;line-height:1.5}
+.chain-head small{color:var(--muted);line-height:1.6}
+.chain-rows{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin:0}
+.chain-rows>div{border-top:1px dashed var(--border,rgba(148,163,184,.3));padding-top:8px;min-width:0}
+.chain-rows dt{font-weight:800;color:var(--accent,#0ea5b7);margin-bottom:4px}
+.chain-rows dd{margin:0;line-height:1.7;overflow-wrap:anywhere}
+.chain-rows dd small{display:block;color:var(--muted);line-height:1.6;margin-top:4px}
+/* جهاز v56: قيمة الجدول كانت في المنتصف ونصف الصف الأيسر فارغًا —
+   أقسام في عمودين على الواسع وقيمة عند الحافة المقابلة للعنوان */
+.onepager-sections{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 22px;align-items:start}
+@media(max-width:900px){.onepager-sections{grid-template-columns:minmax(0,1fr)}}
+.onepager-table td{text-align:left}
+.onepager-table td small{text-align:right}
+.onepager-print-title{display:none}
+@media print{
+  body.print-onepager .onepager-print-title{display:block}
+  body.print-onepager .onepager-sections{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
