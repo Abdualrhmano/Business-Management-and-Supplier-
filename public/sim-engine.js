@@ -4233,8 +4233,239 @@
             ' أسبوعًا، بموافقتك فقط وبلا تطبيق تلقائي.' };
   }
 
+  // ===== حساسية الثابت الشهري والتسويق من الفعلي الأسبوعي بحدود صدق (v71) =====
+  // من أسابيعك المسجلة فقط: ثابت وتسويق أسبوعيان يحوَّلان لمعادل شهري
+  // (×٥٢÷١٢) ومنكمشان نحو مدخلاتك، وسيناريوهات حساسية معلنة
+  // (ثابت ±٢٥٪ وتسويق ±٢٥٪) وحدّا انقلاب الصافي. تغيير التسويق يحرّك
+  // الطلب المتوقع بمنحنى الاستجابة المعلن نفسه في derivePlan، لا مصروفًا
+  // وحده. اقتراح بموافقتك فقط — لا تطبيق تلقائي ولا معايرة مختلقة.
+  function fixedMarketingSensitivity(project, planInput, opts) {
+    const o = opts || {};
+    const p = Core.normalizeProject(project);
+    const plan = planInput || currentPlan(p);
+    const d = derivePlan(p, plan);
+    const finite = (v, fb) => Number.isFinite(Number(v)) && v !== '' && v != null ? Number(v) : fb;
+    if (!(d.sellPrice > 0) || !(d.expectedDemand > 0) || d.profitUnit == null) {
+      return { valid: false, status: 'invalid', weeks: 0, rows: [], proposal: null,
+        applied: false, requiresApproval: true,
+        note: 'لا حساسية بعد: تحتاج سعر بيع وطلبًا شهريًا وربح وحدة قابلًا للحساب من نموذج مشروعك أولًا.' };
+    }
+    const MIN_WEEKS = 4, K = 4, WPM = 52 / 12; // حد ووزن أولي وأسابيع/شهر معلنة
+    const raw = Array.isArray(o.weeklyEntries) ? o.weeklyEntries : [];
+    const rows = [];
+    let rejectedCount = 0;
+    const given = v => v != null && v !== '' && Number.isFinite(Number(v)) && Number(v) >= 0;
+    for (const e of raw.slice(-52)) {
+      if (!e || typeof e !== 'object') { rejectedCount++; continue; }
+      let fixedMonthly = null, fixedSource = 'بلا ثابت مسجل';
+      if (given(e.fixedWeekly)) {
+        fixedMonthly = clamp(Number(e.fixedWeekly) * WPM, 0, 1e8);
+        fixedSource = 'ثابت أسبوعي سجلته ×٥٢÷١٢';
+      } else if (given(e.fixedMonthlyActual)) {
+        fixedMonthly = clamp(Number(e.fixedMonthlyActual), 0, 1e8);
+        fixedSource = 'ثابت شهري سجلته';
+      } else if (given(e.fixedTotal)) {
+        fixedMonthly = clamp(Number(e.fixedTotal) * WPM, 0, 1e8);
+        fixedSource = 'إجمالي ثابت الأسبوع ×٥٢÷١٢';
+      }
+      let marketingMonthly = null, marketingSource = 'بلا تسويق مسجل';
+      if (given(e.marketingWeekly)) {
+        marketingMonthly = clamp(Number(e.marketingWeekly) * WPM, 0, 1e8);
+        marketingSource = 'تسويق أسبوعي سجلته ×٥٢÷١٢';
+      } else if (given(e.marketingMonthlyActual)) {
+        marketingMonthly = clamp(Number(e.marketingMonthlyActual), 0, 1e8);
+        marketingSource = 'تسويق شهري سجلته';
+      } else if (given(e.spend) && Number(e.spend) > 0) {
+        marketingMonthly = clamp(Number(e.spend) * WPM, 0, 1e8);
+        marketingSource = 'إنفاق تسويقي الأسبوع ×٥٢÷١٢';
+      }
+      if (fixedMonthly == null && marketingMonthly == null) { rejectedCount++; continue; }
+      rows.push({ week: String(e.week || ('أسبوع ' + (rows.length + 1))).slice(0, 60),
+        fixedMonthly: fixedMonthly == null ? null : r2(fixedMonthly), fixedSource,
+        marketingMonthly: marketingMonthly == null ? null : r2(marketingMonthly), marketingSource });
+    }
+    const stats = arr => {
+      const n = arr.length;
+      if (!n) return { n: 0, mean: null, sd: null };
+      const mean = arr.reduce((a, x) => a + x, 0) / n;
+      const sd = n > 1 ? Math.sqrt(arr.reduce((a, x) => a + (x - mean) ** 2, 0) / (n - 1)) : null;
+      return { n, mean, sd };
+    };
+    const dim = (current, obs) => {
+      const st = stats(obs);
+      const ready = st.n >= MIN_WEEKS;
+      const proposed = ready ? r2(clamp((K * current + st.n * st.mean) / (K + st.n), 0, 1e8)) : null;
+      return { ready, weeks: st.n, current: r2(current),
+        observedMean: st.mean == null ? null : r2(st.mean),
+        observedSd: st.sd == null ? null : r2(st.sd),
+        ci95: ready && st.sd != null
+          ? { low: r2(clamp(st.mean - 1.96 * st.sd / Math.sqrt(st.n), 0, 1e8)),
+              high: r2(clamp(st.mean + 1.96 * st.sd / Math.sqrt(st.n), 0, 1e8)) } : null,
+        proposed,
+        deltaPercent: proposed == null || !(current > 0) ? null
+          : r2((proposed / current - 1) * 100) };
+    };
+    const fixedDim = dim(p.fixedMonthly,
+      rows.filter(r => r.fixedMonthly != null).map(r => r.fixedMonthly));
+    const marketingDim = dim(d.marketingBudget,
+      rows.filter(r => r.marketingMonthly != null).map(r => r.marketingMonthly));
+    const readyCount = [fixedDim, marketingDim].filter(x => x.ready).length;
+    const status = readyCount === 2 ? 'full' : readyCount > 0 ? 'partial' : 'insufficient';
+    const trials = clamp(Math.round(finite(o.trials, 8000) / 2) * 2, 100, 50000);
+    const seed = Math.round(finite(o.seed, 71071));
+    const cv = clamp(finite(o.demandCv, 0.3), 0.05, 1);
+    const capacity = p.capacity > 0 ? p.capacity : Infinity;
+    const holding = d.stockTarget * p.productCost * p.holdingRatePercent / 100 / 12;
+    // منحنى استجابة التسويق المعلن نفسه في derivePlan
+    const marketingBase = p.marketingBudget > 0 ? p.marketingBudget
+      : Math.max(500, p.capital * 0.02);
+    const mktFactor = mult => mult <= 0 ? 0.55
+      : Math.min(1.65, 0.55 + 0.45 * Math.pow(mult, 0.35));
+    const currentMult = marketingBase > 0 ? d.marketingBudget / marketingBase : 1;
+    const demandFor = marketing => d.expectedDemand *
+      mktFactor(marketingBase > 0 ? marketing / marketingBase : 1) / mktFactor(currentMult);
+    const netFor = (fixedMonthly, marketing) =>
+      Math.min(demandFor(marketing), capacity) * d.profitUnit -
+      marketing - fixedMonthly - holding;
+    const scenario = (id, name, fixedMonthly, marketing, source) => {
+      const demand = demandFor(marketing);
+      const net = r2(netFor(fixedMonthly, marketing));
+      const outflow = marketing + fixedMonthly;
+      const rng = Core.seededRng(seed);
+      const sigma = Math.sqrt(Math.log(1 + cv * cv));
+      let loss = 0, cashNeg = 0, sum = 0;
+      const nets = new Float64Array(trials);
+      for (let t = 0; t < trials; t += 2) {
+        let u = 0, v = 0;
+        while (u === 0) u = rng();
+        while (v === 0) v = rng();
+        const z = Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+        for (const sign of [1, -1]) {
+          const noise = Math.exp(sign * sigma * z - sigma * sigma / 2);
+          const simSales = Math.min(demand * noise, capacity);
+          const sn = simSales * d.profitUnit - outflow - holding;
+          const minCash = Math.min(p.capital - outflow, p.capital + sn);
+          if (sn < 0) loss++;
+          if (minCash < 0) cashNeg++;
+          sum += sn; nets[t + (sign > 0 ? 0 : 1)] = sn;
+        }
+      }
+      const sorted = [...nets].sort((a, b) => a - b);
+      return { id, name, fixedMonthly: r2(fixedMonthly),
+        marketingBudget: r2(marketing), expectedDemand: r2(demand),
+        profitUnit: d.profitUnit, net,
+        expectedNet: r2(sum / trials),
+        medianNet: r2(sorted[Math.floor(trials / 2)]),
+        worst5Net: r2(sorted[Math.min(trials - 1, Math.floor(trials * 0.05))]),
+        lossProbability: r2(loss / trials * 100),
+        cashNegativeProbability: r2(cashNeg / trials * 100), source, verdict: '' };
+    };
+    const scenarios = [
+      scenario('current', 'مدخلاتك الحالية', p.fixedMonthly, d.marketingBudget,
+        'ثابت وتسويق نموذج مشروعك كما هما'),
+      scenario('fixed-down', 'ثابت أقل ٢٥٪', p.fixedMonthly * 0.75, d.marketingBudget,
+        'سيناريو حساسية معلن لا خطة خفض مصاريف'),
+      scenario('fixed-up', 'ثابت أعلى ٢٥٪', p.fixedMonthly * 1.25, d.marketingBudget,
+        'سيناريو حساسية معلن لا توقع إيجارات أو رواتب'),
+      scenario('marketing-down', 'تسويق أقل ٢٥٪', p.fixedMonthly, d.marketingBudget * 0.75,
+        'سيناريو حساسية معلن — الطلب ينخفض بمنحنى الاستجابة المعلن، لا وفورات مجانية'),
+      scenario('marketing-up', 'تسويق أعلى ٢٥٪', p.fixedMonthly, d.marketingBudget * 1.25,
+        'سيناريو حساسية معلن — الطلب يرتفع بمنحنى الاستجابة المعلن بعائد متناقص'),
+    ];
+    if (status !== 'insufficient') {
+      scenarios.push(scenario('proposed', 'مقترح من فعليّك الأسبوعي',
+        fixedDim.ready ? fixedDim.proposed : p.fixedMonthly,
+        marketingDim.ready ? marketingDim.proposed : d.marketingBudget,
+        'من أسابيعك المسجلة منكمشًا نحو مدخلاتك — اقتراح بموافقتك فقط'));
+    }
+    const current = scenarios[0];
+    for (const s of scenarios) {
+      s.deltaVsCurrent = r2(s.net - current.net);
+      if (!s.verdict) s.verdict = s.id === 'current'
+        ? 'خط أساسك الحالي: قارن به حساسية الثابت والتسويق والمقترح من فعليّك.'
+        : s.net <= 0
+          ? 'عند هذه التركيبة الصافي الشهري غير موجب داخل افتراضاتك — الثابت والتسويق يلتهمان مساهمة الطلب.'
+          : s.deltaVsCurrent > 0.01
+            ? 'يكسب عن الحالي داخل افتراضاتك — تحقق أنه قابل للتحقيق فعلًا لا رقمًا على ورق.'
+            : s.deltaVsCurrent < -0.01
+              ? 'يخسر عن الحالي داخل افتراضاتك — هذا حجم ما يجب أن تحميه من تدهور الثابت أو التسويق.'
+              : 'مساوٍ للحالي عمليًا داخل افتراضاتك.';
+    }
+    // حد انقلاب التسويق بمنحنى الاستجابة: تنصيف داخل حد الخطة المعلن
+    // (مضاعف تسويق حتى ٤ أضعاف الأساس كما في derivePlan) لا خارجه
+    let marketingFlip = null;
+    const maxMultRatio = currentMult > 0 ? 4 / currentMult : 0;
+    if (current.net > 0 && d.marketingBudget > 0 && maxMultRatio > 1 &&
+        netFor(p.fixedMonthly, d.marketingBudget * maxMultRatio) < 0) {
+      let lo = 1, hi = maxMultRatio;
+      for (let i = 0; i < 60; i++) {
+        const mid = (lo + hi) / 2;
+        if (netFor(p.fixedMonthly, d.marketingBudget * mid) > 0) lo = mid; else hi = mid;
+      }
+      marketingFlip = r2((lo - 1) * 100);
+    }
+    const multNow = currentMult;
+    const dFactor = multNow > 0 && mktFactor(multNow) < 1.65
+      ? 0.45 * 0.35 * Math.pow(multNow, -0.65) : 0;
+    const flip = {
+      fixedIncreasePercentToZeroNet: current.net > 0 && p.fixedMonthly > 0
+        ? r2(current.net / p.fixedMonthly * 100) : null,
+      marketingIncreasePercentToZeroNet: marketingFlip,
+      breakEvenDemand: d.profitUnit > 0
+        ? r2((d.marketingBudget + p.fixedMonthly + holding) / d.profitUnit) : null,
+      netPerFixedPound: -1,
+      netPerMarketingPound: marketingBase > 0
+        ? r2(d.profitUnit * d.expectedDemand / mktFactor(multNow) *
+            dFactor / marketingBase - 1) : -1,
+    };
+    const proposal = status === 'insufficient' ? null : {
+      fixedMonthly: fixedDim.ready ? fixedDim.proposed : null,
+      marketingBudget: marketingDim.ready ? marketingDim.proposed : null,
+      requiresApproval: true, applied: false,
+      instruction: 'اقتراح فقط بموافقتك: راجعه ثم عدّل ' +
+        [fixedDim.ready ? 'مصاريفك الثابتة الشهرية' : null,
+         marketingDim.ready ? 'ميزانية تسويقك الشهرية' : null].filter(Boolean).join(' و') +
+        ' بنفسك في نموذج المشروع إن اقتنعت — لم نطبّق شيئًا على مدخلاتك.',
+    };
+    const cashExplanation = p.capital <= 0
+      ? 'احتمال نقد سالب ١٠٠٪ هنا لأن رأس مالك المعلن صفر والتسويق والثابت يخرجان قبل إيراد الشهر في النموذج — ليس حكم خسارة، وأدخل رأس مال حقيقيًا لقراءة سيولة أصدق.'
+      : null;
+    return { valid: true, status, weeks: rows.length, rejectedCount, rows,
+      trials, seed,
+      thresholds: { minWeeks: MIN_WEEKS, priorWeightWeeks: K, weeksPerMonth: r2(WPM) },
+      currentBase: { sellPrice: r2(d.sellPrice), expectedDemand: r2(d.expectedDemand),
+        profitUnit: d.profitUnit, fixedMonthly: r2(p.fixedMonthly),
+        marketingBudget: r2(d.marketingBudget), capital: r2(p.capital) },
+      fixedMonthly: fixedDim, marketingBudget: marketingDim,
+      scenarios, current, flip, proposal,
+      applied: false, requiresApproval: true, cashExplanation,
+      criteria: 'المقترح متوسط موزون معلن لكل بُعد وحده: مدخلاتك الحالية بوزن ٤ أسابيع تمتزج بمتوسط مشاهداتك الشهرية المعادلة، ' +
+        'وسيناريوهات الحساسية ثابت ±٢٥٪ وتسويق ±٢٥٪ حول الحالي، وكل سيناريو يُحاكى ' +
+        trials + ' احتمالًا بنفس البذرة وتذبذب طلب معلن ' + r2(cv * 100) + '٪، ' +
+        'وحد انقلاب الثابت من خطية الصافي وحد انقلاب التسويق بتنصيف على منحنى الاستجابة المعلن داخل حد الخطة (مضاعف تسويق حتى ٤ أضعاف الأساس)، فإن لم ينقلب داخله قيل ذلك صراحة.',
+      assumptions: 'من أسابيعك المسجلة فقط على جهازك — لا بيانات سوق خارجية. ثابت الأسبوع وتسويقه كما سجلتهما، ' +
+        'ويحوَّلان لمعادل شهري ×٥٢÷١٢، والتسويق يُستنتج أيضًا من إنفاقك التسويقي الأسبوعي المسجل. ' +
+        'لا اقتراح لأي بُعد قبل ٤ أسابيع مسجلة فيه، والبُعد غير الجاهز يبقى على مدخلاتك الحالية في سيناريو المقترح. ' +
+        'تغيير التسويق يحرّك الطلب المتوقع بمنحنى الاستجابة المعلن في النموذج بعائد متناقص، فخفضه ليس وفورات مجانية.' +
+        (cashExplanation ? ' ' + cashExplanation : ''),
+      limits: 'اقتراح إرشادي بموافقتك فقط ولا يُطبَّق تلقائيًا؛ ثابت أسبوع قد يشمل دفعة شهرية كاملة أو موسمية، ' +
+        'وتسويق أسبوع قد يثمر طلبات الأسبوع التالي، فالمشاهد ارتباط بأسابيعك لا حقيقة ثابتة — راجع الأسابيع الشاذة قبل اعتماد المقترح.',
+      note: status === 'insufficient'
+        ? 'لا معايرة مختلقة بعد: أسابيع بثابت مسجل ' + fixedDim.weeks +
+          ' وبتسويق مسجل ' + marketingDim.weeks + ' من ٤ لازمة لكل بُعد — ' +
+          'سجّل ثابت وتسويق الأسبوع في التسجيل الأسبوعي وسيظهر المقترح هنا، ' +
+          'وسيناريوهات الحساسية حول الحالي معروضة من الآن.'
+        : status === 'partial'
+          ? 'بُعد واحد قابل للمعايرة من فعليّك والآخر لا بعد: ثابت ' +
+            fixedDim.weeks + ' أسبوعًا وتسويق ' + marketingDim.weeks +
+            ' أسبوعًا من ٤ لازمة لكل بُعد.'
+          : 'معايرة كاملة من فعليّك: ثابت ' + fixedDim.weeks +
+            ' أسبوعًا وتسويق ' + marketingDim.weeks +
+            ' أسبوعًا، بموافقتك فقط وبلا تطبيق تلقائي.' };
+  }
 
-  const api = { SIM_LEVELS, levelById, createStreamingStats, planBounds, currentPlan, derivePlan, planToFields, simContext, createSimJob, runSimulation, lhsPlans, seedPlans, mutatePlans, createSearchJob, runSearch, planScore, morrisSensitivity, paretoFront, expectedMonthlyNet, SHOCK_ASSUMPTIONS, SHOCK_CATALOG, normalizeProjectModel, pipeline, explainDecision, valueOfInformation, comparePlansDetailed, calibrateFromWeekly, tailCopulaComparison, minimaxRegret, realOptions, sobolIndices, advancedProbability, decisionGrid, stressScenarios, contributionWaterfall, planVsActual, sectorTemplates, funderOnePager, decisionChain, supplierChannelCompare, staffingCapacity, expansionCompare, proactiveAlerts, timedOfferCompare, timedChannelCompare, seasonalInventoryPlan, seasonalMarketingPlan, competitorPriceCompare, elasticityCalibration, costReturnsSensitivity, feesShippingSensitivity, packagingAdSensitivity, ALERT_THRESHOLDS, createUniformSampler, CAUSE_DEFS, REGRET_SCENARIOS };
+
+  const api = { SIM_LEVELS, levelById, createStreamingStats, planBounds, currentPlan, derivePlan, planToFields, simContext, createSimJob, runSimulation, lhsPlans, seedPlans, mutatePlans, createSearchJob, runSearch, planScore, morrisSensitivity, paretoFront, expectedMonthlyNet, SHOCK_ASSUMPTIONS, SHOCK_CATALOG, normalizeProjectModel, pipeline, explainDecision, valueOfInformation, comparePlansDetailed, calibrateFromWeekly, tailCopulaComparison, minimaxRegret, realOptions, sobolIndices, advancedProbability, decisionGrid, stressScenarios, contributionWaterfall, planVsActual, sectorTemplates, funderOnePager, decisionChain, supplierChannelCompare, staffingCapacity, expansionCompare, proactiveAlerts, timedOfferCompare, timedChannelCompare, seasonalInventoryPlan, seasonalMarketingPlan, competitorPriceCompare, elasticityCalibration, costReturnsSensitivity, feesShippingSensitivity, packagingAdSensitivity, fixedMarketingSensitivity, ALERT_THRESHOLDS, createUniformSampler, CAUSE_DEFS, REGRET_SCENARIOS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.SimEngine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

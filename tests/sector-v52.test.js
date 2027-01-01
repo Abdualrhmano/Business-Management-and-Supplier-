@@ -11,13 +11,13 @@ const plan = E.currentPlan(proj);
 let passed = 0;
 function check(name, fn) { fn(); passed++; console.log('✓ ' + name); }
 
-check('ختم v70 وكسر كاش وعامل خدمة', () => {
+check('ختم v71 وكسر كاش وعامل خدمة', () => {
   const html = read('public/index.html'), sw = read('public/sw.js');
-  assert.ok(html.includes('>v70<') && html.includes('إصدار v70') && html.includes('محسّن v70'));
-  assert.ok(html.includes('جديد v70') && html.includes('intelDecisionGrid'));
-  assert.ok(sw.includes('qarari-shell-v70'));
+  assert.ok(html.includes('>v71<') && html.includes('إصدار v71') && html.includes('محسّن v71'));
+  assert.ok(html.includes('جديد v71') && html.includes('intelDecisionGrid'));
+  assert.ok(sw.includes('qarari-shell-v71'));
   for (const a of ['platform.css', 'platform.js', 'decision-ops.js', 'accessibility.js'])
-    assert.ok(html.includes(a + '?v=v70'), a);
+    assert.ok(html.includes(a + '?v=v71'), a);
 });
 
 check('وثيقة بحث وقطاعات بمصادر', () => {

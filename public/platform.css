@@ -2077,3 +2077,13 @@ html{scroll-padding-top:var(--sticky-offset)}
 .packaging-ad-table td{padding-inline:10px}
 .packaging-ad-table td small{margin-top:3px}
 .packaging-ad-weeks-table{min-width:760px;table-layout:fixed;width:100%}.packaging-ad-weeks-table th:nth-child(1){width:28%}.packaging-ad-weeks-table th:nth-child(2){width:18%}.packaging-ad-weeks-table th:nth-child(3){width:27%}.packaging-ad-weeks-table th:nth-child(4){width:27%}
+
+/* v71: لوحة ثابت/تسويق + إصلاح عيوب جهاز v70 (شريط تبويبات شفاف يتراكب فوق سطر محتوى سابق، قيم بيعة مقرّبة) */
+.intel-fixed-marketing-panel{grid-column:1/-1}
+.fixed-marketing-table{min-width:860px;table-layout:fixed;width:100%}.fixed-marketing-table th:nth-child(1){width:28%}.fixed-marketing-table th:nth-child(2){width:20%}.fixed-marketing-table th:nth-child(3){width:20%}.fixed-marketing-table th:nth-child(4){width:16%}.fixed-marketing-table th:nth-child(5){width:16%}.fixed-marketing-table td:first-child{min-width:0}
+.fixed-marketing-table td{padding-inline:10px}
+.fixed-marketing-table td small{margin-top:3px}
+.fixed-marketing-weeks-table{min-width:760px;table-layout:fixed;width:100%}.fixed-marketing-weeks-table th:nth-child(1){width:28%}.fixed-marketing-weeks-table th:nth-child(2){width:36%}.fixed-marketing-weeks-table th:nth-child(3){width:36%}
+/* شريط الوجهات اللاصق: خلفية معتمة مموّهة فلا يظهر سطر المحتوى المارّ تحته
+   مقصوصًا جزئيًا (قياس قبل: background شفاف تمامًا بلا backdrop) */
+.tabbar-wrap{background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);padding-block:6px;margin-bottom:2px}

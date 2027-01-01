@@ -8,11 +8,11 @@ const html = read('public/index.html'), js = read('public/platform.js'),
 let passed = 0;
 function check(name, fn) { fn(); passed++; console.log('✓ ' + name); }
 
-check('ختم v70 وكسر كاش وعامل خدمة قراري', () => {
-  assert.ok(html.includes('>v70<') && html.includes('إصدار v70') && html.includes('محسّن v70'));
+check('ختم v71 وكسر كاش وعامل خدمة قراري', () => {
+  assert.ok(html.includes('>v71<') && html.includes('إصدار v71') && html.includes('محسّن v71'));
   for (const a of ['platform.css', 'ai-config.js', 'platform-core.js', 'platform.js', 'decision-ops.js', 'accessibility.js'])
-    assert.ok(html.includes(a + '?v=v70'), a);
-  assert.ok(sw.includes('qarari-shell-v70'), 'كاش قراري');
+    assert.ok(html.includes(a + '?v=v71'), a);
+  assert.ok(sw.includes('qarari-shell-v71'), 'كاش قراري');
   assert.ok(sw.includes('k !== CACHE'), 'الكاش القديم يُحذف عند التفعيل فالاسم الجديد آمن');
 });
 
