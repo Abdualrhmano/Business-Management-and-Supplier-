@@ -1,4 +1,4 @@
-// v54: رحلة مستخدم حقيقي — لا «-0»، هدف يعيد التحليل وحده، نسخة احتياطية كاملة
+// v55: رحلة مستخدم حقيقي — لا «-0»، هدف يعيد التحليل وحده، نسخة احتياطية كاملة
 const assert = require('assert');
 const fs = require('fs');
 const read = p => fs.readFileSync(p, 'utf8');
@@ -7,11 +7,11 @@ const ops = read('public/decision-ops.js'), core = read('public/platform-core.js
 let passed = 0;
 function check(name, fn) { fn(); passed++; console.log('✓ ' + name); }
 
-check('ختم v54 وكسر كاش وعامل خدمة', () => {
-  assert.ok(html.includes('>v54<') && html.includes('إصدار v54') && html.includes('محسّن v54'));
+check('ختم v55 وكسر كاش وعامل خدمة', () => {
+  assert.ok(html.includes('>v55<') && html.includes('إصدار v55') && html.includes('محسّن v55'));
   for (const a of ['platform.css', 'ai-config.js', 'platform-core.js', 'platform.js', 'decision-ops.js', 'accessibility.js'])
-    assert.ok(html.includes(a + '?v=v54'), a);
-  assert.ok(sw.includes('qarari-shell-v54'));
+    assert.ok(html.includes(a + '?v=v55'), a);
+  assert.ok(sw.includes('qarari-shell-v55'));
 });
 
 check('لا صفر سالب في أي منسّق أرقام', () => {
@@ -44,4 +44,4 @@ check('النسخة الاحتياطية تشمل الهدف والسيناري�
   assert.ok(!m[1].includes('platform-own-model-key'), 'مفتاح النموذج الخاص خارج النسخة');
 });
 
-console.log('improve-v54: ' + passed + '/' + passed);
+console.log('improve-v55: ' + passed + '/' + passed);

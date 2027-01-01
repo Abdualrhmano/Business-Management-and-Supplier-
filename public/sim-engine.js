@@ -676,7 +676,7 @@
   }
 
 
-  // ===== قطاع v54: شلال مساهمات — تفكيك الصافي الشهري المتوقع من الإيراد إلى الصافي =====
+  // ===== قطاع v53: شلال مساهمات — تفكيك الصافي الشهري المتوقع من الإيراد إلى الصافي =====
   // حساب حتمي على نفس مدخلات expectedMonthlyNet: مبيعات × ربح وحدة − تسويق − ثابت − احتفاظ.
   // كل خطوة مبلغ موقّع، ومجموع الخطوات = الصافي حرفيًا (تسوية تقريب ربح الوحدة معلنة إن لزمت).
   function contributionWaterfall(project, planInput) {
@@ -832,6 +832,153 @@
       note: weeks
         ? 'خطة أسبوعية من طلب خطتك الحالية المتوقع ÷ 4.33، والفعلي من سجلك الأسبوعي المحفوظ على جهازك؛ نسبة التحقق = فعلي ÷ خطة. نقطة الضيق توقع نقدي حتمي بموسمية مشروعك وشراء مخزون عند الحاجة، لا وعد سوق.'
         : 'لا أسابيع فعلية مسجلة بعد — لا مقارنة خطة/فعلي ولا أرقام مختلقة. نقطة الضيق أدناه توقع حتمي من نموذج مشروعك ورأس مالك فقط؛ سجّل أول أسبوع في «التسجيل» لتبدأ المقارنة الحقيقية.' };
+  }
+
+
+  // ===== قطاع v55: قوالب قرار قطاعية (إعادة طلب / تسعير موسمي / خصم كمية) =====
+  // كل قالب حساب حتمي على مدخلات المستخدم وخطته الحالية، بافتراضات وحدود
+  // معلنة في الناتج نفسه، ونتيجة قابلة للتنفيذ لا وصفًا عامًا. لا أرقام سوق
+  // مختلقة: الموسمية من عوامل مشروعك، والمرونة كما أدخلتها (أو -1.2 معلنة).
+  function sectorTemplates(project, planInput, opts) {
+    const o = opts || {};
+    const p = Core.normalizeProject(project);
+    const plan = planInput || currentPlan(p);
+    const d = derivePlan(p, plan);
+    const finite = v => Number.isFinite(Number(v)) ? Number(v) : 0;
+    const expectedDemand = Math.max(0, finite(d.expectedDemand));
+    const sellPrice = Math.max(0, finite(d.sellPrice));
+    const profitUnit = d.profitUnit == null ? null : finite(d.profitUnit);
+    if (!(sellPrice > 0) || !(expectedDemand > 0) || profitUnit == null) {
+      return { valid: false, templates: [],
+        note: 'لا قوالب بعد: القوالب تحتاج سعر بيع وطلبًا شهريًا وربح وحدة قابلًا للحساب — راجع نموذج المشروع.' };
+    }
+    const daily = expectedDemand / 30;
+    const elasticity = p.elasticity < 0 ? p.elasticity : -1.2;
+    const elasticitySource = p.elasticity < 0 ? 'مرونتك المدخلة' : 'افتراض معلن -1.2 (لم تدخل مرونة سالبة)';
+
+    // --- قالب 1: إعادة طلب مخزون ---
+    const lead = clamp(finite(p.leadTimeDays) || 7, 0, 365);
+    const service = clamp(finite(plan.serviceLevel) || finite(p.serviceLevelPercent) || 95, 50, 99.5);
+    const cv = 0.3; // معامل تذبذب طلب معلن، نفسه في اشتقاق الخطة
+    const safetyStock = Math.ceil(Math.max(0, invNorm(service / 100)) * daily * cv * Math.sqrt(lead));
+    const reorderPoint = Math.ceil(daily * lead + safetyStock);
+    const stock = Math.max(0, finite(p.currentStock));
+    const coverDaysTarget = clamp(Math.round(finite(o.coverDays) || 30), 7, 90);
+    const targetStock = Math.ceil(daily * coverDaysTarget + safetyStock);
+    const suggestedQty = Math.max(0, targetStock - Math.round(stock));
+    const unitLanded = Math.max(0, p.productCost + p.packaging);
+    const orderValue = r2(suggestedQty * unitLanded);
+    const holdingUnitYear = p.productCost * Math.max(0, p.holdingRatePercent) / 100;
+    const eoq = p.orderCost > 0 && holdingUnitYear > 0
+      ? Math.ceil(Math.sqrt(2 * expectedDemand * 12 * p.orderCost / holdingUnitYear)) : null;
+    const reorder = {
+      id: 'reorder', label: 'إعادة طلب مخزون',
+      orderNow: stock <= reorderPoint,
+      dailyDemand: r2(daily), leadTimeDays: lead, serviceLevelPercent: r2(service),
+      safetyStock, reorderPoint, currentStock: Math.round(stock),
+      daysCover: daily > 0 ? r2(stock / daily) : null,
+      daysUntilReorder: daily > 0 ? Math.max(0, Math.floor((stock - reorderPoint) / daily)) : null,
+      coverDaysTarget, targetStock, suggestedQty, orderValue, eoq,
+      cashAfterOrder: p.capital > 0 ? r2(p.capital - orderValue) : null,
+      overCapital: p.capital > 0 && orderValue > p.capital,
+      action: stock <= reorderPoint
+        ? 'اطلب الآن ' + suggestedQty + ' وحدة (قيمتها ' + orderValue + ' ج.م) — مخزونك عند نقطة إعادة الطلب أو تحتها.'
+        : 'لا تطلب بعد: اطلب عند وصول المخزون إلى ' + reorderPoint + ' وحدة (بعد نحو ' +
+          Math.max(0, Math.floor((stock - reorderPoint) / Math.max(daily, 1e-9))) + ' يوم بالطلب الحالي)، وكمية الطلب المقترحة ' + suggestedQty + ' وحدة.',
+      assumptions: 'طلب يومي = طلب خطتك المتوقع ÷ 30، مخزون أمان بمستوى خدمة ' + r2(service) +
+        '% وتذبذب طلب معلن 30% ومهلة توريدك ' + lead + ' يوم، وتغطية مستهدفة ' + coverDaysTarget +
+        ' يومًا.' + (eoq == null ? ' كمية الطلب الاقتصادية غير محسوبة لأن تكلفة الطلب غير مدخلة.' : ' كمية الطلب الاقتصادية تقارن تكلفة طلبك بتكلفة الاحتفاظ.'),
+      limits: 'لا يراعي صلاحية أو مساحة تخزين أو حد أدنى عند المورد؛ راجعها قبل الطلب، وقارن قيمة الطلب بنقدك المتاح.',
+    };
+
+    // --- قالب 2: تسعير موسمي ---
+    const factors = Core.demandForecast(p).map(m => clamp(finite(m.factor) || 1, 0.05, 4));
+    const months = factors.map((factor, i) => ({ month: i + 1, factor: r2(factor),
+      demandUnits: r2(expectedDemand * factor) }));
+    const peak = months.reduce((a, m) => (m.factor > a.factor ? m : a), months[0]);
+    const trough = months.reduce((a, m) => (m.factor < a.factor ? m : a), months[0]);
+    const flat = peak.factor === trough.factor;
+    const priceGrid = [-15, -10, -5, 0, 5, 10, 15];
+    const evalSeason = (factor, pct) => {
+      const q = { ...p, monthlyDemand: Math.max(0, p.monthlyDemand * factor) };
+      const pl = { ...plan, priceFactor: (plan.priceFactor || 1) * (1 + pct / 100) };
+      const net = expectedMonthlyNet(q, pl);
+      const dd = derivePlan(q, pl);
+      return { pricePct: pct, price: r2(sellPrice * (1 + pct / 100)),
+        demandUnits: r2(Math.min(dd.expectedDemand, p.capacity > 0 ? p.capacity : dd.expectedDemand)),
+        net: Number.isFinite(net) ? net : null };
+    };
+    const peakOptions = priceGrid.map(pct => evalSeason(peak.factor, pct));
+    const troughOptions = priceGrid.map(pct => evalSeason(trough.factor, pct));
+    const bestOf = opts2 => opts2.filter(x => x.net != null)
+      .reduce((a, x) => (a == null || x.net > a.net ? x : a), null);
+    const bestPeak = bestOf(peakOptions), bestTrough = bestOf(troughOptions);
+    const basePeak = peakOptions.find(x => x.pricePct === 0);
+    const baseTrough = troughOptions.find(x => x.pricePct === 0);
+    const seasonal = {
+      id: 'seasonal', label: 'تسعير موسمي', flat, months, peak, trough,
+      peakOptions, troughOptions, bestPeak, bestTrough,
+      peakGain: bestPeak && basePeak ? r2(bestPeak.net - basePeak.net) : null,
+      troughGain: bestTrough && baseTrough ? r2(bestTrough.net - baseTrough.net) : null,
+      action: flat
+        ? 'موسميتك ثابتة كما أدخلتها (كل العوامل 1) — لا فرق ذروة/ركود لتحريك السعر؛ اختر موسمية مشروعك من التقرير لتفعيل القالب فعليًا.'
+        : 'في شهر الذروة (الشهر ' + peak.month + '، عامل ' + peak.factor + ') جرّب سعر ' + bestPeak.price +
+          ' ج.م (' + (bestPeak.pricePct > 0 ? '+' : '') + bestPeak.pricePct + '%)، وفي الركود (الشهر ' + trough.month +
+          '، عامل ' + trough.factor + ') سعر ' + bestTrough.price + ' ج.م (' +
+          (bestTrough.pricePct > 0 ? '+' : '') + bestTrough.pricePct + '%).',
+      assumptions: 'عوامل الموسمية من اختيارك في نموذج المشروع، وشبكة سعر من -15% إلى +15% بخطوة 5%،' +
+        ' واستجابة الطلب بمرونة ' + elasticity + ' (' + elasticitySource + ')، وبقية المدخلات ثابتة والسعة قصّ عند طاقتك.',
+      limits: 'أفضل نقطة على شبكة خشنة داخل افتراضاتك لا سعر سوق أمثل؛ جرّب على جزء من المنتجات وراقب الطلب الفعلي قبل التعميم.',
+    };
+
+    // --- قالب 3: خصم كمية ---
+    const pc = Core.pricingCalc({ ...p, sellPrice });
+    const breakEven = pc ? pc.breakEven : null;
+    const maxDiscountPercent = breakEven != null && sellPrice > 0
+      ? r2(clamp((1 - breakEven / sellPrice) * 100, 0, 100)) : null;
+    const tiersIn = Array.isArray(o.tiers) && o.tiers.length ? o.tiers
+      : [{ qty: 2, discountPercent: 5 }, { qty: 3, discountPercent: 10 }, { qty: 5, discountPercent: 15 }];
+    const baseMonthlyProfit = r2(expectedDemand * profitUnit);
+    const tiers = tiersIn.slice(0, 6).map(t => {
+      const qty = clamp(Math.round(finite(t.qty) || 2), 2, 100);
+      const discountPercent = clamp(finite(t.discountPercent), 0, 90);
+      const pricePerUnit = r2(sellPrice * (1 - discountPercent / 100));
+      const pcT = Core.pricingCalc({ ...p, sellPrice: pricePerUnit });
+      const profitPerUnit = pcT ? pcT.profit : null;
+      const profitPerBundle = profitPerUnit == null ? null : r2(qty * profitPerUnit);
+      const requiredUnits = profitPerUnit != null && profitPerUnit > 0
+        ? Math.ceil(baseMonthlyProfit / profitPerUnit) : null;
+      const requiredUpliftPercent = requiredUnits != null && expectedDemand > 0
+        ? r2((requiredUnits / expectedDemand - 1) * 100) : null;
+      const verdict = profitPerUnit == null || profitPerUnit <= 0 ? 'مرفوض: ربح الوحدة غير موجب عند هذا الخصم'
+        : requiredUpliftPercent <= 0 ? 'مربح حتى بلا زيادة طلب'
+        : requiredUpliftPercent <= 50 ? 'قابل للتجربة إن حقق زيادة الطلب المطلوبة'
+        : 'محفوف: يحتاج زيادة طلب فوق 50% لتعويض الخصم';
+      return { qty, discountPercent: r2(discountPercent), pricePerUnit,
+        bundlePrice: r2(pricePerUnit * qty), profitPerUnit, profitPerBundle,
+        requiredUnits, requiredUpliftPercent, verdict };
+    });
+    const viable = tiers.filter(t => t.profitPerUnit != null && t.profitPerUnit > 0 &&
+      t.requiredUpliftPercent != null && t.requiredUpliftPercent <= 50);
+    const bestTier = viable.length
+      ? viable.reduce((a, t) => (t.requiredUpliftPercent < a.requiredUpliftPercent ? t : a), viable[0]) : null;
+    const bundle = {
+      id: 'bundle', label: 'خصم كمية', tiers, bestTier, breakEven, maxDiscountPercent,
+      baseUnits: r2(expectedDemand), baseMonthlyProfit, profitUnit,
+      action: bestTier
+        ? 'جرّب «اشترِ ' + bestTier.qty + ' بخصم ' + bestTier.discountPercent + '%» (الوحدة ' + bestTier.pricePerUnit +
+          ' ج.م): تحتاج بيع ' + bestTier.requiredUnits + ' وحدة شهريًا (' +
+          (bestTier.requiredUpliftPercent > 0 ? '+' : '') + bestTier.requiredUpliftPercent +
+          '% عن طلبك الحالي) لتعويض الخصم والحفاظ على ربحك.'
+        : 'لا درجة خصم مقترحة آمنة على مدخلاتك: كل الدرجات إما ربح وحدتها غير موجب أو تحتاج زيادة طلب فوق 50% — ارفع السعر الأساسي أو خفّض التكلفة أولًا.',
+      assumptions: 'درجات افتراضية معلنة (2 بخصم 5%، 3 بخصم 10%، 5 بخصم 15%) على سعر خطتك الحالي،' +
+        ' وربح الوحدة بنفس رسومك ومرتجعاتك وتكاليفك، والتعويض يقارن بإجمالي ربح وحدات طلبك الحالي.',
+      limits: 'لا يفترض أن الخصم سيجلب الزيادة المطلوبة؛ هي عتبة قياس للتجربة. حد الخصم قبل التعادل ' +
+        (maxDiscountPercent == null ? 'غير محسوب' : maxDiscountPercent + '%') + ' على مدخلاتك.',
+    };
+
+    return { valid: true, templates: [reorder, seasonal, bundle], reorder, seasonal, bundle,
+      note: 'قوالب قرار حتمية على مدخلاتك وخطتك الحالية بافتراضات وحدود معلنة داخل كل قالب؛ نتائج قابلة للتنفيذ والقياس، لا وعد سوق.' };
   }
 
   // ===== جبهة باريتو ثلاثية: ربح (P50) / مخاطرة (نقد سالب) / سيولة (نقد P10 وأشهر سالبة) =====
@@ -1525,7 +1672,7 @@
     };
   }
 
-  const api = { SIM_LEVELS, levelById, createStreamingStats, planBounds, currentPlan, derivePlan, planToFields, simContext, createSimJob, runSimulation, lhsPlans, seedPlans, mutatePlans, createSearchJob, runSearch, planScore, morrisSensitivity, paretoFront, expectedMonthlyNet, SHOCK_ASSUMPTIONS, SHOCK_CATALOG, normalizeProjectModel, pipeline, explainDecision, valueOfInformation, comparePlansDetailed, calibrateFromWeekly, tailCopulaComparison, minimaxRegret, realOptions, sobolIndices, advancedProbability, decisionGrid, stressScenarios, contributionWaterfall, planVsActual, createUniformSampler, CAUSE_DEFS, REGRET_SCENARIOS };
+  const api = { SIM_LEVELS, levelById, createStreamingStats, planBounds, currentPlan, derivePlan, planToFields, simContext, createSimJob, runSimulation, lhsPlans, seedPlans, mutatePlans, createSearchJob, runSearch, planScore, morrisSensitivity, paretoFront, expectedMonthlyNet, SHOCK_ASSUMPTIONS, SHOCK_CATALOG, normalizeProjectModel, pipeline, explainDecision, valueOfInformation, comparePlansDetailed, calibrateFromWeekly, tailCopulaComparison, minimaxRegret, realOptions, sobolIndices, advancedProbability, decisionGrid, stressScenarios, contributionWaterfall, planVsActual, sectorTemplates, createUniformSampler, CAUSE_DEFS, REGRET_SCENARIOS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.SimEngine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

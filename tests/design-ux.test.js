@@ -75,6 +75,6 @@ for (const f of ['landing.html','guide.html','pricing-guide.html','project-repor
 }
 assert.ok(read('public/guide.html').includes('بحث فوري واختصارات'));
 assert.ok(read('public/privacy.html').includes('بحثك الفوري'));
-assert.ok(read('public/sw.js').includes('qarari-shell-v54'), 'service worker cache bumped');
+assert.ok(read('public/sw.js').includes('qarari-shell-v55'), 'service worker cache bumped');
 
 console.log('design-ux: ok');

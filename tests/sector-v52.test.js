@@ -1,4 +1,4 @@
-// v54: قطاع خريطة القرار وسيناريوهات الضغط — فرضيات مختبرة آليًا
+// v55: قطاع خريطة القرار وسيناريوهات الضغط — فرضيات مختبرة آليًا
 const assert = require('assert');
 const fs = require('fs');
 const read = p => fs.readFileSync(p, 'utf8');
@@ -11,13 +11,13 @@ const plan = E.currentPlan(proj);
 let passed = 0;
 function check(name, fn) { fn(); passed++; console.log('✓ ' + name); }
 
-check('ختم v54 وكسر كاش وعامل خدمة', () => {
+check('ختم v55 وكسر كاش وعامل خدمة', () => {
   const html = read('public/index.html'), sw = read('public/sw.js');
-  assert.ok(html.includes('>v54<') && html.includes('إصدار v54') && html.includes('محسّن v54'));
-  assert.ok(html.includes('جديد v54') && html.includes('intelDecisionGrid'));
-  assert.ok(sw.includes('qarari-shell-v54'));
+  assert.ok(html.includes('>v55<') && html.includes('إصدار v55') && html.includes('محسّن v55'));
+  assert.ok(html.includes('جديد v55') && html.includes('intelDecisionGrid'));
+  assert.ok(sw.includes('qarari-shell-v55'));
   for (const a of ['platform.css', 'platform.js', 'decision-ops.js', 'accessibility.js'])
-    assert.ok(html.includes(a + '?v=v54'), a);
+    assert.ok(html.includes(a + '?v=v55'), a);
 });
 
 check('وثيقة بحث وقطاعات بمصادر', () => {
@@ -85,4 +85,4 @@ check('واجهة ومذكرة تحملان القطاع', () => {
   assert.ok(memo.includes('خريطة قرار سعر × طلب') && memo.includes('سيناريوهات ضغط'));
 });
 
-console.log('sector-v54: ' + passed + '/' + passed);
+console.log('sector-v55: ' + passed + '/' + passed);

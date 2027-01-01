@@ -333,6 +333,20 @@
       }
       (pa.alerts || []).forEach(a => L.push('- تنبيه: ' + a));
     }
+    if (i.templates && i.templates.valid) {
+      const t = i.templates;
+      L.push(''); L.push('## قوالب قرار قطاعية');
+      L.push('- إعادة طلب مخزون: ' + t.reorder.action + ' نقطة إعادة الطلب ' + t.reorder.reorderPoint +
+        ' وحدة (أمان ' + t.reorder.safetyStock + '، مهلة ' + t.reorder.leadTimeDays + ' يوم، خدمة ' +
+        t.reorder.serviceLevelPercent + '%)، ومخزونك الحالي ' + t.reorder.currentStock + ' وحدة يكفي ' +
+        t.reorder.daysCover + ' يومًا.');
+      L.push('- تسعير موسمي: ' + t.seasonal.action +
+        (t.seasonal.flat ? '' : ' مكسب الذروة عن سعر اليوم ' + fmtSigned(t.seasonal.peakGain) +
+        ' ج.م ومكسب الركود ' + fmtSigned(t.seasonal.troughGain) + ' ج.م على شبكة السعر المعلنة.'));
+      L.push('- خصم كمية: ' + t.bundle.action + ' حد الخصم قبل التعادل ' +
+        (t.bundle.maxDiscountPercent == null ? 'غير محسوب' : t.bundle.maxDiscountPercent + '%') + '.');
+      t.templates.forEach(x => L.push('- افتراضات «' + x.label + '»: ' + x.assumptions + ' حدوده: ' + x.limits));
+    }
     L.push('');
     L.push('## خطة العمل');
     plan.tasks.forEach(t => L.push('- [' + t.horizon + '] ' + t.title + ' — ' + t.why + ' (مقياس نجاح: ' + t.metric + ')'));
@@ -388,14 +402,14 @@
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v == null ? d : v; } catch (_) { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };
   const SCEN_KEY = 'platform-scenarios-v1';
-  let lastSummary = null, lastMeta = null, lastTornado = null, lastGrid = null, lastStress = null, lastWaterfall = null, lastPlanActual = null;
+  let lastSummary = null, lastMeta = null, lastTornado = null, lastGrid = null, lastStress = null, lastWaterfall = null, lastPlanActual = null, lastTemplates = null;
   const GOAL_KEY = 'platform-goal-net-v1';
   function goalValue() { const el = $('#intelGoalInput'); const v = el ? el.value : load(GOAL_KEY, ''); return v === '' || v == null || !Number.isFinite(Number(v)) ? null : Number(v); }
 
   function ensureSim() {
     if (root.SimEngine) return Promise.resolve(true);
     return new Promise(res => {
-      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v54';
+      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v55';
       sc.onload = () => res(!!root.SimEngine); sc.onerror = () => res(false);
       document.head.appendChild(sc);
     });
@@ -519,7 +533,7 @@
     const pa = lastPlanActual, pinch = pa.pinch;
     const pinchCards =
       '<div class="intel-stress pa-pinch">' +
-      '<article class="intel-goal-stat"><span>أضعف شهر نقدًا (توقع 12 شهرًا)</span><b>الشهر ' + numHtml(pinch.weakestCashMonth.month) + ' · ' + numHtml(pinch.weakestCashMonth.cash) + ' ج.م</b><small>بداية النقد من ' + esc(pinch.startCashSource) + ': ' + numHtml(pinch.startCash) + ' ج.م</small></article>' +
+      '<article class="intel-goal-stat"><span>أضعف شهر نقدًا (توقع ١٢ شهرًا)</span><b>الشهر ' + numHtml(pinch.weakestCashMonth.month) + ' · ' + numHtml(pinch.weakestCashMonth.cash) + ' ج.م</b><small>بداية النقد من ' + esc(pinch.startCashSource) + ': ' + numHtml(pinch.startCash) + ' ج.م</small></article>' +
       '<article class="intel-goal-stat"><span>أول شهر ضيق تحت الحد</span><b>' + (pinch.firstPinchMonth ? 'الشهر ' + numHtml(pinch.firstPinchMonth.month) : 'لا يوجد') + '</b><small>الحد ' + numHtml(pinch.cashFloor) + ' ج.م، وأضعف صافي شهري ' + numHtml(pinch.weakestNetMonth.net) + ' ج.م في الشهر ' + numHtml(pinch.weakestNetMonth.month) + ' (يعادل ' + numHtml(pinch.weakestWeekNetEquivalent) + ' ج.م/أسبوع)</small></article>' +
       '<article class="intel-goal-stat"><span>الاحتياطي اللازم لتغطية الضيق</span><b>' + numHtml(pinch.reserveRecommended) + ' ج.م</b><small>' + (pinch.reserveNeeded > 0 ? 'العجز الدقيق ' + numHtml(pinch.reserveNeeded) + ' ج.م مقرّبًا لأعلى 100' : 'لا عجز متوقع تحت الحد في هذا التوقع الحتمي') + '</small></article></div>';
     if (!pa.hasActual) {
@@ -545,6 +559,69 @@
       (pa.alerts.length ? pa.alerts.map(a => '<p class="note intel-error">' + esc(a) + '</p>').join('') : '<p class="note ok">لا تنبيه انحراف أو ضيق نقد من سجلك وتوقعك الحاليين.</p>') +
       '<p class="note">' + esc(pa.note) + '</p>';
   }
+
+  function renderTemplates(E, proj, plan) {
+    const box = $('#intelTemplates'); if (!box || !E.sectorTemplates) return;
+    lastTemplates = E.sectorTemplates(proj, plan);
+    const t = lastTemplates;
+    if (!t.valid) {
+      box.innerHTML = '<div class="empty-state"><b>لا قوالب بعد</b><p>' + esc(t.note) + '</p></div>';
+      return;
+    }
+    const money = n => '<span class="nowrap">' + numHtml(n) + ' ج.م</span>';
+    const r = t.reorder, se = t.seasonal, b = t.bundle;
+    const stockMax = Math.max(1, r.targetStock, r.currentStock, r.reorderPoint);
+    const stockBar = (label, v, cls) => '<div class="tpl-bar-row"><span>' + label + '</span>' +
+      '<span class="tpl-track" aria-hidden="true"><span class="tpl-bar ' + cls + '" style="width:' +
+      Math.max(2, v / stockMax * 100).toFixed(1) + '%"></span></span><b>' + numHtml(v) + ' وحدة</b></div>';
+    const monthMax = Math.max(1, ...se.months.map(m => m.demandUnits));
+    const monthBars = se.months.map(m => '<span class="tpl-month' +
+      (m.month === se.peak.month && !se.flat ? ' tpl-peak' : '') +
+      (m.month === se.trough.month && !se.flat ? ' tpl-trough' : '') +
+      '" title="الشهر ' + m.month + ': عامل ' + m.factor + '، طلب ' + esc(fmt(m.demandUnits)) + ' وحدة">' +
+      '<i style="height:' + Math.max(6, m.demandUnits / monthMax * 100).toFixed(1) + '%"></i><small>' + numHtml(m.month) + '</small></span>').join('');
+    const upliftMax = Math.max(1, ...b.tiers.map(x => Math.abs(x.requiredUpliftPercent || 0)));
+    const tierRows = b.tiers.map(x => '<div class="tpl-bar-row"><span>اشترِ ' + numHtml(x.qty) + ' بخصم ' + pctHtml(x.discountPercent) + '</span>' +
+      '<span class="tpl-track" aria-hidden="true"><span class="tpl-bar ' +
+      (x.profitPerUnit != null && x.profitPerUnit > 0 && x.requiredUpliftPercent <= 50 ? 'tpl-ok' : 'tpl-risk') +
+      '" style="width:' + Math.max(2, Math.abs(x.requiredUpliftPercent || 0) / upliftMax * 100).toFixed(1) + '%"></span></span>' +
+      '<b>' + (x.requiredUpliftPercent == null ? '—' : signedPctHtml(x.requiredUpliftPercent)) + ' طلب</b></div>' +
+      '<small class="tpl-tier-note">الوحدة ' + money(x.pricePerUnit) + '، ربحها ' +
+      (x.profitPerUnit == null ? 'غير موجب' : money(x.profitPerUnit)) + ' — ' + esc(x.verdict) + '.</small>').join('');
+    const card = (title, action, body, assumptions, limits) =>
+      '<article class="tpl-card"><h4>' + title + '</h4><p class="tpl-action">' + esc(action) + '</p>' + body +
+      '<small><b>الافتراضات:</b> ' + esc(assumptions) + '</small>' +
+      '<small><b>الحدود:</b> ' + esc(limits) + '</small></article>';
+    box.innerHTML = '<div class="tpl-grid">' +
+      card('إعادة طلب مخزون', r.action,
+        '<div class="tpl-chart" role="img" aria-label="مخزون حالي ' + esc(fmt(r.currentStock)) + ' وحدة، نقطة إعادة طلب ' +
+        esc(fmt(r.reorderPoint)) + '، مستهدف ' + esc(fmt(r.targetStock)) + ' وحدة">' +
+        stockBar('مخزونك الحالي', r.currentStock, 'tpl-stock') +
+        stockBar('نقطة إعادة الطلب', r.reorderPoint, 'tpl-risk') +
+        stockBar('المستهدف (' + r.coverDaysTarget + ' يومًا)', r.targetStock, 'tpl-ok') + '</div>' +
+        '<p class="note">طلب يومي ' + numHtml(r.dailyDemand) + ' وحدة، أمان ' + numHtml(r.safetyStock) +
+        ' وحدة، تغطيتك ' + numHtml(r.daysCover) + ' يومًا، وقيمة الطلب المقترح ' + money(r.orderValue) +
+        (r.eoq != null ? '، وكمية الطلب الاقتصادية ' + numHtml(r.eoq) + ' وحدة' : '') +
+        (r.cashAfterOrder != null ? '، ونقدك بعدها من رأس مالك ' + money(r.cashAfterOrder) : '') +
+        (r.overCapital ? ' — <b>تنبيه: قيمة الطلب فوق رأس مالك المعلن.</b>' : '') + '.</p>',
+        r.assumptions, r.limits) +
+      card('تسعير موسمي', se.action,
+        '<div class="tpl-months" role="img" aria-label="طلب شهري موسمي: ذروة الشهر ' + se.peak.month +
+        ' بعامل ' + se.peak.factor + ' وركود الشهر ' + se.trough.month + ' بعامل ' + se.trough.factor + '">' + monthBars + '</div>' +
+        '<p class="note">' + (se.flat ? 'كل الشهور بعامل واحد كما أدخلت الموسمية.' :
+          'ذروة: سعر ' + money(se.bestPeak.price) + ' بصافي ' + money(se.bestPeak.net) + ' (مكسب ' + signedHtml(se.peakGain) +
+          ' ج.م عن سعر اليوم). ركود: سعر ' + money(se.bestTrough.price) + ' بصافي ' + money(se.bestTrough.net) +
+          ' (مكسب ' + signedHtml(se.troughGain) + ' ج.م).') + '</p>',
+        se.assumptions, se.limits) +
+      card('خصم كمية', b.action,
+        '<div class="tpl-chart" role="img" aria-label="زيادة الطلب المطلوبة لتعويض كل درجة خصم كمية">' + tierRows + '</div>' +
+        '<p class="note">ربح وحدتك الحالي ' + money(b.profitUnit) + ' على ' + numHtml(b.baseUnits) +
+        ' وحدة شهريًا، وسعر التعادل ' + money(b.breakEven) + '، وحد الخصم قبله ' +
+        (b.maxDiscountPercent == null ? 'غير محسوب' : pctHtml(b.maxDiscountPercent)) + '.</p>',
+        b.assumptions, b.limits) +
+      '</div><p class="note">' + esc(t.note) + '</p>';
+  }
+
   async function runIntel() {
     const status = $('#intelStatus'), out = $('#intelExplain'), tor = $('#intelTornado');
     if (!status || !out) return;
@@ -615,6 +692,7 @@
       renderDecisionGrid(E, p, plan);
       renderWaterfall(E, p, plan);
       renderPlanActual(E, p, plan);
+      renderTemplates(E, p, plan);
       renderGuard(); const alerts = renderAlerts(); renderScenarios(); renderPlan(alerts); renderGoal();
       const saveBtn = $('#intelSaveScenBtn'); if (saveBtn) saveBtn.disabled = false;
     } catch (e) {
@@ -641,7 +719,7 @@
     if (memoBtn) memoBtn.addEventListener('click', () => {
       const p = project();
       const memo = decisionMemo({ business: p.business || p.name || 'مشروعي', summary: lastSummary, meta: lastMeta,
-        tornado: lastTornado, grid: lastGrid, stress: lastStress, waterfall: lastWaterfall, planActual: lastPlanActual, current: { price: num(p.sellPrice || p.price) || null, marketing: num(p.marketingBudget || p.marketing) || null, fixedMonthly: num(p.fixedMonthly) || null },
+        tornado: lastTornado, grid: lastGrid, stress: lastStress, waterfall: lastWaterfall, planActual: lastPlanActual, templates: lastTemplates, current: { price: num(p.sellPrice || p.price) || null, marketing: num(p.marketingBudget || p.marketing) || null, fixedMonthly: num(p.fixedMonthly) || null },
         guard: inputGuard(p), alerts: JSON.parse(($('#intelPlan') || {}).dataset?.alerts || '[]') });
       const blob = new Blob([memo], { type: 'text/markdown;charset=utf-8' });
       const a = document.createElement('a');
@@ -652,7 +730,7 @@
     const copyBtn = $('#intelMemoCopyBtn');
     if (copyBtn) copyBtn.addEventListener('click', async () => {
       const p = project();
-      const memo = decisionMemo({ business: p.business || p.name || 'مشروعي', summary: lastSummary, meta: lastMeta, tornado: lastTornado, grid: lastGrid, stress: lastStress, waterfall: lastWaterfall, planActual: lastPlanActual,
+      const memo = decisionMemo({ business: p.business || p.name || 'مشروعي', summary: lastSummary, meta: lastMeta, tornado: lastTornado, grid: lastGrid, stress: lastStress, waterfall: lastWaterfall, planActual: lastPlanActual, templates: lastTemplates,
         current: { price: num(p.sellPrice || p.price) || null, marketing: num(p.marketingBudget || p.marketing) || null, fixedMonthly: num(p.fixedMonthly) || null }, alerts: [] });
       try { await navigator.clipboard.writeText(memo); $('#intelStatus').textContent = 'اتنسخت مذكرة القرار — الصقها في واتساب أو مستند.'; }
       catch (_) { $('#intelStatus').textContent = 'النسخ غير متاح هنا — استخدم زر تنزيل المذكرة.'; }

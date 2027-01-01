@@ -23,8 +23,8 @@ check('2 شريط مخفي يظهر باقتراب المؤشر من الأعل�
   return 'تبويبات قابلة للنقر من العمق';
 });
 check('3 ختم v20 وكسر كاش', () => {
-  assert.ok(html.includes('>v54<') && html.includes('إصدار v54') && html.includes('platform.js?v=v54'));
-  assert.ok(sw.includes('qarari-shell-v54'));
+  assert.ok(html.includes('>v55<') && html.includes('إصدار v55') && html.includes('platform.js?v=v55'));
+  assert.ok(sw.includes('qarari-shell-v55'));
   return 'v20';
 });
 console.log('route-nav-v20: ' + passed + '/' + passed + ' ناجح');

@@ -1793,7 +1793,7 @@ html[data-theme="light"][data-a11y-contrast="high"]{--tabbar-fade:#fff}
   .view-bar strong{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.35}
 }
 
-/* ===== v54: قراري — شكل أنظف وأكثر احترافية =====
+/* ===== v55: قراري — شكل أنظف وأكثر احترافية =====
    قبل: 9 قيم انحناء ظاهرة و131 ظلًا مميزًا في مسح 128 لقطة، وبنفسجي
    خارج هوية السماوي/الذهبي. البنفسجي استُبدل بدرجات سماوية في الملف،
    وهنا تُوحَّد الانحناءات الشاذة على سلم 12/16/22 والظلال على درجتين. */
@@ -1802,7 +1802,7 @@ input,select,textarea,.field,.note,.badge-soft{border-radius:var(--r-sm)}
 .btn,.chip,.tab,.pill{border-radius:999px}
 .card,.panel{box-shadow:var(--shadow-sm)}
 
-/* v54: خريطة قرار سعر×طلب وسيناريوهات ضغط */
+/* v52: خريطة قرار سعر×طلب وسيناريوهات ضغط */
 .intel-grid-panel{grid-column:1/-1}
 .intel-heatmap td,.intel-heatmap th{text-align:center;white-space:nowrap}
 .intel-heat{font-weight:700;border-radius:8px}
@@ -1810,7 +1810,7 @@ input,select,textarea,.field,.note,.badge-soft{border-radius:var(--r-sm)}
 .intel-stress{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:12px}
 @media(max-width:760px){.intel-stress{grid-template-columns:1fr}}
 
-/* v54: شلال مساهمات + سالب خريطة مميز */
+/* v53: شلال مساهمات + سالب خريطة مميز */
 .intel-waterfall-panel{grid-column:1/-1}
 .intel-heat-neg{color:#fca5a5}
 html[data-theme="light"] .intel-heat-neg{color:#991b1b}
@@ -1827,7 +1827,7 @@ html[data-theme="light"] .intel-heat-neg{color:#991b1b}
 .wf-amount small{opacity:.75}
 @media(max-width:760px){.wf-row{grid-template-columns:minmax(96px,130px) 1fr;grid-template-rows:auto auto}.wf-amount{grid-column:2;text-align:right}}
 
-/* v54: خطة مقابل فعلي ونقطة ضيق نقد + صغائر جهاز v54 */
+/* v54: خطة مقابل فعلي ونقطة ضيق نقد + صغائر جهاز v53 */
 .intel-planactual-panel{grid-column:1/-1}
 .pa-chart{display:grid;gap:8px;margin-top:10px}
 .pa-legend{margin:0;display:flex;gap:8px;align-items:center}
@@ -1850,3 +1850,36 @@ html[data-theme="light"] .intel-heat-neg{color:#991b1b}
 @media(max-width:760px){.pa-row{grid-template-columns:minmax(88px,120px) 1fr}.pa-amount{grid-column:2;text-align:right}.intel-whatif{grid-template-columns:1fr}}
 
 .pa-amount small{font-size:.85em;line-height:1.55}
+
+/* v55: قوالب قرار قطاعية + صغائر جهاز v55 (وحدة لا يتيمة وزر لا يلتف) */
+.nowrap{white-space:nowrap}
+.intel-templates-panel{grid-column:1/-1}
+.tpl-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media(max-width:1100px){.tpl-grid{grid-template-columns:1fr}}
+.tpl-card{display:flex;flex-direction:column;gap:8px;padding:14px;border:1px solid var(--border,rgba(148,163,184,.35));border-radius:var(--r-lg);min-width:0}
+.tpl-card h4{margin:0;font-size:1.05rem}
+.tpl-action{margin:0;font-weight:800;line-height:1.7}
+.tpl-card small{line-height:1.65;color:var(--muted)}
+.tpl-card .note{margin:0}
+.tpl-chart{display:grid;gap:6px}
+.tpl-bar-row{display:grid;grid-template-columns:minmax(96px,130px) 1fr minmax(86px,auto);gap:8px;align-items:center;font-size:.92rem}
+.tpl-track{display:block;height:14px;background:rgba(148,163,184,.14);border-radius:6px;overflow:hidden}
+.tpl-bar{display:block;height:100%;border-radius:6px;min-width:4px}
+.tpl-stock{background:rgba(34,211,238,.8)}
+.tpl-ok{background:rgba(52,211,153,.8)}
+.tpl-risk{background:rgba(220,38,38,.6)}
+.tpl-tier-note{margin-top:-2px}
+.tpl-months{display:flex;align-items:flex-end;gap:4px;height:92px;padding-top:6px}
+.tpl-month{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:3px;height:100%;min-width:0}
+.tpl-month i{display:block;width:100%;max-width:26px;background:rgba(34,211,238,.55);border-radius:5px 5px 2px 2px}
+.tpl-month.tpl-peak i{background:rgba(245,197,66,.9)}
+.tpl-month.tpl-trough i{background:rgba(220,38,38,.55)}
+.tpl-month small{font-size:.72rem;line-height:1}
+@media(min-width:901px){
+  .intel-actions{grid-template-columns:1.05fr 1.25fr 1.45fr 1fr .95fr}
+  .intel-actions .btn{white-space:nowrap;font-size:.9rem;padding-inline:6px}
+}
+@media(max-width:640px){
+  .intel-actions .btn{white-space:nowrap;font-size:.84rem;padding-inline:6px}
+}
+@media(max-width:640px){.intel-actions{grid-template-columns:1fr 1.3fr}}
