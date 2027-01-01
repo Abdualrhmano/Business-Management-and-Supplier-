@@ -187,12 +187,12 @@ check('واجهة v58: لوحة هدف وختم وكسر كاش وعامل خد�
   const js = fs.readFileSync('public/intelligence.js', 'utf8');
   const css = fs.readFileSync('public/platform.css', 'utf8');
   const sw = fs.readFileSync('public/sw.js', 'utf8');
-  for (const m of ['id="intelGoalInput"', 'id="intelGoal"', 'هدفك واسترداد رأس المال', 'جديد v67', '>v67<', 'إصدار v67', 'platform.css?v=v67'])
+  for (const m of ['id="intelGoalInput"', 'id="intelGoal"', 'هدفك واسترداد رأس المال', 'جديد v68', '>v68<', 'إصدار v68', 'platform.css?v=v68'])
     assert.ok(html.includes(m), 'html ' + m);
-  for (const m of ['goalOutlook', 'goalMonthlyNet: goalValue()', 'platform-goal-net-v1', "sim-engine.js?v=v67"])
+  for (const m of ['goalOutlook', 'goalMonthlyNet: goalValue()', 'platform-goal-net-v1', "sim-engine.js?v=v68"])
     assert.ok(js.includes(m), 'js ' + m);
   assert.ok(css.includes('.intel-goal-stats') && css.includes('.intel-goal-panel'));
-  assert.ok(sw.includes('qarari-shell-v67'));
+  assert.ok(sw.includes('qarari-shell-v68'));
 });
 
 console.log('probability-v56: ' + passed + '/' + passed);

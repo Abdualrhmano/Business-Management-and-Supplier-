@@ -2044,3 +2044,22 @@ html{scroll-padding-top:var(--sticky-offset)}
 .section,.panel,.result-panel,h1,h2,h3{scroll-margin-top:var(--sticky-offset)}
 @media(max-width:860px){:root{--sticky-offset:202px}}
 @media(max-width:640px){:root{--sticky-offset:194px}}
+
+/* v68: حساسية تكلفة/مرتجعات من الفعلي + ضغط الشريط اللاصق (ملحوظة جهاز v67: ~130px) */
+.intel-cost-returns-panel{grid-column:1/-1}
+.cost-returns-table{min-width:860px;table-layout:fixed;width:100%}.cost-returns-table th:nth-child(1){width:28%}.cost-returns-table th:nth-child(2){width:20%}.cost-returns-table th:nth-child(3){width:20%}.cost-returns-table th:nth-child(4){width:16%}.cost-returns-table th:nth-child(5){width:16%}.cost-returns-table td:first-child{min-width:0}
+.cost-returns-table td{padding-inline:10px}
+.cost-returns-table td small{margin-top:3px}
+.cost-returns-weeks-table{min-width:760px;table-layout:fixed;width:100%}.cost-returns-weeks-table th:nth-child(1){width:28%}.cost-returns-weeks-table th:nth-child(2){width:18%}.cost-returns-weeks-table th:nth-child(3){width:27%}.cost-returns-weeks-table th:nth-child(4){width:27%}
+.topbar-inner{padding-block:8px}
+.logo{width:40px;height:40px;font-size:20px}
+.tabbar{padding-block:6px}
+.tabbar a{min-height:44px;padding-block:8px}
+.tabbar a.active{padding-block:7px}
+:root{--sticky-offset:190px}
+html{scroll-padding-top:var(--sticky-offset)}
+.section,.panel,.result-panel,h1,h2,h3{scroll-margin-top:var(--sticky-offset)}
+@media(max-width:860px){:root{--sticky-offset:176px}}
+@media(max-width:640px){:root{--sticky-offset:170px}}
+.topbar-inner{padding-block:6px}
+.topbar .btn{min-height:44px;padding-block:8px}

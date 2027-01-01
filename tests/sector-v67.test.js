@@ -1,4 +1,4 @@
-// v67: معايرة المرونة/الطلب من الفعلي الأسبوعي + إصلاح عيوب جهاز v66
+// v68: معايرة المرونة/الطلب من الفعلي الأسبوعي + إصلاح عيوب جهاز v66
 const assert = require('assert');
 const fs = require('fs');
 const read = p => fs.readFileSync(p, 'utf8');
@@ -17,14 +17,14 @@ const weeks = prices.map((pr, i) => {
 let passed = 0;
 function check(name, fn) { fn(); passed++; console.log('✓ ' + name); }
 
-check('ختم v67 وكسر كاش وعامل خدمة ولوحة معايرة', () => {
+check('ختم v68 وكسر كاش وعامل خدمة ولوحة معايرة', () => {
   const html = read('public/index.html'), sw = read('public/sw.js'), css = read('public/platform.css');
-  assert.ok(html.includes('>v67<') && html.includes('إصدار v67') && html.includes('محسّن v67'));
-  assert.ok(html.includes('جديد v67') && html.includes('intelCalibration') &&
+  assert.ok(html.includes('>v68<') && html.includes('إصدار v68') && html.includes('محسّن v68'));
+  assert.ok(html.includes('جديد v68') && html.includes('intelCalibration') &&
     html.includes('معايرة المرونة والطلب من فعليّك الأسبوعي'));
-  assert.ok(sw.includes('qarari-shell-v67'));
+  assert.ok(sw.includes('qarari-shell-v68'));
   for (const a of ['platform.css', 'platform.js', 'decision-ops.js', 'accessibility.js'])
-    assert.ok(html.includes(a + '?v=v67'), a);
+    assert.ok(html.includes(a + '?v=v68'), a);
   assert.ok(css.includes('.intel-calibration-panel') && css.includes('.calibration-table'));
   assert.ok(html.includes('name="price"') && html.includes('لمعايرة المرونة'));
 });
@@ -153,7 +153,7 @@ check('مدخلات غير صالحة وشاذات بلا NaN/Infinity', () => {
 
 check('عيوب جهاز v66: شريط لاصق أوسع ووسم توقيت بارز', () => {
   const css = read('public/platform.css'), intel = read('public/intelligence.js');
-  assert.ok(css.includes('--sticky-offset:222px'));
+  assert.ok(css.includes('--sticky-offset:190px'));
   assert.ok(css.includes('.timing-tag'));
   assert.ok(intel.includes('class="timing-tag">توقيت لا يفرق'));
   assert.ok(!intel.includes('class="nowrap">توقيت لا يفرق'));
@@ -167,7 +167,7 @@ check('واجهة ومذكرة وبحث ووثيقة', () => {
   assert.ok(intel.includes('calibration: lastCalibration'));
   assert.ok(core.includes('معايرة مرونة'));
   assert.ok(plat.includes('price: Number(o.price)'));
-  assert.ok(doc.includes('v67') && doc.includes('elasticityCalibration'));
+  assert.ok(doc.includes('v68') && doc.includes('elasticityCalibration'));
 });
 
-console.log('sector-v67: ' + passed + '/' + passed);
+console.log('sector-v68: ' + passed + '/' + passed);
