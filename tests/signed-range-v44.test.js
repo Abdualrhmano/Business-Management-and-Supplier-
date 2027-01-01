@@ -56,17 +56,17 @@ check('واجهة: عزل اتجاه الرقم الموقّع ولا + ثابت
   assert.ok(css.includes('.intel-slider output{direction:ltr'));
 });
 
-check('ختم v79 وكسر كاش وعامل خدمة', () => {
+check('ختم v80 وكسر كاش وعامل خدمة', () => {
   const html = fs.readFileSync('public/index.html', 'utf8');
   const js = fs.readFileSync('public/platform.js', 'utf8');
   const sw = fs.readFileSync('public/sw.js', 'utf8');
   const intel = fs.readFileSync('public/intelligence.js', 'utf8');
-  assert.ok(html.includes('>v79<') && html.includes('إصدار v79') && html.includes('محسّن v79'));
+  assert.ok(html.includes('>v80<') && html.includes('إصدار v80') && html.includes('محسّن v80'));
   for (const a of ['platform.css', 'platform.js', 'platform-core.js', 'accessibility.js', 'ai-config.js', 'decision-ops.js'])
-    assert.ok(html.includes(a + '?v=v79'), a);
-  assert.ok(js.includes("sc.src = 'intelligence.js?v=v79'"));
-  assert.ok(intel.includes("sc.src = 'sim-engine.js?v=v79'"));
-  assert.ok(sw.includes('qarari-shell-v79'));
+    assert.ok(html.includes(a + '?v=v80'), a);
+  assert.ok(js.includes("sc.src = 'intelligence.js?v=v80'"));
+  assert.ok(intel.includes("sc.src = 'sim-engine.js?v=v80'"));
+  assert.ok(sw.includes('qarari-shell-v80'));
 });
 
 console.log('signed-range-v45: ' + passed + '/' + passed);

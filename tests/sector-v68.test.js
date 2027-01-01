@@ -16,15 +16,15 @@ const weeks = costs.map((c, i) => ({ week: 'أسبوع ' + (i + 1), orders: 70,
 let passed = 0;
 function check(name, fn) { fn(); passed++; console.log('✓ ' + name); }
 
-check('ختم v79 وكسر كاش وعامل خدمة ولوحة حساسية', () => {
+check('ختم v80 وكسر كاش وعامل خدمة ولوحة حساسية', () => {
   const html = read('public/index.html'), sw = read('public/sw.js'),
     css = read('public/platform.css');
-  assert.ok(html.includes('>v79<') && html.includes('إصدار v79') && html.includes('محسّن v79'));
-  assert.ok(html.includes('جديد v79') && html.includes('intelCostReturns') &&
+  assert.ok(html.includes('>v80<') && html.includes('إصدار v80') && html.includes('محسّن v80'));
+  assert.ok(html.includes('جديد v80') && html.includes('intelCostReturns') &&
     html.includes('حساسية التكلفة والمرتجعات من فعليّك الأسبوعي'));
-  assert.ok(sw.includes('qarari-shell-v79'));
+  assert.ok(sw.includes('qarari-shell-v80'));
   for (const a of ['platform.css', 'platform.js', 'decision-ops.js', 'accessibility.js'])
-    assert.ok(html.includes(a + '?v=v79'), a);
+    assert.ok(html.includes(a + '?v=v80'), a);
   assert.ok(css.includes('.intel-cost-returns-panel') && css.includes('.cost-returns-table'));
 });
 

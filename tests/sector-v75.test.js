@@ -1,14 +1,14 @@
-// v79: device-defect fixes (dynamic Arabic leaks, intel actions clip, LTR tabbar, brand duplicate) + admin view
+// v80: device-defect fixes (dynamic Arabic leaks, intel actions clip, LTR tabbar, brand duplicate) + admin view
 const assert = require('assert');
 const fs = require('fs');
 const read = p => fs.readFileSync(p, 'utf8');
 let passed = 0;
 function check(name, fn) { fn(); passed++; console.log('✓ ' + name); }
 
-check('v79 stamps and cache', () => {
+check('v80 stamps and cache', () => {
   const html = read('public/index.html'), sw = read('public/sw.js');
-  assert.ok(html.includes('>v79<') && html.includes('إصدار v79') && html.includes('محسّن v79'));
-  assert.ok(sw.includes('qarari-shell-v79') && sw.includes('i18n-en.js?v=v79'));
+  assert.ok(html.includes('>v80<') && html.includes('إصدار v80') && html.includes('محسّن v80'));
+  assert.ok(sw.includes('qarari-shell-v80') && sw.includes('i18n-en.js?v=v80'));
 });
 
 check('dynamic leak phrases in dictionary; letter-only boundaries; multi-pass', () => {
@@ -54,7 +54,7 @@ check('admin view: route, tab, real local details, no secrets, no writes, honest
   const html = read('public/index.html'), js = read('public/platform.js');
   assert.ok(html.includes('data-view="admin"') && html.includes('data-tab="admin"') && html.includes('id="adminBody"'));
   assert.ok(js.includes("admin: 'لوحة الأدمن'"));
-  const admin = js.slice(js.indexOf('v79 admin/owner view'));
+  const admin = js.slice(js.indexOf('v80 admin/owner view'));
   assert.ok(admin.includes('secret — value never shown'));
   assert.ok(admin.includes('not measured — there is no server or analytics'));
   assert.ok(admin.includes('Last export time: not recorded'));
@@ -65,4 +65,4 @@ check('admin view: route, tab, real local details, no secrets, no writes, honest
   assert.ok(found.some(r => r.route === '#/admin'), JSON.stringify(found.slice(0,3)));
 });
 
-console.log('sector-v79 checks:', passed);
+console.log('sector-v80 checks:', passed);

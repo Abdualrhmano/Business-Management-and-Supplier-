@@ -1,4 +1,4 @@
-// إعادة اختبار جهاز 2026-12-23 18:28: تنقل عميق، شريط لاصق، خريطة، ختم إصدار v79
+// إعادة اختبار جهاز 2026-12-23 18:28: تنقل عميق، شريط لاصق، خريطة، ختم إصدار v80
 const assert = require('assert');
 const fs = require('fs');
 const css = fs.readFileSync('public/platform.css', 'utf8');
@@ -46,11 +46,11 @@ check('3 خريطة: طاقة ونقد وتسويق بفواصل موحدة SVG 
   return '17,307.5 و5,000 وغير مضبوطة';
 });
 check('4 ختم v20 ظاهر وكسر كاش قوي وعامل يحدّث نفسه', () => {
-  assert.ok((html.match(/version-stamp/g) || []).length >= 2 && html.includes('>v79<') && html.includes('إصدار v79'));
-  for (const a of ['platform.css?v=v79', 'platform.js?v=v79', 'decision-ops.js?v=v79', 'platform-core.js?v=v79', 'ai-config.js?v=v79'])
+  assert.ok((html.match(/version-stamp/g) || []).length >= 2 && html.includes('>v80<') && html.includes('إصدار v80'));
+  for (const a of ['platform.css?v=v80', 'platform.js?v=v80', 'decision-ops.js?v=v80', 'platform-core.js?v=v80', 'ai-config.js?v=v80'])
     assert.ok(html.includes(a), a);
   assert.ok(!html.includes('polish3'));
-  assert.ok(sw.includes('qarari-shell-v79') && sw.includes("cache: 'no-cache'") && sw.includes('skipWaiting') && sw.includes('clients.claim'));
+  assert.ok(sw.includes('qarari-shell-v80') && sw.includes("cache: 'no-cache'") && sw.includes('skipWaiting') && sw.includes('clients.claim'));
   for (const s of ["register('sw.js',{updateViaCache:'none'})", 'reg.update()', 'controllerchange', "postMessage({type:'SKIP_WAITING'})"])
     assert.ok(js.includes(s), s);
   return 'v20 هيدر وتذييل + no-cache + تحديث ذاتي';
