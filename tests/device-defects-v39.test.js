@@ -9,10 +9,10 @@ let passed = 0;
 function check(name, fn) { fn(); passed++; console.log(name + ': ناجح'); }
 
 check('ختم v39 وكسر كاش وعامل خدمة', () => {
-  assert.ok(html.includes('>v62<') && html.includes('إصدار v62') && html.includes('محسّن v62'));
+  assert.ok(html.includes('>v63<') && html.includes('إصدار v63') && html.includes('محسّن v63'));
   for (const a of ['platform.css','platform.js','platform-core.js','accessibility.js','ai-config.js','decision-ops.js'])
-    assert.ok(html.includes(a + '?v=v62'), a);
-  assert.ok(sw.includes('qarari-shell-v62'));
+    assert.ok(html.includes(a + '?v=v63'), a);
+  assert.ok(sw.includes('qarari-shell-v63'));
 });
 check('(أ) وسيلة الإيضاح والعنوان HTML فوق الرسم لا داخل منطقة الأعمدة', () => {
   const svg = Core.chartBarsSvg(

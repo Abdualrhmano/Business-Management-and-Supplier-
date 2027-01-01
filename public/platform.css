@@ -2000,3 +2000,11 @@ html{scroll-padding-top:var(--sticky-offset)}
 .offer-table{min-width:780px;table-layout:fixed;width:100%}.offer-table th:nth-child(1){width:24%}.offer-table th:nth-child(2){width:19%}.offer-table th:nth-child(3){width:19%}.offer-table th:nth-child(4){width:13%}.offer-table th:nth-child(5){width:25%}.offer-table td:first-child{min-width:0}
 .pro-count{grid-template-columns:auto 1fr}
 .pro-count-label{white-space:nowrap}
+
+/* v63: قنوات بيع بعمولات زمنية + إصلاح عيوب جهاز v62 (نسب لاتينية، تسميات نموذج، خلايا ضيقة) */
+.intel-channels-panel{grid-column:1/-1}
+.channel-table{min-width:860px;table-layout:fixed;width:100%}.channel-table th:nth-child(1){width:24%}.channel-table th:nth-child(2){width:19%}.channel-table th:nth-child(3){width:19%}.channel-table th:nth-child(4){width:13%}.channel-table th:nth-child(5){width:25%}.channel-table td:first-child{min-width:0}
+.offer-table{min-width:860px}
+.cmp-form{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))}
+.cmp-form .cmp-label{white-space:nowrap}
+.cmp-form label small{color:var(--muted);font-weight:400}

@@ -437,6 +437,26 @@
       L.push('- ' + i.offers.assumptions);
       L.push('- ' + i.offers.limits);
     }
+    if (i.channels && i.channels.valid) {
+      L.push(''); L.push('## مقارنة قنوات بيع بعمولات زمنية باحتمالات');
+      const cb2 = i.channels.currentBase;
+      L.push('- قاعدتك الحالية: سعر ' + fmt(cb2.sellPrice) + ' ج.م، طلب متوقع ' +
+        fmt(cb2.expectedDemand) + ' وحدة/شهر، ربح وحدة ' + fmt(cb2.profitUnit) +
+        ' ج.م، رسوم حالية ' + cb2.feePercent + '%، وأفق المقارنة ' + i.channels.horizonDays + ' يومًا.');
+      i.channels.ranked.forEach(a => L.push('- ' + a.rank + ') ' + a.name + ' (' + a.kind + '): عمولة ' +
+        a.commissionPercent + '% لمدة ' + a.durationDays + ' يومًا ثم ' + a.postCommissionPercent +
+        '%، رسوم ثابتة ' + fmt(a.feeFixedPerSale) + ' ج.م/بيعة، طلب قناة متوقع ' +
+        fmt(a.channelDemandUnits) + ' وحدة/شهر (' + a.demandChangePercent +
+        '%)، صافي شهر القناة ' + fmt(a.channelMonthlyNet) + ' ج.م، صافي ما بعدها ' +
+        fmt(a.postMonthlyNet) + ' ج.م/شهر، تكلفة إعداد ' + fmt(a.setupCost) +
+        ' ج.م، صافي الأفق ' + fmt(a.horizonNet) + ' ج.م (فرق عن الحالي ' + fmtSigned(a.deltaVsCurrent) +
+        ')، احتمال خسارة شهر القناة ' + a.lossProbability + '%، نقد سالب ' +
+        a.cashNegativeProbability + '%، تعادل طلبات القناة ' +
+        (a.breakEvenChannelUnits == null ? 'غير محسوب' : a.breakEvenChannelUnits + ' وحدة/شهر') +
+        '. ' + a.verdict + ' مصدره: ' + a.source + '.'));
+      L.push('- ' + i.channels.assumptions);
+      L.push('- ' + i.channels.limits);
+    }
     if (i.onePager && i.onePager.valid) {
       L.push(''); L.push('## عرض ممول — صفحة واحدة');
       i.onePager.sections.forEach(sec => {
@@ -522,7 +542,7 @@
   const pctHtml = n => '<span class="signed-num" dir="ltr">' +
     esc(String(n) === '0' ? '٠' : toArDigits(String(n))) + '%</span>';
   const numHtml = n => '<span class="signed-num" dir="ltr">' + esc(cleanNum(fmt(n))) + '</span>';
-  const isolateSignedText = t => esc(t).replace(/([+\u2212-]\d+(?:\.\d+)?%)/g, '<span class="signed-num" dir="ltr">$1</span>');
+  const isolateSignedText = t => bidiRichText(t); // أرقام مشرقية موحدة (جهاز v62: −30% لاتينية)
 
   // توحيد أرقام بطاقات القوالب: عناوين النتائج كانت غربية والتفاصيل مشرقية (جهاز v55)
   // صفر منفرد يبقى غربيًا واضحًا، وأصفار داخل رقم تتحول مشرقية حتى لا يختلط الرقم
@@ -566,18 +586,19 @@
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v == null ? d : v; } catch (_) { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };
   const SCEN_KEY = 'platform-scenarios-v1';
-  let lastSummary = null, lastMeta = null, lastTornado = null, lastGrid = null, lastStress = null, lastWaterfall = null, lastPlanActual = null, lastTemplates = null, lastOnePager = null, lastChain = null, lastCompare = null, lastStaffing = null, lastExpansion = null, lastProactive = null, lastOffers = null;
+  let lastSummary = null, lastMeta = null, lastTornado = null, lastGrid = null, lastStress = null, lastWaterfall = null, lastPlanActual = null, lastTemplates = null, lastOnePager = null, lastChain = null, lastCompare = null, lastStaffing = null, lastExpansion = null, lastProactive = null, lastOffers = null, lastChannels = null;
   const GOAL_KEY = 'platform-goal-net-v1';
   const ALT_KEY = 'platform-alternatives-v1';
   const HIRE_KEY = 'platform-hiring-v1';
   const EXPANSION_KEY = 'platform-expansion-v1';
   const OFFERS_KEY = 'platform-timed-offers-v1';
+  const CHANNELS_KEY = 'platform-timed-channels-v1';
   function goalValue() { const el = $('#intelGoalInput'); const v = el ? el.value : load(GOAL_KEY, ''); return v === '' || v == null || !Number.isFinite(Number(v)) ? null : Number(v); }
 
   function ensureSim() {
     if (root.SimEngine) return Promise.resolve(true);
     return new Promise(res => {
-      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v62';
+      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v63';
       sc.onload = () => res(!!root.SimEngine); sc.onerror = () => res(false);
       document.head.appendChild(sc);
     });
@@ -589,16 +610,16 @@
   function renderGuard() {
     const box = $('#intelGuard'); if (!box) return null;
     const g = inputGuard(project());
-    box.innerHTML = '<p class="intel-guard-score ' + (g.blockers ? 'note intel-error' : 'note ok') + '"><b>درجة تماسك المدخلات: ' + g.score + '/100</b><span class="intel-guard-meter" role="img" aria-label="درجة التماسك ' + g.score + ' من 100"><i style="width:' + g.score + '%"></i></span><span>' + esc(g.verdict) + '</span></p>' +
-      g.issues.map(x => '<article class="intel-alert"><b>' + esc(x.level) + ' — ' + esc(x.title) + '</b><p>' + esc(x.detail) + '</p><small>الإصلاح: ' + esc(x.fix) + '</small></article>').join('');
+    box.innerHTML = '<p class="intel-guard-score ' + (g.blockers ? 'note intel-error' : 'note ok') + '"><b>درجة تماسك المدخلات: ' + g.score + '/100</b><span class="intel-guard-meter" role="img" aria-label="درجة التماسك ' + g.score + ' من 100"><i style="width:' + g.score + '%"></i></span><span>' + bidiRichText(g.verdict) + '</span></p>' +
+      g.issues.map(x => '<article class="intel-alert"><b>' + esc(x.level) + ' — ' + bidiRichText(x.title) + '</b><p>' + bidiRichText(x.detail) + '</p><small>الإصلاح: ' + bidiRichText(x.fix) + '</small></article>').join('');
     return g;
   }
   function renderAlerts() {
     const box = $('#intelAlerts'); if (!box) return;
     const p = project();
     const r = riskAlerts(weekly(), { maxCac: num(p.maxCac) || null });
-    box.innerHTML = '<p class="note">' + esc(r.note) + '</p>' + r.alerts.map(a =>
-      '<article class="intel-alert"><b>' + esc(a.level) + ' — ' + esc(a.title) + '</b><p>' + esc(a.detail) + '</p></article>').join('');
+    box.innerHTML = '<p class="note">' + bidiRichText(r.note) + '</p>' + r.alerts.map(a =>
+      '<article class="intel-alert"><b>' + esc(a.level) + ' — ' + bidiRichText(a.title) + '</b><p>' + bidiRichText(a.detail) + '</p></article>').join('');
     return r.alerts;
   }
   function renderScenarios() {
@@ -609,8 +630,8 @@
       return;
     }
     const cmp = compareScenarios(list);
-    box.innerHTML = '<p class="ok-line">' + esc(cmp.note) + '</p><div class="intel-table-wrap" role="region" aria-label="مقارنة السيناريوهات المحفوظة" tabindex="0"><table class="intel-table"><thead><tr><th>السيناريو</th><th>وسيط الصافي</th><th>أسوأ 5%</th><th>احتمال خسارة</th><th>نقد سالب</th><th></th></tr></thead><tbody>' +
-      cmp.rows.map((x, idx) => '<tr' + (idx === 0 && cmp.rows.length > 1 ? ' class="intel-winner"' : '') + '><td>' + esc(x.name) + (idx === 0 && cmp.rows.length > 1 ? ' ★' : '') + '</td><td>' + fmt(x.summary.netP50) + ' ج.م</td><td>' + fmt(x.summary.netP5) + ' ج.م</td><td>' + pct(prob01(x.summary.lossProbability)) + '</td><td>' + pct(prob01(x.summary.cashNegativeProbability)) + '</td><td><button type="button" class="btn btn-ghost btn-small" data-del-scen="' + esc(x.id) + '">حذف</button></td></tr>').join('') +
+    box.innerHTML = '<p class="ok-line">' + bidiRichText(cmp.note) + '</p><div class="intel-table-wrap" role="region" aria-label="مقارنة السيناريوهات المحفوظة" tabindex="0"><table class="intel-table"><thead><tr><th>السيناريو</th><th>وسيط الصافي</th><th>أسوأ ٥%</th><th>احتمال خسارة</th><th>نقد سالب</th><th></th></tr></thead><tbody>' +
+      cmp.rows.map((x, idx) => '<tr' + (idx === 0 && cmp.rows.length > 1 ? ' class="intel-winner"' : '') + '><td>' + esc(x.name) + (idx === 0 && cmp.rows.length > 1 ? ' ★' : '') + '</td><td>' + fmt(x.summary.netP50) + ' ج.م</td><td>' + fmt(x.summary.netP5) + ' ج.م</td><td>' + arPctHtml(r2(num(x.summary.lossProbability))) + '</td><td>' + arPctHtml(r2(num(x.summary.cashNegativeProbability))) + '</td><td><button type="button" class="btn btn-ghost btn-small" data-del-scen="' + esc(x.id) + '">حذف</button></td></tr>').join('') +
       '</tbody></table></div>';
     box.querySelectorAll('[data-del-scen]').forEach(b => b.addEventListener('click', () => {
       save(SCEN_KEY, load(SCEN_KEY, []).filter(x => String(x.id) !== b.dataset.delScen));
@@ -622,7 +643,7 @@
     const p = project();
     const plan = actionPlan({ current: { price: num(p.sellPrice || p.price) || null, marketing: num(p.marketingBudget || p.marketing) || null, fixedMonthly: num(p.fixedMonthly) || null }, summary: lastSummary || {} });
     box.innerHTML = plan.tasks.map(t =>
-      '<article class="intel-task"><span class="badge badge-gold">' + esc(t.horizon) + '</span><b>' + esc(t.title) + '</b><p>' + esc(t.why) + '</p><small>مقياس نجاح: ' + esc(t.metric) + '</small></article>').join('');
+      '<article class="intel-task"><span class="badge badge-gold">' + esc(t.horizon) + '</span><b>' + bidiRichText(t.title) + '</b><p>' + bidiRichText(t.why) + '</p><small>مقياس نجاح: ' + bidiRichText(t.metric) + '</small></article>').join('');
     const memoBtn = $('#intelMemoBtn'); if (memoBtn) memoBtn.disabled = false;
     box.dataset.alerts = JSON.stringify(alerts || []);
   }
@@ -635,8 +656,8 @@
     }
     box.innerHTML = (out.hasGoal ? '' : '<p class="note">لم تكتب هدفًا شهريًا بعد — اكتبه فوق ثم «حلّل قراري الآن» لحساب احتمال بلوغه. بقية الأرقام من تحليلك الحالي:</p>') +
       '<div class="intel-goal-stats">' + out.rows.map(r =>
-        '<article class="intel-goal-stat"><span>' + arRichText(r.label) + '</span><b>' + esc(r.value) + '</b><small>' + esc(r.detail) + '</small></article>').join('') +
-      '</div><p class="note">' + esc(out.note) + '</p>';
+        '<article class="intel-goal-stat"><span>' + arRichText(r.label) + '</span><b>' + bidiRichText(r.value) + '</b><small>' + bidiRichText(r.detail) + '</small></article>').join('') +
+      '</div><p class="note">' + bidiRichText(out.note) + '</p>';
   }
 
   function renderDecisionGrid(E, proj, plan) {
@@ -661,7 +682,7 @@
       '<p class="note">أثر التفاعل عند رفع السعر والطلب ' + signedPctHtml(10) + ' معًا: <b>' + signedHtml(g.interaction) + ' ج.م</b> فوق مجموع أثريهما منفردين — وهو ما لا تراه حساسية عامل واحد.</p>' +
       '<div class="intel-stress">' + lastStress.scenarios.map(x =>
         '<article class="intel-goal-stat"><span>سيناريو ' + esc(x.label) + '</span><b>' + numHtml(x.net) + ' ج.م</b><small>' + isolateSignedText(x.detail) + ' · الفرق عن الأساس ' + signedHtml(x.delta) + ' ج.م</small></article>').join('') + '</div>' +
-      '<p class="note">' + esc(g.note) + ' ' + esc(lastStress.note) + '</p>';
+      '<p class="note">' + bidiRichText(g.note) + ' ' + bidiRichText(lastStress.note) + '</p>';
   }
 
   function renderWaterfall(E, proj, plan) {
@@ -669,7 +690,7 @@
     lastWaterfall = E.contributionWaterfall(proj, plan);
     const w = lastWaterfall;
     if (!w.valid) {
-      box.innerHTML = '<div class="empty-state"><b>لا شلال بعد</b><p>' + esc(w.note) + '</p></div>';
+      box.innerHTML = '<div class="empty-state"><b>لا شلال بعد</b><p>' + bidiRichText(w.note) + '</p></div>';
       return;
     }
     const lo = Math.min(0, ...w.steps.map(s => Math.min(s.before, s.cumulative)));
@@ -692,7 +713,7 @@
       (w.netShareOfRevenuePercent != null ? ' — أي ' + pctHtml(w.netShareOfRevenuePercent) + ' من الإيراد' : '') +
       (w.biggestDrain ? '. أكبر استنزاف: ' + esc(w.biggestDrain.label) + ' بمبلغ ' + signedHtml(w.biggestDrain.amount) + ' ج.م.' : '.') + '</p>' +
       '<div class="wf-chart" role="img" aria-label="شلال مساهمات: إيراد ' + esc(fmt(w.revenue)) + ' ج.م ينتهي بصافي ' + esc(fmt(w.net)) + ' ج.م، وأكبر استنزاف ' + esc(w.biggestDrain ? w.biggestDrain.label : 'لا شيء') + '">' + rows + '</div>' +
-      '<p class="note">' + esc(w.note) + '</p>';
+      '<p class="note">' + bidiRichText(w.note) + '</p>';
   }
 
   function renderPlanActual(E, proj, plan) {
@@ -705,7 +726,7 @@
       '<article class="intel-goal-stat"><span>أول شهر ضيق تحت الحد</span><b>' + (pinch.firstPinchMonth ? 'الشهر ' + numHtml(pinch.firstPinchMonth.month) : 'لا يوجد') + '</b><small>الحد ' + numHtml(pinch.cashFloor) + ' ج.م، وأضعف صافي شهري ' + numHtml(pinch.weakestNetMonth.net) + ' ج.م في الشهر ' + numHtml(pinch.weakestNetMonth.month) + ' (يعادل ' + numHtml(pinch.weakestWeekNetEquivalent) + ' ج.م/أسبوع)</small></article>' +
       '<article class="intel-goal-stat"><span>الاحتياطي اللازم لتغطية الضيق</span><b>' + numHtml(pinch.reserveRecommended) + ' ج.م</b><small>' + (pinch.reserveNeeded > 0 ? 'العجز الدقيق ' + numHtml(pinch.reserveNeeded) + ' ج.م مقرّبًا لأعلى 100' : 'لا عجز متوقع تحت الحد في هذا التوقع الحتمي') + '</small></article></div>';
     if (!pa.hasActual) {
-      box.innerHTML = '<div class="empty-state"><b>لا أسابيع فعلية مسجلة بعد</b><p>' + esc(pa.note) + '</p>' +
+      box.innerHTML = '<div class="empty-state"><b>لا أسابيع فعلية مسجلة بعد</b><p>' + bidiRichText(pa.note) + '</p>' +
         '<a class="btn btn-primary btn-small" href="#/weekly">سجّل أول أسبوع</a></div>' + pinchCards;
       return;
     }
@@ -724,8 +745,8 @@
       '<div class="pa-chart" role="img" aria-label="مبيعات فعلية أسبوعية مقابل خطة ' + esc(fmt(pa.plan.weeklySales)) + ' ج.م، نسبة التحقق الكلية ' + esc(String(sm.salesAttainmentPercent)) + ' بالمئة">' +
       '<p class="pa-legend"><span class="pa-key pa-actual"></span>فعلي <span class="pa-key pa-plan"></span>خطة الأسبوع</p>' + bars + '</div>' +
       pinchCards +
-      (pa.alerts.length ? pa.alerts.map(a => '<p class="note intel-error">' + esc(a) + '</p>').join('') : '<p class="note ok">لا تنبيه انحراف أو ضيق نقد من سجلك وتوقعك الحاليين.</p>') +
-      '<p class="note">' + esc(pa.note) + '</p>';
+      (pa.alerts.length ? pa.alerts.map(a => '<p class="note intel-error">' + bidiRichText(a) + '</p>').join('') : '<p class="note ok">لا تنبيه انحراف أو ضيق نقد من سجلك وتوقعك الحاليين.</p>') +
+      '<p class="note">' + bidiRichText(pa.note) + '</p>';
   }
 
   function renderTemplates(E, proj, plan) {
@@ -856,8 +877,8 @@
       '<td>' + money(a.productCost) + '<small><span class="nowrap">رسوم ' + arPctHtml(a.feePercent) + '</span> · ' +
       '<span class="nowrap">مهلة <bdi class="bidi-iso">' + numHtml(a.leadTimeDays) + ' يوم</bdi></span></small></td></tr>').join('');
     box.innerHTML =
-      '<p class="note">' + bidiRichText(c.note) + ' الأعلى درجة: <b>' + esc(c.bestByScore.name) + '</b> بصافي متوقع ' +
-      money(c.bestByScore.expectedNet) + '، والأأمن نقدًا: <b>' + esc(c.safest.name) + '</b> باحتمال نقد سالب ' +
+      '<p class="note">' + bidiRichText(c.note) + ' الأعلى درجة: <b>' + nameHtml(c.bestByScore.name) + '</b> بصافي متوقع ' +
+      money(c.bestByScore.expectedNet) + '، والأأمن نقدًا: <b>' + nameHtml(c.safest.name) + '</b> باحتمال نقد سالب ' +
       arPctHtml(c.safest.cashNegativeProbability) + '. كل بديل محاكى ' + numHtml(c.trials) + ' احتمالًا بنفس البذرة.</p>' +
       '<div class="intel-table-wrap" role="region" aria-label="مقارنة موردين وقنوات باحتمالات" tabindex="0">' +
       '<table class="intel-table cmp-table"><caption>بدائل موردين/قنوات مرتبة بالدرجة المعلنة: صافي متوقع ووسيط واحتمالات (ج.م شهريًا)</caption>' +
@@ -931,8 +952,8 @@
       '<p class="note">' + bidiRichText(c.note) + ' طاقتك الحالية <b>' + numHtml(cc.monthly) + ' وحدة/شهر</b> (' +
       numHtml(cc.daily) + ' طلب/يوم) مقابل طلب متوقع ' + numHtml(cc.expectedDemand) + ' وحدة/شهر — استخدام ' +
       arPctHtml(cc.utilizationPercent) + ' وغير مخدوم ' + numHtml(cc.unservedUnits) + ' وحدة. الأعلى درجة: <b>' +
-      esc(c.bestByScore.name) + '</b> بصافي متوقع ' + money(c.bestByScore.expectedNet) +
-      '، والأأمن نقدًا: <b>' + esc(c.safest.name) + '</b> باحتمال نقد سالب ' +
+      nameHtml(c.bestByScore.name) + '</b> بصافي متوقع ' + money(c.bestByScore.expectedNet) +
+      '، والأأمن نقدًا: <b>' + nameHtml(c.safest.name) + '</b> باحتمال نقد سالب ' +
       arPctHtml(c.safest.cashNegativeProbability) + '. كل بديل محاكى ' + numHtml(c.trials) + ' احتمالًا بنفس البذرة.</p>' +
       '<div class="intel-table-wrap" role="region" aria-label="توظيف وطاقة باحتمالات" tabindex="0">' +
       '<table class="intel-table cmp-table"><caption>بدائل توظيف/طاقة مرتبة بالدرجة المعلنة: صافي متوقع ووسيط واحتمالات ونقطة تعادل راتب (ج.م شهريًا)</caption>' +
@@ -1004,8 +1025,8 @@
     box.innerHTML =
       '<p class="note">' + bidiRichText(c.note) + ' قاعدتك الحالية: طلب متوقع <b>' + numHtml(cb.expectedDemand) +
       ' وحدة/شهر</b> وربح وحدة ' + money(cb.profitUnit) + ' ورأس مال معلن ' + money(cb.capital) +
-      '. الأعلى درجة: <b>' + esc(c.bestByScore.name) + '</b> بصافي متوقع ' + money(c.bestByScore.expectedNet) +
-      '، والأأمن نقدًا: <b>' + esc(c.safest.name) + '</b> باحتمال نقد سالب ' +
+      '. الأعلى درجة: <b>' + nameHtml(c.bestByScore.name) + '</b> بصافي متوقع ' + money(c.bestByScore.expectedNet) +
+      '، والأأمن نقدًا: <b>' + nameHtml(c.safest.name) + '</b> باحتمال نقد سالب ' +
       arPctHtml(c.safest.cashNegativeProbability) + '. كل بديل محاكى ' + numHtml(c.trials) + ' احتمالًا بنفس البذرة.</p>' +
       '<div class="intel-table-wrap" role="region" aria-label="فرع ثان أو منتج جديد باحتمالات" tabindex="0">' +
       '<table class="intel-table cmp-table exp-table"><caption>بدائل فرع ثانٍ/منتج جديد مرتبة بالدرجة المعلنة: صافي إضافي بعد الأكل ووسيط واحتمالات وتعادل طلبات (ج.م شهريًا)</caption>' +
@@ -1106,7 +1127,7 @@
       '<tr' + (a.rank === 1 ? ' class="intel-winner"' : '') + '><td><b>' + numHtml(a.rank) + ') ' + nameHtml(a.name) + '</b>' +
       (a.rank === 1 ? ' ★' : '') + '<small>' + bidiRichText(a.verdict) + '</small>' +
       '<small>' + bidiRichText(a.source) + '</small></td>' +
-      '<td>' + money(a.offerMonthlyNet) + '<small><span class="wrap-ok">ما بعد العرض ' + money(a.postMonthlyNet) + '/شهر</span></small>' +
+      '<td>' + money(a.offerMonthlyNet) + '<small><span class="nowrap">ما بعد العرض ' + money(a.postMonthlyNet) + '/شهر</span></small>' +
       '<span class="cmp-track" aria-hidden="true"><span class="cmp-bar' + (a.horizonNet < 0 ? ' cmp-neg' : '') +
       '" style="width:' + Math.max(2, Math.abs(a.horizonNet) / maxAbs * 100).toFixed(1) + '%"></span></span></td>' +
       '<td>' + money(a.horizonNet) + '<small><span class="nowrap">فرق عن الحالي ' + signedHtml(a.deltaVsCurrent) + ' ج.م</span></small>' +
@@ -1116,7 +1137,7 @@
       '<td><span class="wrap-ok">سعر العرض ' + money(a.offerPrice) + '</span> ' +
       '<span class="nowrap">(' + signedPctHtml(a.priceChangePercent) + ')</span>' +
       '<small><span class="nowrap">المدة ' + numHtml(a.durationDays) + ' يوم</span> · ' +
-      '<span class="wrap-ok">طلب عرض ' + numHtml(a.offerDemandUnits) + ' وحدة/شهر</span> ' +
+      '<span class="nowrap">طلب عرض ' + numHtml(a.offerDemandUnits) + ' وحدة/شهر</span> ' +
       '<span class="nowrap">(' + signedPctHtml(a.demandChangePercent) + ')</span></small>' +
       '<small><span class="wrap-ok">تعادل طلبات العرض ' +
       (a.breakEvenOfferUnits == null ? 'غير محسوب'
@@ -1127,8 +1148,8 @@
       '<p class="note">' + bidiRichText(c.note) + ' قاعدتك الحالية: سعر <b>' + money(ob.sellPrice) +
       '</b> وطلب متوقع ' + numHtml(ob.expectedDemand) + ' وحدة/شهر وربح وحدة ' + money(ob.profitUnit) +
       ' ومرونة سعر معلنة <bdi class="bidi-iso">' + esc(toArDigits(String(ob.elasticity))) + '</bdi>، والأفق ' +
-      numHtml(c.horizonDays) + ' يومًا. الأعلى درجة: <b>' + esc(c.bestByScore.name) + '</b> بصافي أفق ' +
-      money(c.bestByScore.horizonNet) + '، والأأمن نقدًا: <b>' + esc(c.safest.name) +
+      numHtml(c.horizonDays) + ' يومًا. الأعلى درجة: <b>' + nameHtml(c.bestByScore.name) + '</b> بصافي أفق ' +
+      money(c.bestByScore.horizonNet) + '، والأأمن نقدًا: <b>' + nameHtml(c.safest.name) +
       '</b> باحتمال نقد سالب ' + arPctHtml(c.safest.cashNegativeProbability) +
       '. كل بديل محاكى ' + numHtml(c.trials) + ' احتمالًا في شهر عرضه بنفس البذرة.</p>' +
       '<div class="intel-table-wrap" role="region" aria-label="مقارنة أسعار وعروض زمنية باحتمالات" tabindex="0">' +
@@ -1139,11 +1160,11 @@
       '<form id="intelOfferForm" class="cmp-form"><h4>أضف عرضك الحقيقي (اختياري، يبقى على جهازك)</h4>' +
       '<label>الاسم<input name="offerName" placeholder="مثال: خصم نهاية الشهر" autocomplete="off"></label>' +
       '<label>النوع<select name="offerKind"><option>خصم مؤقت</option><option>تجربة سعر</option><option>عرض زمني</option></select></label>' +
-      '<label>تغير السعر % (سالب لخصم)<input name="offerPriceChange" type="number" inputmode="decimal" step="any" placeholder="-10"></label>' +
+      '<label><span class="cmp-label">تغير السعر %</span><small>سالب لخصم</small><input name="offerPriceChange" type="number" inputmode="decimal" step="any" placeholder="-10"></label>' +
       '<label>المدة (يوم)<input name="offerDays" type="number" inputmode="decimal" step="any" min="1" placeholder="14"></label>' +
-      '<label>تسويق إضافي مرة واحدة (ج.م)<input name="offerMarketing" type="number" inputmode="decimal" step="any" min="0"></label>' +
-      '<label>دفعة طلب إضافية %<input name="offerBoost" type="number" inputmode="decimal" step="any" placeholder="0"></label>' +
-      '<label>تغير طلب ما بعد العرض %<input name="offerPost" type="number" inputmode="decimal" step="any" placeholder="0"></label>' +
+      '<label><span class="cmp-label">تسويق إضافي (ج.م)</span><small>مرة واحدة</small><input name="offerMarketing" type="number" inputmode="decimal" step="any" min="0"></label>' +
+      '<label><span class="cmp-label">دفعة طلب إضافية %</span><input name="offerBoost" type="number" inputmode="decimal" step="any" placeholder="0"></label>' +
+      '<label><span class="cmp-label">طلب ما بعد العرض %</span><small>تغيره بعد انتهاء العرض</small><input name="offerPost" type="number" inputmode="decimal" step="any" placeholder="0"></label>' +
       '<div class="actions"><button class="btn btn-primary btn-small" type="submit">قارن عرضي</button>' +
       (c.custom ? '<button class="btn btn-ghost btn-small" id="intelOfferClear" type="button">ارجع للبدائل الافتراضية</button>' : '') +
       '</div><p class="note" id="intelOfferStatus" role="status"></p></form>' +
@@ -1169,13 +1190,101 @@
     if (clear) clear.addEventListener('click', () => { save(OFFERS_KEY, []); renderTimedOffers(E, proj, plan); });
   }
 
+  function renderTimedChannels(E, proj, plan) {
+    const box = $('#intelTimedChannels'); if (!box || !E.timedChannelCompare) return;
+    const custom = load(CHANNELS_KEY, []);
+    lastChannels = E.timedChannelCompare(proj, plan,
+      { alternatives: Array.isArray(custom) ? custom : [] });
+    const c = lastChannels;
+    if (!c.valid) {
+      box.innerHTML = '<div class="empty-state"><b>لا مقارنة قنوات بعد</b><p>' + bidiRichText(c.note) + '</p></div>';
+      return;
+    }
+    const money = n => '<bdi class="bidi-iso">' + numHtml(n) + ' ج.م</bdi>';
+    const cb = c.currentBase;
+    const maxAbs = Math.max(1, ...c.ranked.map(a => Math.abs(a.horizonNet)));
+    const rows = c.ranked.map(a =>
+      '<tr' + (a.rank === 1 ? ' class="intel-winner"' : '') + '><td><b>' + numHtml(a.rank) + ') ' + nameHtml(a.name) + '</b>' +
+      (a.rank === 1 ? ' ★' : '') + '<small>' + bidiRichText(a.verdict) + '</small>' +
+      '<small>' + bidiRichText(a.source) + '</small></td>' +
+      '<td>' + money(a.channelMonthlyNet) + '<small><span class="nowrap">ما بعدها ' + money(a.postMonthlyNet) + '/شهر</span></small>' +
+      '<span class="cmp-track" aria-hidden="true"><span class="cmp-bar' + (a.horizonNet < 0 ? ' cmp-neg' : '') +
+      '" style="width:' + Math.max(2, Math.abs(a.horizonNet) / maxAbs * 100).toFixed(1) + '%"></span></span></td>' +
+      '<td>' + money(a.horizonNet) + '<small><span class="nowrap">فرق عن الحالي ' + signedHtml(a.deltaVsCurrent) + ' ج.م</span></small>' +
+      '<small><span class="nowrap">مكافئ شهري ' + money(a.monthlyEquivalentNet) + '</span> · ' +
+      '<span class="nowrap">وسيط شهر القناة ' + money(a.medianNet) + '</span></small></td>' +
+      '<td><span class="nowrap">' + arPctHtml(a.lossProbability) + '</span><small><span class="nowrap">نقد سالب ' + arPctHtml(a.cashNegativeProbability) + '</span></small></td>' +
+      '<td><span class="nowrap">عمولة ' + arPctHtml(a.commissionPercent) + '</span> ' +
+      '<span class="nowrap">لمدة ' + numHtml(a.durationDays) + ' يوم</span> ' +
+      '<span class="nowrap">ثم ' + arPctHtml(a.postCommissionPercent) + '</span>' +
+      '<small><span class="nowrap">طلب قناة ' + numHtml(a.channelDemandUnits) + ' وحدة/شهر</span> ' +
+      '<span class="nowrap">(' + signedPctHtml(a.demandChangePercent) + ')</span> · ' +
+      '<span class="nowrap">رسوم ثابتة ' + money(a.feeFixedPerSale) + '/بيعة</span></small>' +
+      '<small><span class="nowrap">إعداد ' + money(a.setupCost) + '</span> · ' +
+      '<span class="nowrap">شهري إضافي ' + money(a.extraMonthlyCost) + '</span> · ' +
+      '<span class="nowrap">تعادل طلبات القناة ' +
+      (a.breakEvenChannelUnits == null ? 'غير محسوب'
+        : numHtml(a.breakEvenChannelUnits) + ' وحدة/شهر') + '</span>' +
+      (a.breakEvenOverCapacity ? ' <span class="nowrap">فوق طاقتك</span>' : '') + '</small></td></tr>').join('');
+    box.innerHTML =
+      '<p class="note">' + bidiRichText(c.note) + ' قاعدتك الحالية: سعر <b>' + money(cb.sellPrice) +
+      '</b> وطلب متوقع ' + numHtml(cb.expectedDemand) + ' وحدة/شهر وربح وحدة ' + money(cb.profitUnit) +
+      ' ورسوم حالية ' + arPctHtml(cb.feePercent) + '، والأفق ' +
+      numHtml(c.horizonDays) + ' يومًا. الأعلى درجة: <b>' + nameHtml(c.bestByScore.name) + '</b> بصافي أفق ' +
+      money(c.bestByScore.horizonNet) + '، والأأمن نقدًا: <b>' + nameHtml(c.safest.name) +
+      '</b> باحتمال نقد سالب ' + arPctHtml(c.safest.cashNegativeProbability) +
+      '. كل قناة محاكاة ' + numHtml(c.trials) + ' احتمالًا في شهر عمولتها الأولى بنفس البذرة.</p>' +
+      '<div class="intel-table-wrap" role="region" aria-label="مقارنة قنوات بيع بعمولات زمنية باحتمالات" tabindex="0">' +
+      '<table class="intel-table cmp-table channel-table"><caption>قنوات بيع مرتبة بالدرجة المعلنة على أفق ' +
+      c.horizonDays + ' يومًا: صافي أثناء العمولة وبعدها واحتمالات وتعادل طلبات (ج.م)</caption>' +
+      '<thead><tr><th>القناة</th><th>صافي شهر القناة</th><th>صافي الأفق</th><th>احتمال خسارة</th><th>عمولة ومدة وتعادل</th></tr></thead>' +
+      '<tbody>' + rows + '</tbody></table></div>' +
+      '<form id="intelChannelForm" class="cmp-form"><h4>أضف قناتك الحقيقية (اختياري، تبقى على جهازك)</h4>' +
+      '<label><span class="cmp-label">الاسم</span><input name="channelName" placeholder="مثال: سوق إلكتروني" autocomplete="off"></label>' +
+      '<label><span class="cmp-label">النوع</span><select name="channelKind"><option>عمولة زمنية</option><option>قناة مباشرة</option><option>سوق إلكتروني</option><option>قناة</option></select></label>' +
+      '<label><span class="cmp-label">العمولة %</span><small>أثناء المدة</small><input name="channelCommission" type="number" inputmode="decimal" step="any" min="0" placeholder="10"></label>' +
+      '<label><span class="cmp-label">عمولة ما بعدها %</span><small>بعد انتهاء المدة</small><input name="channelPostCommission" type="number" inputmode="decimal" step="any" min="0" placeholder="10"></label>' +
+      '<label><span class="cmp-label">المدة (يوم)</span><input name="channelDays" type="number" inputmode="decimal" step="any" min="1" placeholder="30"></label>' +
+      '<label><span class="cmp-label">رسوم ثابتة/بيعة (ج.م)</span><input name="channelFeeFixed" type="number" inputmode="decimal" step="any" min="0"></label>' +
+      '<label><span class="cmp-label">تغير الطلب %</span><small>أثناء المدة</small><input name="channelDemand" type="number" inputmode="decimal" step="any" placeholder="15"></label>' +
+      '<label><span class="cmp-label">طلب ما بعدها %</span><small>تغيره بعد المدة</small><input name="channelPostDemand" type="number" inputmode="decimal" step="any" placeholder="10"></label>' +
+      '<label><span class="cmp-label">تكلفة إعداد (ج.م)</span><small>مرة واحدة</small><input name="channelSetup" type="number" inputmode="decimal" step="any" min="0"></label>' +
+      '<label><span class="cmp-label">شهري إضافي (ج.م)</span><input name="channelMonthly" type="number" inputmode="decimal" step="any" min="0"></label>' +
+      '<div class="actions"><button class="btn btn-primary btn-small" type="submit">قارن قناتي</button>' +
+      (c.custom ? '<button class="btn btn-ghost btn-small" id="intelChannelClear" type="button">ارجع للبدائل الافتراضية</button>' : '') +
+      '</div><p class="note" id="intelChannelStatus" role="status"></p></form>' +
+      '<p class="note"><b>معيار الترتيب:</b> ' + bidiRichText(c.criteria) + '</p>' +
+      '<p class="note"><b>الافتراضات:</b> ' + bidiRichText(c.assumptions) + '</p>' +
+      '<p class="note"><b>الحدود:</b> ' + bidiRichText(c.limits) + '</p>';
+    const form = $('#intelChannelForm');
+    if (form) form.addEventListener('submit', ev => {
+      ev.preventDefault();
+      const fd = new FormData(form);
+      const val = (k, fb) => { const v = fd.get(k); return v === '' || v == null ? fb : Number(v); };
+      const alt = { name: String(fd.get('channelName') || '').trim() || 'قناتي',
+        kind: String(fd.get('channelKind') || 'قناة'),
+        commissionPercent: val('channelCommission', cb.feePercent),
+        postCommissionPercent: val('channelPostCommission', val('channelCommission', cb.feePercent)),
+        durationDays: val('channelDays', 30), feeFixedPerSale: val('channelFeeFixed', cb.feeFixed),
+        demandChangePercent: val('channelDemand', 0),
+        postDemandChangePercent: val('channelPostDemand', val('channelDemand', 0)),
+        setupCost: val('channelSetup', 0), extraMonthlyCost: val('channelMonthly', 0) };
+      save(CHANNELS_KEY, [alt]);
+      renderTimedChannels(E, proj, plan);
+      const st = $('#intelChannelStatus');
+      if (st) st.textContent = 'اتقارنت قناتك «' + alt.name + '» بقناتك الحالية — محفوظة على جهازك فقط.';
+    });
+    const clear = $('#intelChannelClear');
+    if (clear) clear.addEventListener('click', () => { save(CHANNELS_KEY, []); renderTimedChannels(E, proj, plan); });
+  }
+
   function renderOnePager(E, proj, plan) {
     const box = $('#intelOnePager'); if (!box || !E.funderOnePager) return;
     lastOnePager = E.funderOnePager(proj, plan, { summary: lastSummary, weeklyEntries: weekly(),
       goalMonthlyNet: goalValue(), business: proj.business || proj.name || 'مشروعي' });
     const op = lastOnePager;
     if (!op.valid) {
-      box.innerHTML = '<div class="empty-state"><b>لا عرض بعد</b><p>' + esc(op.note) + '</p></div>';
+      box.innerHTML = '<div class="empty-state"><b>لا عرض بعد</b><p>' + bidiRichText(op.note) + '</p></div>';
       return;
     }
     const money = n => '<span class="nowrap">' + numHtml(n) + ' ج.م</span>';
@@ -1208,7 +1317,7 @@
       '<div class="actions onepager-actions">' +
       '<button class="btn btn-primary btn-small" id="onePagerPrintBtn" type="button">اطبع / احفظ PDF</button>' +
       '<button class="btn btn-ghost btn-small" id="onePagerCopyBtn" type="button">انسخ العرض نصًا</button></div>' +
-      '<p class="note">' + esc(op.note) + '</p>';
+      '<p class="note">' + bidiRichText(op.note) + '</p>';
     const printBtn = $('#onePagerPrintBtn');
     if (printBtn) printBtn.addEventListener('click', () => {
       document.body.classList.add('print-onepager');
@@ -1251,9 +1360,9 @@
       const exp = explainProbability(lastSummary, lastMeta);
       status.className = 'note ok';
       status.textContent = 'اكتمل التحليل: ' + fmt(adv.trials) + ' احتمال على جهازك.';
-      out.innerHTML = '<p class="intel-verdict">' + esc(exp.verdict) + '</p>' +
-        '<div class="intel-confidence" role="img" aria-label="ثقة النموذج ' + exp.confidence.score + ' من 100"><span>ثقة النموذج: <b>' + esc(exp.confidence.grade) + ' (' + exp.confidence.score + '/100)</b></span><span class="intel-meter"><i style="width:' + exp.confidence.score + '%"></i></span><small>' + esc(exp.confidence.reasons.join('؛ ')) + '</small></div>' +
-        '<ul class="intel-lines">' + exp.lines.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>';
+      out.innerHTML = '<p class="intel-verdict">' + bidiRichText(exp.verdict) + '</p>' +
+        '<div class="intel-confidence" role="img" aria-label="ثقة النموذج ' + exp.confidence.score + ' من 100"><span>ثقة النموذج: <b>' + esc(exp.confidence.grade) + ' (' + exp.confidence.score + '/100)</b></span><span class="intel-meter"><i style="width:' + exp.confidence.score + '%"></i></span><small>' + bidiRichText(exp.confidence.reasons.join('؛ ')) + '</small></div>' +
+        '<ul class="intel-lines">' + exp.lines.map(x => '<li>' + bidiRichText(x) + '</li>').join('') + '</ul>';
       // حساسية ماذا-لو: صافي متوقع عند ±10% لكل عامل
       const base = E.expectedMonthlyNet(p, plan);
       const variants = [
@@ -1266,11 +1375,11 @@
       if (tor) {
         const max = Math.max(1, ...lastTornado.rows.map(r => r.swing));
         const swingChart = root.PlatformCore && root.PlatformCore.chartBarsSvg
-          ? '<figure class="chart-card">' + root.PlatformCore.chartBarsSvg(lastTornado.rows.map(r => ({ label: r.label, value: Math.round(r.swing), color: '#22d3ee' })), { title: 'مدى تأرجح الصافي عند ±10%', unit: 'ج.م', legend: [{ label: 'مدى التأرجح', color: '#22d3ee' }] }) + '</figure>'
+          ? '<figure class="chart-card">' + root.PlatformCore.chartBarsSvg(lastTornado.rows.map(r => ({ label: r.label, value: Math.round(r.swing), color: '#22d3ee' })), { title: 'مدى تأرجح الصافي عند ±١٠٪', unit: 'ج.م', legend: [{ label: 'مدى التأرجح', color: '#22d3ee' }] }) + '</figure>'
           : '';
-        tor.innerHTML = '<p class="note">' + esc(lastTornado.note) + '</p>' + swingChart + lastTornado.rows.map(r =>
+        tor.innerHTML = '<p class="note">' + bidiRichText(lastTornado.note) + '</p>' + swingChart + lastTornado.rows.map(r =>
           '<div class="tornado-row"><span>' + esc(r.label) + '</span><span class="tornado-bar" aria-hidden="true"><i style="width:' + Math.round(r.swing / max * 100) + '%"></i></span><b>' + signedHtml(Math.min(r.lowDelta, r.highDelta)) + ' … ' + signedHtml(Math.max(r.lowDelta, r.highDelta)) + ' ج.م</b></div>').join('') +
-          '<p class="note">الأثر على الصافي الشهري المتوقع عند تغيير العامل ±10% وحده، بقية العوامل ثابتة.</p>' +
+          '<p class="note">الأثر على الصافي الشهري المتوقع عند تغيير العامل ±١٠٪ وحده، بقية العوامل ثابتة.</p>' +
           '<div class="intel-whatif"><h4>جرّب بنفسك — منزلقات ماذا لو</h4>' +
           [['price','السعر %'],['demand','الطلب %'],['cost','التكلفة %']].map(([id,label]) =>
             '<label class="intel-slider">' + label + ' <output id="intelWiOut-' + id + '">0%</output>' +
@@ -1278,7 +1387,7 @@
           '<p class="note" id="intelWiResult" aria-live="polite"></p></div>';
         const wiUpdate = () => {
           const v = id => num(($('#intelWi-' + id) || {}).value);
-          ['price','demand','cost'].forEach(id => { const o = $('#intelWiOut-' + id); if (o) o.textContent = (v(id) > 0 ? '+' : '') + v(id) + '%'; });
+          ['price','demand','cost'].forEach(id => { const o = $('#intelWiOut-' + id); if (o) o.textContent = toArDigits((v(id) > 0 ? '+' : '') + v(id)) + '%'; });
           const p2 = Object.assign({}, p, { monthlyDemand: num(p.monthlyDemand) * (1 + v('demand') / 100),
             productCost: num(p.productCost) * (1 + v('cost') / 100) });
           const plan2 = Object.assign({}, plan, { priceFactor: (plan.priceFactor || 1) * (1 + v('price') / 100) });
@@ -1286,8 +1395,8 @@
           const box = $('#intelWiResult');
           if (box) box.innerHTML = 'الصافي الشهري التقديري: <b>' + fmt(est.netEstimate) + ' ج.م</b> (' +
             signedHtml(est.delta) + ' عن الأساس)' +
-            (est.lossEstimatePercent != null ? ' · احتمال خسارة تقديري ' + est.lossEstimatePercent + '%' : '') +
-            '<br><small>' + esc(est.note) + '</small>';
+            (est.lossEstimatePercent != null ? ' · احتمال خسارة تقديري ' + arPctHtml(est.lossEstimatePercent) : '') +
+            '<br><small>' + bidiRichText(est.note) + '</small>';
         };
         ['price','demand','cost'].forEach(id => { const el = $('#intelWi-' + id); if (el) el.addEventListener('input', wiUpdate); });
         wiUpdate();
@@ -1302,6 +1411,7 @@
       renderExpansion(E, p, plan);
       renderProactiveAlerts(E, p, plan);
       renderTimedOffers(E, p, plan);
+      renderTimedChannels(E, p, plan);
       renderOnePager(E, p, plan);
       renderGuard(); const alerts = renderAlerts(); renderScenarios(); renderPlan(alerts); renderGoal();
       const saveBtn = $('#intelSaveScenBtn'); if (saveBtn) saveBtn.disabled = false;
@@ -1329,7 +1439,7 @@
     if (memoBtn) memoBtn.addEventListener('click', () => {
       const p = project();
       const memo = decisionMemo({ business: p.business || p.name || 'مشروعي', summary: lastSummary, meta: lastMeta,
-        tornado: lastTornado, grid: lastGrid, stress: lastStress, waterfall: lastWaterfall, planActual: lastPlanActual, templates: lastTemplates, chain: lastChain, compare: lastCompare, staffing: lastStaffing, expansion: lastExpansion, proactive: lastProactive, offers: lastOffers, onePager: lastOnePager, current: { price: num(p.sellPrice || p.price) || null, marketing: num(p.marketingBudget || p.marketing) || null, fixedMonthly: num(p.fixedMonthly) || null },
+        tornado: lastTornado, grid: lastGrid, stress: lastStress, waterfall: lastWaterfall, planActual: lastPlanActual, templates: lastTemplates, chain: lastChain, compare: lastCompare, staffing: lastStaffing, expansion: lastExpansion, proactive: lastProactive, offers: lastOffers, channels: lastChannels, onePager: lastOnePager, current: { price: num(p.sellPrice || p.price) || null, marketing: num(p.marketingBudget || p.marketing) || null, fixedMonthly: num(p.fixedMonthly) || null },
         guard: inputGuard(p), alerts: JSON.parse(($('#intelPlan') || {}).dataset?.alerts || '[]') });
       const blob = new Blob([memo], { type: 'text/markdown;charset=utf-8' });
       const a = document.createElement('a');
@@ -1340,7 +1450,7 @@
     const copyBtn = $('#intelMemoCopyBtn');
     if (copyBtn) copyBtn.addEventListener('click', async () => {
       const p = project();
-      const memo = decisionMemo({ business: p.business || p.name || 'مشروعي', summary: lastSummary, meta: lastMeta, tornado: lastTornado, grid: lastGrid, stress: lastStress, waterfall: lastWaterfall, planActual: lastPlanActual, templates: lastTemplates, chain: lastChain, compare: lastCompare, staffing: lastStaffing, expansion: lastExpansion, proactive: lastProactive, offers: lastOffers, onePager: lastOnePager,
+      const memo = decisionMemo({ business: p.business || p.name || 'مشروعي', summary: lastSummary, meta: lastMeta, tornado: lastTornado, grid: lastGrid, stress: lastStress, waterfall: lastWaterfall, planActual: lastPlanActual, templates: lastTemplates, chain: lastChain, compare: lastCompare, staffing: lastStaffing, expansion: lastExpansion, proactive: lastProactive, offers: lastOffers, channels: lastChannels, onePager: lastOnePager,
         current: { price: num(p.sellPrice || p.price) || null, marketing: num(p.marketingBudget || p.marketing) || null, fixedMonthly: num(p.fixedMonthly) || null }, alerts: [] });
       try { await navigator.clipboard.writeText(memo); $('#intelStatus').textContent = 'اتنسخت مذكرة القرار — الصقها في واتساب أو مستند.'; }
       catch (_) { $('#intelStatus').textContent = 'النسخ غير متاح هنا — استخدم زر تنزيل المذكرة.'; }

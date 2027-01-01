@@ -2688,7 +2688,170 @@
       note: 'مقارنة أسعار/عروض زمنية على أفق واحد: صافي أثناء العرض وبعده واحتمالات وتعادل طلبات، لا بنسبة الخصم وحدها.' };
   }
 
-  const api = { SIM_LEVELS, levelById, createStreamingStats, planBounds, currentPlan, derivePlan, planToFields, simContext, createSimJob, runSimulation, lhsPlans, seedPlans, mutatePlans, createSearchJob, runSearch, planScore, morrisSensitivity, paretoFront, expectedMonthlyNet, SHOCK_ASSUMPTIONS, SHOCK_CATALOG, normalizeProjectModel, pipeline, explainDecision, valueOfInformation, comparePlansDetailed, calibrateFromWeekly, tailCopulaComparison, minimaxRegret, realOptions, sobolIndices, advancedProbability, decisionGrid, stressScenarios, contributionWaterfall, planVsActual, sectorTemplates, funderOnePager, decisionChain, supplierChannelCompare, staffingCapacity, expansionCompare, proactiveAlerts, timedOfferCompare, ALERT_THRESHOLDS, createUniformSampler, CAUSE_DEFS, REGRET_SCENARIOS };
+  // ===== قطاع v63: مقارنة قنوات بيع بعمولات زمنية باحتمالات =====
+  // قناتك الحالية مقابل قنوات افتراضية معلنة مشتقة من رسومك وطلبك فقط
+  // (عمولة ترويجية ترتفع بعد مدة، قناة مباشرة أرخص وطلب أقل، سوق بعمولة
+  // أعلى وطلب إضافي) أو قناتك الحقيقية (عمولة أثناء/بعد، رسوم ثابتة، مدة،
+  // تغير طلب، تكلفة إعداد وشهري إضافي) وتبقى على جهازك. أفق واحد معلن:
+  // صافي أثناء العمولة الترويجية وبعدها وتكلفة الإعداد، احتمال خسارة ونقد
+  // سالب في شهر القناة بنفس البذرة، وتعادل طلبات القناة. لا أرقام سوق
+  // مختلقة ولا توصية تعاقد ملزمة.
+  function timedChannelCompare(project, planInput, opts) {
+    const o = opts || {};
+    const base = Core.normalizeProject(project);
+    const plan = planInput || currentPlan(base);
+    const d = derivePlan(base, plan);
+    const finite = (v, fb) => Number.isFinite(Number(v)) && v !== '' && v != null ? Number(v) : fb;
+    if (!(d.sellPrice > 0) || !(d.expectedDemand > 0) || d.profitUnit == null) {
+      return { valid: false, alternatives: [], ranked: [],
+        note: 'لا مقارنة قنوات بعد: تحتاج سعر بيع وطلبًا شهريًا وربح وحدة قابلًا للحساب من نموذج مشروعك أولًا.' };
+    }
+    const horizonDays = clamp(Math.round(finite(o.horizonDays, 90)), 30, 180);
+    const grossMonthly = Math.max(0, d.expectedDemand * Math.max(0, d.profitUnit));
+    const defaults = [
+      { id: 'current', name: 'قناتك الحالية', kind: 'حالي',
+        commissionPercent: base.feePercent, postCommissionPercent: base.feePercent,
+        feeFixedPerSale: base.feeFixed, durationDays: 0, demandChangePercent: 0,
+        postDemandChangePercent: 0, setupCost: 0, extraMonthlyCost: 0,
+        source: 'رسومك وطلبك كما أدخلتهما على كامل الأفق' },
+      { id: 'channel-promo', name: 'قناة بعمولة ترويجية ترتفع (افتراضي معلن)', kind: 'عمولة زمنية',
+        commissionPercent: r2(base.feePercent + 2),
+        postCommissionPercent: r2(base.feePercent + 8),
+        feeFixedPerSale: base.feeFixed, durationDays: 30, demandChangePercent: 15,
+        postDemandChangePercent: 10, setupCost: r2(grossMonthly * 0.05),
+        extraMonthlyCost: 0,
+        source: 'حساسية افتراضية من مدخلاتك: عمولة رسومك +2 نقطة لمدة 30 يومًا ثم +8 نقاط، طلب +15% أثناءها و+10% بعدها، وتكلفة إعداد 5% من ربحك الشهري الإجمالي — ليست شروط قناة حقيقية' },
+      { id: 'channel-direct', name: 'قناة مباشرة أرخص وطلب أقل (افتراضي معلن)', kind: 'قناة مباشرة',
+        commissionPercent: Math.max(0, r2(base.feePercent - 1.5)),
+        postCommissionPercent: Math.max(0, r2(base.feePercent - 1.5)),
+        feeFixedPerSale: base.feeFixed, durationDays: horizonDays, demandChangePercent: -10,
+        postDemandChangePercent: -10, setupCost: r2(grossMonthly * 0.02),
+        extraMonthlyCost: 0,
+        source: 'حساسية افتراضية من مدخلاتك: عمولة رسومك −1.5 نقطة على كامل الأفق، طلب −10%، وتكلفة إعداد 2% من ربحك الشهري الإجمالي — ليست شروط قناة حقيقية' },
+      { id: 'channel-marketplace', name: 'سوق بعمولة أعلى وطلب إضافي (افتراضي معلن)', kind: 'سوق إلكتروني',
+        commissionPercent: r2(base.feePercent + 8),
+        postCommissionPercent: r2(base.feePercent + 8),
+        feeFixedPerSale: r2(base.feeFixed + d.sellPrice * 0.01), durationDays: horizonDays,
+        demandChangePercent: 25, postDemandChangePercent: 25,
+        setupCost: r2(grossMonthly * 0.08), extraMonthlyCost: r2(grossMonthly * 0.03),
+        source: 'حساسية افتراضية من مدخلاتك: عمولة رسومك +8 نقاط ورسوم ثابتة إضافية 1% من سعرك للبيعة على كامل الأفق، طلب +25%، تكلفة إعداد 8% وشهري إضافي 3% من ربحك الشهري الإجمالي — ليست شروط قناة حقيقية' },
+    ];
+    const custom = (Array.isArray(o.alternatives) ? o.alternatives : [])
+      .filter(a => a && typeof a === 'object').slice(0, 6)
+      .map((a, i) => ({ id: String(a.id || ('custom-channel-' + (i + 1))).slice(0, 40),
+        name: String(a.name || ('قناتك ' + (i + 1))).slice(0, 80),
+        kind: ['عمولة زمنية', 'قناة مباشرة', 'سوق إلكتروني', 'قناة'].includes(a.kind) ? a.kind : 'قناة',
+        commissionPercent: clamp(finite(a.commissionPercent, base.feePercent), 0, 95),
+        postCommissionPercent: clamp(finite(a.postCommissionPercent,
+          finite(a.commissionPercent, base.feePercent)), 0, 95),
+        feeFixedPerSale: clamp(finite(a.feeFixedPerSale, base.feeFixed), 0, 1e12),
+        durationDays: clamp(Math.round(finite(a.durationDays, 30)), 1, horizonDays),
+        demandChangePercent: clamp(finite(a.demandChangePercent, 0), -90, 500),
+        postDemandChangePercent: clamp(finite(a.postDemandChangePercent,
+          finite(a.demandChangePercent, 0)), -90, 500),
+        setupCost: clamp(finite(a.setupCost, 0), 0, 1e12),
+        extraMonthlyCost: clamp(finite(a.extraMonthlyCost, 0), 0, 1e12),
+        source: 'قناة أدخلتها أنت على جهازك' }));
+    const defs = custom.length ? [defaults[0], ...custom] : defaults;
+    const trials = clamp(Math.round(finite(o.trials, 8000) / 2) * 2, 100, 50000);
+    const seed = Math.round(finite(o.seed, 63063));
+    const baseNet = expectedMonthlyNet(base, plan);
+    const horizonMonths = horizonDays / 30;
+    const baseHorizonNet = r2(baseNet * horizonMonths);
+    const alternatives = defs.map(def => {
+      const commissionPercent = clamp(finite(def.commissionPercent, base.feePercent), 0, 95);
+      const postCommissionPercent = clamp(finite(def.postCommissionPercent, commissionPercent), 0, 95);
+      const feeFixedPerSale = clamp(finite(def.feeFixedPerSale, base.feeFixed), 0, 1e12);
+      const durationDays = clamp(Math.round(finite(def.durationDays, 0)), 0, horizonDays);
+      const postDays = horizonDays - durationDays;
+      const demandChangePercent = clamp(finite(def.demandChangePercent, 0), -90, 500);
+      const postDemandChangePercent = clamp(finite(def.postDemandChangePercent, 0), -90, 500);
+      const setupCost = clamp(finite(def.setupCost, 0), 0, 1e12);
+      const extraMonthlyCost = clamp(finite(def.extraMonthlyCost, 0), 0, 1e12);
+      const channelProject = { ...base, feePercent: commissionPercent,
+        feeFixed: feeFixedPerSale,
+        monthlyDemand: Math.max(0, base.monthlyDemand * (1 + demandChangePercent / 100)),
+        fixedMonthly: base.fixedMonthly + extraMonthlyCost };
+      const dChannel = derivePlan(channelProject, plan);
+      const channelMonthlyNet = durationDays > 0
+        ? expectedMonthlyNet(channelProject, plan) : baseNet;
+      const postProject = { ...base, feePercent: postCommissionPercent,
+        feeFixed: feeFixedPerSale,
+        monthlyDemand: Math.max(0, base.monthlyDemand * (1 + postDemandChangePercent / 100)),
+        fixedMonthly: base.fixedMonthly + extraMonthlyCost };
+      const postMonthlyNet = durationDays > 0
+        ? expectedMonthlyNet(postProject, plan) : baseNet;
+      const horizonNet = r2(channelMonthlyNet * durationDays / 30 +
+        postMonthlyNet * postDays / 30 - setupCost);
+      const deltaVsCurrent = r2(horizonNet - baseHorizonNet);
+      const monthlyEquivalentNet = r2(horizonNet / horizonMonths);
+      // تعادل طلبات شهر القناة: مبيعات تعيد صافي شهر القناة لصافيك الحالي
+      const holdingChannel = dChannel.stockTarget * base.productCost *
+        base.holdingRatePercent / 100 / 12;
+      const breakEvenChannelUnits = durationDays === 0 ? null
+        : dChannel.profitUnit > 0
+          ? Math.ceil((baseNet + dChannel.marketingBudget + base.fixedMonthly +
+              extraMonthlyCost + holdingChannel) / dChannel.profitUnit)
+          : null;
+      const summary = runSimulation(durationDays > 0 ? channelProject : base,
+        plan, { trials, seed, light: true });
+      const cashPenalty = (summary.cashNegativeProbability / 100) *
+        Math.max(1000, Math.max(0, base.capital) * 0.05);
+      const score = r2(monthlyEquivalentNet - cashPenalty);
+      return { id: def.id, name: def.name, kind: def.kind, source: def.source,
+        commissionPercent: r2(commissionPercent),
+        postCommissionPercent: r2(postCommissionPercent),
+        feeFixedPerSale: r2(feeFixedPerSale), durationDays, postDays,
+        demandChangePercent: r2(demandChangePercent),
+        postDemandChangePercent: r2(postDemandChangePercent),
+        channelDemandUnits: r2(dChannel.expectedDemand),
+        channelProfitUnit: dChannel.profitUnit,
+        setupCost: r2(setupCost), extraMonthlyCost: r2(extraMonthlyCost),
+        channelMonthlyNet, postMonthlyNet, horizonNet, deltaVsCurrent,
+        monthlyEquivalentNet, breakEvenChannelUnits,
+        breakEvenGrowthPercent: breakEvenChannelUnits == null ? null
+          : r2((breakEvenChannelUnits / d.expectedDemand - 1) * 100),
+        breakEvenOverCapacity: breakEvenChannelUnits != null && base.capacity > 0 &&
+          breakEvenChannelUnits > base.capacity,
+        medianNet: summary.netP50, worst5Net: summary.netP5,
+        lossProbability: summary.lossProbability,
+        cashNegativeProbability: summary.cashNegativeProbability,
+        score: Number.isFinite(score) ? score : null,
+        verdict: def.id === 'current'
+          ? 'بلا قناة جديدة: رسومك وصافيك واحتمالاتك كما في تحليلك الحالي على كامل الأفق.'
+          : dChannel.profitUnit == null || dChannel.profitUnit <= 0
+            ? 'ربح وحدة القناة غير موجب عند هذه العمولة — كل بيعة إضافية تخسر، فلا طلب يعوّضها.'
+            : deltaVsCurrent > 0
+              ? 'تكسب على أفق ' + horizonDays + ' يومًا داخل افتراضات العمولة والطلب المعلنة — قس طلبها الفعلي ومرتجعاتها قبل نقل حجمك كله إليها.'
+              : 'لا تعوّض على أفق ' + horizonDays + ' يومًا: طلب القناة الإضافي لا يغطي عمولتها ورسومها وتكلفة إعدادها داخل افتراضاتك.' };
+    });
+    const ranked = [...alternatives].sort((a, b) =>
+      (b.score == null ? -Infinity : b.score) - (a.score == null ? -Infinity : a.score));
+    ranked.forEach((a, i) => { a.rank = i + 1; });
+    const bestHorizon = [...alternatives].sort((a, b) => b.horizonNet - a.horizonNet)[0];
+    const safest = [...alternatives].sort((a, b) =>
+      a.cashNegativeProbability - b.cashNegativeProbability ||
+      a.lossProbability - b.lossProbability)[0];
+    return { valid: true, trials, seed, horizonDays, baseNet, baseHorizonNet,
+      alternatives, ranked, bestByScore: ranked[0] || null, bestHorizon, safest,
+      custom: custom.length > 0,
+      currentBase: { sellPrice: d.sellPrice, expectedDemand: r2(d.expectedDemand),
+        profitUnit: d.profitUnit, feePercent: r2(base.feePercent),
+        feeFixed: r2(base.feeFixed), capital: r2(base.capital),
+        capacity: r2(base.capacity) },
+      criteria: 'الترتيب بدرجة معلنة: الصافي الشهري المكافئ على أفق ' + horizonDays +
+        ' يومًا (أثناء العمولة الترويجية وبعدها وبعد تكلفة الإعداد) ناقص عقوبة احتمال النقد السالب في شهر القناة.',
+      assumptions: 'كل قناة تُحاكى في شهر عمولتها الأولى بنفس البذرة وعدد الاحتمالات (' + trials +
+        ')، وعمولتها ورسومها الثابتة وتغير طلبها كما هو معلن في البديل، وبعد مدتها عمولة وطلب ما بعدها ' +
+        'حتى نهاية أفق ' + horizonDays + ' يومًا، وتكلفة الإعداد تُخصم مرة من الأفق والشهري الإضافي ثابت، ' +
+        'وبقية مدخلاتك ثابتة وسقف طاقتك كما هو. البدائل الافتراضية حساسية مشتقة من أرقامك لا شروط قنوات حقيقية.',
+      limits: 'ترتيب إرشادي داخل افتراضاتك لا توصية تعاقد أو نقل مبيعات ملزمة؛ تحقق من العمولة الفعلية ورسوم الشحن ' +
+        'والمرتجعات ومواعيد التحصيل وشروط الإنهاء عند القناة فعليًا، وقس طلبها بطلبات حقيقية قبل الالتزام.',
+      note: 'مقارنة قنوات بيع بعمولات زمنية على أفق واحد: صافي أثناء العمولة وبعدها واحتمالات وتعادل طلبات، لا بنسبة العمولة وحدها.' };
+  }
+
+
+  const api = { SIM_LEVELS, levelById, createStreamingStats, planBounds, currentPlan, derivePlan, planToFields, simContext, createSimJob, runSimulation, lhsPlans, seedPlans, mutatePlans, createSearchJob, runSearch, planScore, morrisSensitivity, paretoFront, expectedMonthlyNet, SHOCK_ASSUMPTIONS, SHOCK_CATALOG, normalizeProjectModel, pipeline, explainDecision, valueOfInformation, comparePlansDetailed, calibrateFromWeekly, tailCopulaComparison, minimaxRegret, realOptions, sobolIndices, advancedProbability, decisionGrid, stressScenarios, contributionWaterfall, planVsActual, sectorTemplates, funderOnePager, decisionChain, supplierChannelCompare, staffingCapacity, expansionCompare, proactiveAlerts, timedOfferCompare, timedChannelCompare, ALERT_THRESHOLDS, createUniformSampler, CAUSE_DEFS, REGRET_SCENARIOS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.SimEngine = api;
 })(typeof window !== 'undefined' ? window : globalThis);
