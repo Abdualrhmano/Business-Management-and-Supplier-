@@ -13,7 +13,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <script>try{var __t=localStorage.getItem('platform-theme');if(__t==='light'||__t==='dark')document.documentElement.dataset.theme=__t;var __a=JSON.parse(localStorage.getItem('tawwar-access-v1')||'null');if(__a){var __h=document.documentElement;if([90,100,112,125,150].indexOf(__a.font)>=0)__h.dataset.a11yFont=String(__a.font);__h.dataset.a11yContrast=__a.contrast?'high':'normal';__h.dataset.a11yMotion=__a.motion?'reduced':'full';__h.dataset.a11yEasy=__a.easy?'on':'off';__h.dataset.a11yTouch=__a.touch?'large':'normal';}}catch(e){}</script>
-<link rel="stylesheet" href="platform.css?v=v57">
+<link rel="stylesheet" href="platform.css?v=v58">
 </head>
 <body>
 <a class="skip-link" href="#mainContent" data-skip-main>تخطَّ إلى المحتوى الرئيسي</a>
@@ -43,7 +43,7 @@
       <button class="a11y-header-btn" id="a11yBtn" type="button" aria-haspopup="dialog" aria-label="سهولة الاستخدام" title="إعدادات سهولة الاستخدام: حجم الخط والتباين والوضع السهل"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ic-access"></use></svg><span class="a11y-btn-text">سهولة الاستخدام</span></button>
       <button class="icon-btn" id="helpBtn" type="button" aria-label="مساعدة وجولة تعريفية قصيرة" title="مساعدة وجولة تعريفية"><span aria-hidden="true" style="font-weight:900;font-size:1.05rem">؟</span></button>
       <button class="icon-btn" id="themeToggleBtn" type="button" aria-label="تبديل الوضع الفاتح والداكن" title="الوضع الفاتح/الداكن (Alt+T)"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ic-sun"></use></svg><span class="sr-only" id="themeToggleLabel">فاتح</span></button>
-      <span class="version-stamp" title="إصدار المنصة الحالي — لو شفت رقمًا أقدم حدّث الصفحة">v57</span>
+      <span class="version-stamp" title="إصدار المنصة الحالي — لو شفت رقمًا أقدم حدّث الصفحة">v58</span>
       <span class="save-state" id="saveState" role="status" aria-live="polite" hidden>تم الحفظ</span>
     </div>
     <a class="btn btn-primary btn-header" href="#/pricing">ابدأ الحساب</a>
@@ -867,7 +867,7 @@
       <div class="section-head"><span class="section-ic" aria-hidden="true"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ic-spark"></use></svg></span>
         <div><h2 id="intelligenceTitle">ذكاء القرار — من الاحتمالات إلى التنفيذ</h2>
         <p class="sub">شرح بسيط لنتيجة المحاكاة ودرجة ثقتها، حساسية «ماذا لو»، خطة عمل مولّدة من أرقامك، سيناريوهات محفوظة للمقارنة، تنبيهات مخاطرة من سجلك الأسبوعي، ومذكرة قرار تنزّلها أو تنسخها. كل الحساب على جهازك.</p></div>
-        <span class="badge badge-gold">محسّن v57</span></div>
+        <span class="badge badge-gold">محسّن v58</span></div>
       <div class="actions intel-actions">
         <button class="btn btn-primary btn-lg" id="intelRunBtn" type="button">حلّل قراري الآن</button>
         <label class="intel-scen-label">اسم السيناريو<input id="intelScenName" placeholder="مثال: السعر الحالي" autocomplete="off"></label>
@@ -890,27 +890,31 @@
           <div id="intelTornado" aria-live="polite"><div class="empty-state"><b>لا حساسية بعد</b><p>بعد التحليل سنرتّب العوامل التي تحرّك صافيك أكثر: السعر، صرف التسويق، تغطية المخزون.</p></div></div>
         </article>
         <article class="panel result-panel intel-grid-panel" aria-labelledby="intelGridTitle">
-          <div class="result-head"><h3 id="intelGridTitle">خريطة القرار وسيناريوهات الضغط</h3><span class="badge badge-soft">جديد v57</span></div>
+          <div class="result-head"><h3 id="intelGridTitle">خريطة القرار وسيناريوهات الضغط</h3><span class="badge badge-soft">جديد v58</span></div>
           <div id="intelDecisionGrid" aria-live="polite"><div class="empty-state"><b>لا خريطة بعد</b><p>بعد التحليل سنعرض صافيك المتوقع عند كل تركيبة سعر وطلب، وسيناريوهات صعب/أساس/جيد مركبة.</p></div></div>
         </article>
         <article class="panel result-panel intel-waterfall-panel" aria-labelledby="intelWaterfallTitle">
-          <div class="result-head"><h3 id="intelWaterfallTitle">شلال المساهمات — من الإيراد إلى الصافي</h3><span class="badge badge-soft">جديد v57</span></div>
+          <div class="result-head"><h3 id="intelWaterfallTitle">شلال المساهمات — من الإيراد إلى الصافي</h3><span class="badge badge-soft">جديد v58</span></div>
           <div id="intelWaterfall" aria-live="polite"><div class="empty-state"><b>لا شلال بعد</b><p>بعد التحليل سنفكك صافيك الشهري المتوقع خطوة خطوة: إيراد، مرتجعات، رسوم، تكلفة، تسويق، ثابت — حتى الصافي.</p></div></div>
         </article>
         <article class="panel result-panel intel-planactual-panel" aria-labelledby="intelPlanActualTitle">
-          <div class="result-head"><h3 id="intelPlanActualTitle">خطة مقابل فعلي ونقطة ضيق النقد</h3><span class="badge badge-soft">جديد v57</span></div>
+          <div class="result-head"><h3 id="intelPlanActualTitle">خطة مقابل فعلي ونقطة ضيق النقد</h3><span class="badge badge-soft">جديد v58</span></div>
           <div id="intelPlanActual" aria-live="polite"><div class="empty-state"><b>لا مقارنة بعد</b><p>بعد التحليل سنقارن أسابيعك الفعلية المسجلة بالخطة (نسبة تحقق وانحراف)، ونعلّم أضعف شهر نقدًا والاحتياطي اللازم. بلا أسابيع مسجلة لن نختلق فعليًا.</p></div></div>
         </article>
         <article class="panel result-panel intel-templates-panel" aria-labelledby="intelTemplatesTitle">
-          <div class="result-head"><h3 id="intelTemplatesTitle">قوالب قرار قطاعية</h3><span class="badge badge-soft">جديد v57</span></div>
+          <div class="result-head"><h3 id="intelTemplatesTitle">قوالب قرار قطاعية</h3><span class="badge badge-soft">جديد v58</span></div>
           <div id="intelTemplates" aria-live="polite"><div class="empty-state"><b>لا قوالب بعد</b><p>بعد التحليل سنحسب من مدخلاتك: متى تطلب مخزونًا وكم، وسعر ذروة الموسم وركوده، ودرجة خصم كمية آمنة وزيادة الطلب اللازمة لتعويضها — بافتراضات وحدود معلنة.</p></div></div>
         </article>
         <article class="panel result-panel intel-chain-panel" aria-labelledby="intelChainTitle">
-          <div class="result-head"><h3 id="intelChainTitle">سلاسل قرار مركبة — خطة تنفيذ ومراقبة انحراف</h3><span class="badge badge-soft">جديد v57</span></div>
+          <div class="result-head"><h3 id="intelChainTitle">سلاسل قرار مركبة — خطة تنفيذ ومراقبة انحراف</h3><span class="badge badge-soft">جديد v58</span></div>
           <div id="intelChain" aria-live="polite"><div class="empty-state"><b>لا سلسلة بعد</b><p>بعد التحليل سنربط إعادة طلب المخزون بالنقد والتسعير الموسمي وخصم الكمية وبوابة الضغط والمراجعة الأسبوعية في خطوات مرتبة: شرط بدء، أثر متوقع، مؤشر مراقبة وعتبة انحراف وإجراء عند تجاوزها — بموافقتك خطوة خطوة، بلا تنفيذ تلقائي.</p></div></div>
         </article>
+        <article class="panel result-panel intel-compare-panel" aria-labelledby="intelCompareTitle">
+          <div class="result-head"><h3 id="intelCompareTitle">مقارنة موردين/قنوات باحتمالات</h3><span class="badge badge-soft">جديد v58</span></div>
+          <div id="intelCompare" aria-live="polite"><div class="empty-state"><b>لا مقارنة بعد</b><p>بعد التحليل سنقارن وضعك الحالي ببدائل موردين وقنوات افتراضية معلنة من مدخلاتك — أو بديلك الحقيقي إن أدخلته — بصافي متوقع واحتمال خسارة ونقد سالب لكل بديل، وترتيب بمعيار معلن لا بسعر الشراء وحده.</p></div></div>
+        </article>
         <article class="panel result-panel intel-onepager-panel" aria-labelledby="intelOnePagerTitle">
-          <div class="result-head"><h3 id="intelOnePagerTitle">عرض ممول — صفحة واحدة</h3><span class="badge badge-soft">جديد v57</span></div>
+          <div class="result-head"><h3 id="intelOnePagerTitle">عرض ممول — صفحة واحدة</h3><span class="badge badge-soft">جديد v58</span></div>
           <div id="intelOnePager" aria-live="polite"><div class="empty-state"><b>لا عرض بعد</b><p>بعد التحليل سنجمع صافيك واحتمالاتك ونقطة ضيق النقد والاحتياطي وأكبر استنزاف والمخاطر المعلنة في صفحة واحدة نظيفة قابلة للطباعة والنسخ — بلا أرقام جديدة عن التحليل، وبلا وعد عائد.</p></div></div>
         </article>
         <article class="panel result-panel intel-goal-panel" aria-labelledby="intelGoalTitle">
@@ -1000,7 +1004,7 @@
       </div>
       <form id="modelForm" class="model-grid">
         <fieldset class="panel model-card model-profiles">
-          <legend><label class="model-choice"><input type="radio" name="modelProvider" value="profile"> <strong>ملفات ربط أي نموذج (مصلّح v57)</strong></label></legend>
+          <legend><label class="model-choice"><input type="radio" name="modelProvider" value="profile"> <strong>ملفات ربط أي نموذج (مصلّح v58)</strong></label></legend>
           <p class="note" data-active-model>النموذج النشط: OpenRouter (الافتراضي)</p>
           <p class="note">اختر مزودًا جاهزًا بضغطة فيتعبّى عنوانه الرسمي، أو «مزود مخصص» لأي خادم متوافق مع OpenAI. الصق مفتاحك بنفسك هنا فقط — لا ترسله في أي شات. الملف المفعّل يُستخدم فعليًا في الأدوات السبع وصياغة التقرير وأداة المحل.</p>
           <div class="ai-preset-row" id="aiPresetRow" role="group" aria-label="مزودون جاهزون"></div>
@@ -1148,7 +1152,7 @@
   <div class="footer-inner">
     <div class="footer-brand">
       <a class="brand" href="#/"><span class="logo" aria-hidden="true"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ic-spark"></use></svg></span><span class="brand-text"><strong>قراري <span dir="ltr">Qarari</span></strong><small>قرّر بالأرقام لا بالإحساس</small></span></a>
-      <p class="note"><span class="version-stamp">إصدار v57</span> <span class="footer-sep" aria-hidden="true">·</span> <span>الأرقام تقديرية على مدخلاتك، والمخرجات مساعدة عملية ليست نصيحة قانونية أو ضريبية أو استثمارية.</span></p>
+      <p class="note"><span class="version-stamp">إصدار v58</span> <span class="footer-sep" aria-hidden="true">·</span> <span>الأرقام تقديرية على مدخلاتك، والمخرجات مساعدة عملية ليست نصيحة قانونية أو ضريبية أو استثمارية.</span></p>
     </div>
     <nav class="footer-nav" aria-label="روابط المنصة">
       <h3>المنصة</h3>
@@ -1261,10 +1265,10 @@
 <div class="sr-only" id="a11yLive" role="status" aria-live="polite"></div>
 <div class="sr-only" id="a11yAlert" role="alert"></div>
 
-<script defer src="ai-config.js?v=v57"></script>
-<script defer src="platform-core.js?v=v57"></script>
-<script defer src="platform.js?v=v57"></script>
-<script defer src="decision-ops.js?v=v57"></script>
-<script defer src="accessibility.js?v=v57"></script>
+<script defer src="ai-config.js?v=v58"></script>
+<script defer src="platform-core.js?v=v58"></script>
+<script defer src="platform.js?v=v58"></script>
+<script defer src="decision-ops.js?v=v58"></script>
+<script defer src="accessibility.js?v=v58"></script>
 </body>
 </html>

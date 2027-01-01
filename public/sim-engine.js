@@ -1070,7 +1070,7 @@
   }
 
 
-  // ===== قطاع v57: سلاسل قرار مركبة — قوالب وخريطة وضغط في خطة تنفيذ ومراقبة =====
+  // ===== قطاع v58: سلاسل قرار مركبة — قوالب وخريطة وضغط في خطة تنفيذ ومراقبة =====
   // لا رقم جديد: كل خطوة تنقل مخرجات sectorTemplates وdecisionGrid و
   // stressScenarios وplanVsActual كما هي، وتربطها بترتيب واعتماد وشرط بدء
   // وأثر متوقع ومؤشر مراقبة وعتبة انحراف وإجراء عند تجاوزها. لا تنفيذ
@@ -1894,7 +1894,91 @@
     };
   }
 
-  const api = { SIM_LEVELS, levelById, createStreamingStats, planBounds, currentPlan, derivePlan, planToFields, simContext, createSimJob, runSimulation, lhsPlans, seedPlans, mutatePlans, createSearchJob, runSearch, planScore, morrisSensitivity, paretoFront, expectedMonthlyNet, SHOCK_ASSUMPTIONS, SHOCK_CATALOG, normalizeProjectModel, pipeline, explainDecision, valueOfInformation, comparePlansDetailed, calibrateFromWeekly, tailCopulaComparison, minimaxRegret, realOptions, sobolIndices, advancedProbability, decisionGrid, stressScenarios, contributionWaterfall, planVsActual, sectorTemplates, funderOnePager, decisionChain, createUniformSampler, CAUSE_DEFS, REGRET_SCENARIOS };
+
+  // ===== قطاع v58: مقارنة موردين/قنوات باحتمالات =====
+  // بدائل يدخلها المستخدم أو بدائل افتراضية معلنة مشتقة من مدخلاته فقط
+  // (حساسية افتراضية، لا أسماء/أرقام سوق). كل بديل: صافي حتمي متوقع +
+  // محاكاة بنفس البذرة للمقارنة العادلة، وترتيب بدرجة معلنة لا توصية شراء.
+  function supplierChannelCompare(project, planInput, opts) {
+    const o = opts || {};
+    const base = Core.normalizeProject(project);
+    const plan = planInput || currentPlan(base);
+    const finite = (v, d) => Number.isFinite(Number(v)) && v !== '' && v != null ? Number(v) : d;
+    if (!(base.sellPrice > 0) || !(base.monthlyDemand > 0)) {
+      return { valid: false, alternatives: [], ranked: [],
+        note: 'لا مقارنة بعد: المقارنة تحتاج سعر بيع وطلبًا شهريًا من نموذج مشروعك أولًا.' };
+    }
+    const defaults = [
+      { id: 'current', name: 'وضعك الحالي', kind: 'حالي', source: 'مدخلاتك كما هي' },
+      { id: 'supplier-cheap-slow', name: 'مورد أرخص وأبطأ (افتراضي معلن)', kind: 'مورد',
+        productCost: r2(base.productCost * 0.92), leadTimeDays: clamp(base.leadTimeDays + 7, 1, 365),
+        source: 'حساسية افتراضية من مدخلاتك: تكلفة −8% ومهلة +7 أيام — ليست عرض مورد حقيقي' },
+      { id: 'supplier-fast', name: 'مورد أسرع وأغلى (افتراضي معلن)', kind: 'مورد',
+        productCost: r2(base.productCost * 1.06), leadTimeDays: Math.max(1, Math.round(base.leadTimeDays / 2)),
+        source: 'حساسية افتراضية من مدخلاتك: تكلفة +6% ومهلة نصف مهلتك — ليست عرض مورد حقيقي' },
+      { id: 'channel-low-fee', name: 'قناة رسوم أقل وتحويل أقل (افتراضي معلن)', kind: 'قناة',
+        feePercent: Math.max(0, r2(base.feePercent - 2)), demandFactor: 0.92,
+        source: 'حساسية افتراضية من مدخلاتك: رسوم −2 نقطة وطلب −8% — ليست شروط قناة حقيقية' },
+      { id: 'channel-high-fee', name: 'قناة رسوم أعلى وتحويل أعلى (افتراضي معلن)', kind: 'قناة',
+        feePercent: r2(base.feePercent + 3), demandFactor: 1.1,
+        source: 'حساسية افتراضية من مدخلاتك: رسوم +3 نقاط وطلب +10% — ليست شروط قناة حقيقية' },
+    ];
+    const custom = (Array.isArray(o.alternatives) ? o.alternatives : [])
+      .filter(a => a && typeof a === 'object').slice(0, 6)
+      .map((a, i) => ({ ...a, id: String(a.id || ('custom-' + (i + 1))).slice(0, 40),
+        name: String(a.name || ('بديلك ' + (i + 1))).slice(0, 80),
+        kind: ['مورد', 'قناة'].includes(a.kind) ? a.kind : 'بديل',
+        source: 'بديل أدخلته أنت على جهازك' }));
+    const defs = custom.length ? [defaults[0], ...custom] : defaults;
+    const trials = clamp(Math.round(finite(o.trials, 8000) / 2) * 2, 100, 50000);
+    const seed = Math.round(finite(o.seed, 58058));
+    const baseNet = expectedMonthlyNet(base, plan);
+    const alternatives = defs.map(def => {
+      const q = { ...base };
+      if (def.productCost != null) q.productCost = clamp(finite(def.productCost, base.productCost), 0, 1e12);
+      if (def.packaging != null) q.packaging = clamp(finite(def.packaging, base.packaging), 0, 1e12);
+      if (def.shipping != null) q.shipping = clamp(finite(def.shipping, base.shipping), 0, 1e12);
+      if (def.feePercent != null) q.feePercent = clamp(finite(def.feePercent, base.feePercent), 0, 95);
+      if (def.feeFixed != null) q.feeFixed = clamp(finite(def.feeFixed, base.feeFixed), 0, 1e12);
+      if (def.returnRatePercent != null) q.returnRatePercent = clamp(finite(def.returnRatePercent, base.returnRatePercent), 0, 95);
+      if (def.adPerSale != null) q.adPerSale = clamp(finite(def.adPerSale, base.adPerSale), 0, 1e12);
+      if (def.leadTimeDays != null) q.leadTimeDays = clamp(finite(def.leadTimeDays, base.leadTimeDays), 0, 365);
+      const demandFactor = clamp(finite(def.demandFactor, 1), 0.05, 4);
+      q.monthlyDemand = Math.max(0, base.monthlyDemand * demandFactor);
+      const d = derivePlan(q, plan);
+      const expectedNet = expectedMonthlyNet(q, plan);
+      const summary = runSimulation(q, plan, { trials, seed, light: true });
+      const score = planScore(summary, q.capital);
+      return { id: def.id, name: def.name, kind: def.kind, source: def.source,
+        productCost: r2(q.productCost), feePercent: r2(q.feePercent), feeFixed: r2(q.feeFixed),
+        shipping: r2(q.shipping), returnRatePercent: r2(q.returnRatePercent),
+        leadTimeDays: r2(q.leadTimeDays), demandFactor: r2(demandFactor),
+        expectedDemand: d.expectedDemand, profitUnit: d.profitUnit,
+        reorderPoint: d.reorderPoint, safetyStock: d.safetyStock,
+        expectedNet, deltaVsCurrent: r2(expectedNet - baseNet),
+        medianNet: summary.netP50, worst5Net: summary.netP5,
+        lossProbability: summary.lossProbability,
+        cashNegativeProbability: summary.cashNegativeProbability,
+        stockoutMonthRate: summary.stockoutMonthRate,
+        score: Number.isFinite(score) ? score : null };
+    });
+    const ranked = [...alternatives].sort((a, b) =>
+      (b.score == null ? -Infinity : b.score) - (a.score == null ? -Infinity : a.score));
+    ranked.forEach((a, i) => { a.rank = i + 1; });
+    const bestExpected = [...alternatives].sort((a, b) => b.expectedNet - a.expectedNet)[0];
+    const safest = [...alternatives].sort((a, b) =>
+      a.cashNegativeProbability - b.cashNegativeProbability ||
+      a.lossProbability - b.lossProbability)[0];
+    return { valid: true, trials, seed, baseNet, alternatives, ranked,
+      bestByScore: ranked[0] || null, bestExpected, safest,
+      custom: custom.length > 0,
+      criteria: 'الترتيب بدرجة معلنة: وسيط الصافي وأسوأ 5% وأفضل 5% بأوزان هدفك في نموذج المشروع، ناقص عقوبة احتمال النقد السالب — نفس درجة بحث أفضل خطة.',
+      assumptions: 'كل بديل يُحاكى بنفس البذرة وعدد الاحتمالات (' + trials + ') للمقارنة العادلة، وبقية مدخلاتك ثابتة. البدائل الافتراضية حساسية مشتقة من أرقامك لا عروض سوق.',
+      limits: 'ترتيب إرشادي داخل افتراضاتك لا توصية شراء أو تعاقد ملزمة؛ تحقق من السعر والمهلة والمرتجعات والجودة وشروط الدفع عند المورد أو القناة فعليًا قبل أي التزام.',
+      note: 'مقارنة موردين/قنوات بصافي متوقع واحتمالات خسارة ونقد سالب لكل بديل، لا بسعر الشراء أو الرسوم وحدها.' };
+  }
+
+  const api = { SIM_LEVELS, levelById, createStreamingStats, planBounds, currentPlan, derivePlan, planToFields, simContext, createSimJob, runSimulation, lhsPlans, seedPlans, mutatePlans, createSearchJob, runSearch, planScore, morrisSensitivity, paretoFront, expectedMonthlyNet, SHOCK_ASSUMPTIONS, SHOCK_CATALOG, normalizeProjectModel, pipeline, explainDecision, valueOfInformation, comparePlansDetailed, calibrateFromWeekly, tailCopulaComparison, minimaxRegret, realOptions, sobolIndices, advancedProbability, decisionGrid, stressScenarios, contributionWaterfall, planVsActual, sectorTemplates, funderOnePager, decisionChain, supplierChannelCompare, createUniformSampler, CAUSE_DEFS, REGRET_SCENARIOS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.SimEngine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

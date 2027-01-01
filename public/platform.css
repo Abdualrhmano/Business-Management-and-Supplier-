@@ -1913,7 +1913,7 @@ html[data-theme="light"] .intel-heat-neg{color:#991b1b}
   body.print-onepager .onepager-head p,body.print-onepager .onepager-kpi span,body.print-onepager .onepager-table td small{color:#444}
 }
 
-/* v57: سلاسل قرار مركبة + إصلاح جداول العرض الممول من جهاز v56 */
+/* v58: سلاسل قرار مركبة + إصلاح جداول العرض الممول من جهاز v56 */
 .intel-chain-panel{grid-column:1/-1}
 .chain-list{list-style:none;margin:0;padding:0;display:grid;gap:12px;position:relative}
 .chain-step{border:1px solid var(--border,rgba(148,163,184,.35));border-radius:var(--r-lg);padding:14px;display:grid;gap:10px;min-width:0;background:var(--surface,transparent)}
@@ -1937,3 +1937,18 @@ html[data-theme="light"] .intel-heat-neg{color:#991b1b}
   body.print-onepager .onepager-print-title{display:block}
   body.print-onepager .onepager-sections{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+/* v58: عزل اتجاه الأرقام في السلاسل + مقارنة موردين/قنوات */
+.bidi-iso{unicode-bidi:isolate;white-space:nowrap}
+.intel-compare-panel{grid-column:1/-1}
+.cmp-table td small{display:block;color:var(--muted);line-height:1.6;white-space:normal}
+.cmp-table td{vertical-align:top}
+.cmp-table th,.cmp-table td{white-space:normal;overflow-wrap:anywhere}
+.chain-rows dd>b{display:block;margin-top:2px}
+.cmp-track{display:block;height:8px;border-radius:999px;background:rgba(148,163,184,.18);margin-top:6px;overflow:hidden;min-width:90px}
+.cmp-bar{display:block;height:100%;border-radius:999px;background:var(--sky,#22d3ee)}
+.cmp-bar.cmp-neg{background:#f87171}
+.cmp-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:10px;margin-top:14px;align-items:end}
+.cmp-form h4{grid-column:1/-1;margin:0}
+.cmp-form label{display:grid;gap:4px;font-weight:700}
+.cmp-form .actions,.cmp-form .note{grid-column:1/-1}

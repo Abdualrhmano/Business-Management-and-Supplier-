@@ -65,17 +65,17 @@ check('بلا تحليل: لا احتياطي مختلق وخطة الأساس �
   assert.strictEqual(I.reserveTarget({}, {}).amount, 0);
 });
 
-check('ختم v57 وكسر كاش وعامل خدمة', () => {
+check('ختم v58 وكسر كاش وعامل خدمة', () => {
   const html = fs.readFileSync('public/index.html', 'utf8');
   const js = fs.readFileSync('public/platform.js', 'utf8');
   const sw = fs.readFileSync('public/sw.js', 'utf8');
   const intel = fs.readFileSync('public/intelligence.js', 'utf8');
-  assert.ok(html.includes('>v57<') && html.includes('إصدار v57') && html.includes('محسّن v57'));
+  assert.ok(html.includes('>v58<') && html.includes('إصدار v58') && html.includes('محسّن v58'));
   for (const a of ['platform.css', 'platform.js', 'platform-core.js', 'accessibility.js', 'ai-config.js', 'decision-ops.js'])
-    assert.ok(html.includes(a + '?v=v57'), a);
-  assert.ok(js.includes("sc.src = 'intelligence.js?v=v57'"));
-  assert.ok(intel.includes("sc.src = 'sim-engine.js?v=v57'"));
-  assert.ok(sw.includes('qarari-shell-v57'));
+    assert.ok(html.includes(a + '?v=v58'), a);
+  assert.ok(js.includes("sc.src = 'intelligence.js?v=v58'"));
+  assert.ok(intel.includes("sc.src = 'sim-engine.js?v=v58'"));
+  assert.ok(sw.includes('qarari-shell-v58'));
   assert.ok(intel.includes('reserveTarget') && intel.includes('السيولة خطرة'));
 });
 
