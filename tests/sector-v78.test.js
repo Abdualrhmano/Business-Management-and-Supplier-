@@ -1,14 +1,14 @@
-// v86: fix v77 device notes (SW not controlling + old cache beside current, beginner cards centered)
+// v87: fix v77 device notes (SW not controlling + old cache beside current, beginner cards centered)
 const assert = require('assert');
 const fs = require('fs');
 const read = p => fs.readFileSync(p, 'utf8');
 let passed = 0;
 function check(name, fn) { fn(); passed++; console.log('✓ ' + name); }
 
-check('v86 stamps and cache', () => {
+check('v87 stamps and cache', () => {
   const html = read('public/index.html'), sw = read('public/sw.js');
-  assert.ok(html.includes('>v86<') && html.includes('إصدار v86') && html.includes('محسّن v86'));
-  assert.ok(sw.includes('qarari-shell-v86') && sw.includes('i18n-en.js?v=v86'));
+  assert.ok(html.includes('>v87<') && html.includes('إصدار v87') && html.includes('محسّن v87'));
+  assert.ok(sw.includes('qarari-shell-v87') && sw.includes('i18n-en.js?v=v87'));
   assert.ok(!html.includes('v77') && !sw.includes('v77'));
 });
 
@@ -29,17 +29,17 @@ check('registration is immediate with a stable script URL', () => {
   const reg = js.slice(js.indexOf("if('serviceWorker' in navigator"), js.indexOf('وجهة إعدادات النموذج'));
   assert.ok(!reg.includes("addEventListener('load'"), 'no waiting for window load');
   assert.ok(reg.includes("if(reg.waiting) reg.waiting.postMessage({type:'SKIP_WAITING'})"), 'waiting worker driven at once');
-  assert.ok(js.includes("sessionStorage.getItem('tawwar-sw-reloaded-v86')"), 'per-version reload guard');
+  assert.ok(js.includes("sessionStorage.getItem('tawwar-sw-reloaded-v87')"), 'per-version reload guard');
 });
 
 check('admin drives activation, deletes stale caches unconditionally, honest state', () => {
   const js = read('public/platform.js');
-  const admin = js.slice(js.indexOf('v86 admin/owner view'));
+  const admin = js.slice(js.indexOf('v87 admin/owner view'));
   assert.ok(admin.includes("navigator.serviceWorker.register('sw.js',{updateViaCache:'none'})"), 'admin registers stable URL');
   assert.ok(admin.includes('await reg.update()'), 'admin forces update check');
   assert.ok(!admin.includes('refresh once'), 'no useless refresh advice');
   assert.ok(admin.includes('controlling this page'));
-  assert.ok(admin.includes('reloads the page normally once by itself'), 'v86: automatic normal reload remedy');
+  assert.ok(admin.includes('reloads the page normally once by itself'), 'v87: automatic normal reload remedy');
   assert.ok(!admin.includes('close this tab'), 'no close-tab advice');
   assert.ok(admin.includes('ENSURE_SHELL'), 'admin asks active worker to claim and create current cache');
   assert.ok(admin.includes("k.indexOf('qarari-shell-')===0&&k!==CURRENT_CACHE"), 'stale caches identified');
@@ -57,4 +57,4 @@ check('beginner step cards left-aligned like sector/destination cards', () => {
   assert.ok(css.includes('.beginner-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px;justify-content:flex-start}'));
 });
 
-console.log('sector-v86 checks:', passed);
+console.log('sector-v87 checks:', passed);

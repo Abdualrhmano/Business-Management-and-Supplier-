@@ -7,12 +7,12 @@ const read = p => fs.readFileSync(p, 'utf8');
 let passed = 0;
 function check(name, fn) { fn(); passed++; console.log('  ✓ ' + name); }
 
-check('ختم v86 وكسر كاش وعامل خدمة', () => {
+check('ختم v87 وكسر كاش وعامل خدمة', () => {
   const html = read('public/index.html'), sw = read('public/sw.js');
-  assert.ok(html.includes('>v86<') && html.includes('إصدار v86') && html.includes('محسّن v86'));
+  assert.ok(html.includes('>v87<') && html.includes('إصدار v87') && html.includes('محسّن v87'));
   for (const a of ['platform.css', 'platform.js', 'platform-core.js', 'decision-ops.js', 'accessibility.js', 'ai-config.js'])
-    assert.ok(html.includes(a + '?v=v86'), a);
-  assert.ok(sw.includes('qarari-shell-v86'));
+    assert.ok(html.includes(a + '?v=v87'), a);
+  assert.ok(sw.includes('qarari-shell-v87'));
   assert.ok(!html.includes('?v=v45'));
 });
 

@@ -985,8 +985,13 @@
   }
   // لوحة تسجيل أسبوعي: خطة/فعلي وانحراف واتجاه
   function analyzeWeeklyLog(entries, plan) {
-    const list = (entries || []).filter(e => e && (Number(e.orders) > 0 || Number(e.sales) > 0))
-      .map(e => ({ week: s(e.week, 'أسبوع'), sales: num(e.sales), orders: num(e.orders), cash: Number(e.cash) || 0, spend: num(e.spend) }));
+    // v87: نفس الأسبوع المسجل مرتين (تصحيح أُدخل كأسبوع جديد) يُحسب مرة
+    // واحدة بأحدث أرقامه، لا مرتين في المتوسط والاتجاه.
+    const byWeek = new Map();
+    (entries || []).filter(e => e && (Number(e.orders) > 0 || Number(e.sales) > 0))
+      .forEach(e => byWeek.set(String(e.week || 'أسبوع').trim(),
+        { week: s(e.week, 'أسبوع'), sales: num(e.sales), orders: num(e.orders), cash: Number(e.cash) || 0, spend: num(e.spend) }));
+    const list = [...byWeek.values()];
     if (!list.length) return null;
     const totals = list.reduce((a, e) => ({ sales: a.sales + e.sales, orders: a.orders + e.orders, spend: a.spend + e.spend }), { sales: 0, orders: 0, spend: 0 });
     const weeks = list.length, avgOrders = totals.orders / weeks, avgSales = totals.sales / weeks;

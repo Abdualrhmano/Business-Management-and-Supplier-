@@ -40,11 +40,11 @@ check('4 منزلق ماذا لو تقدير فقط بلا مؤشر حفظ', () 
   assert.ok(intel.includes("addEventListener('input', wiUpdate)"), 'instant estimate kept');
 });
 
-check('إصدار v86 أختام وكسر كاش وعامل خدمة', () => {
-  assert.ok(html.includes('>v86<') && html.includes('إصدار v86') && html.includes('محسّن v86'));
-  assert.ok(fs.readFileSync('public/sw.js', 'utf8').includes('qarari-shell-v86'));
+check('إصدار v87 أختام وكسر كاش وعامل خدمة', () => {
+  assert.ok(html.includes('>v87<') && html.includes('إصدار v87') && html.includes('محسّن v87'));
+  assert.ok(fs.readFileSync('public/sw.js', 'utf8').includes('qarari-shell-v87'));
   assert.ok(!html.includes('?v=v32') && platform.includes("register('sw.js'"));
-  assert.ok(intel.includes('sim-engine.js?v=v86'));
+  assert.ok(intel.includes('sim-engine.js?v=v87'));
 });
 
 console.log('device-minors-v39: ' + passed + '/' + passed);

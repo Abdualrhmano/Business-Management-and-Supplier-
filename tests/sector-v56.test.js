@@ -12,13 +12,13 @@ const plan = E.currentPlan(proj);
 let passed = 0;
 function check(name, fn) { fn(); passed++; console.log('✓ ' + name); }
 
-check('ختم v86 وكسر كاش وعامل خدمة ولوحة عرض ممول وطباعة', () => {
+check('ختم v87 وكسر كاش وعامل خدمة ولوحة عرض ممول وطباعة', () => {
   const html = read('public/index.html'), sw = read('public/sw.js'), css = read('public/platform.css');
-  assert.ok(html.includes('>v86<') && html.includes('إصدار v86') && html.includes('محسّن v86'));
-  assert.ok(html.includes('جديد v86') && html.includes('intelOnePager') && html.includes('عرض ممول — صفحة واحدة'));
-  assert.ok(sw.includes('qarari-shell-v86'));
+  assert.ok(html.includes('>v87<') && html.includes('إصدار v87') && html.includes('محسّن v87'));
+  assert.ok(html.includes('جديد v87') && html.includes('intelOnePager') && html.includes('عرض ممول — صفحة واحدة'));
+  assert.ok(sw.includes('qarari-shell-v87'));
   for (const a of ['platform.css', 'platform.js', 'decision-ops.js', 'accessibility.js'])
-    assert.ok(html.includes(a + '?v=v86'), a);
+    assert.ok(html.includes(a + '?v=v87'), a);
   assert.ok(css.includes('@media print') && css.includes('body.print-onepager #onePagerSheet'));
   assert.ok(css.includes('.onepager-kpis') && css.includes('.tpl-month-value'));
 });

@@ -1,14 +1,14 @@
 // عامل خدمة «قراري»: هيكل فقط — شبكة أولًا حتى تظهر الدفعات الجديدة، وكاش بديل دون اتصال
-const CACHE = 'qarari-shell-v86';
+const CACHE = 'qarari-shell-v87';
 const SHELL = [
-  'index.html', 'i18n-en.js?v=v86', 'platform.css?v=v86', 'platform-core.js?v=v86', 'ai-config.js?v=v86', // محرك المحاكاة كسول: لا يدخل هيكل الفتح الأول
-  'platform.js?v=v86', 'decision-ops.js?v=v86', 'accessibility.js?v=v86', // ذكاء القرار كسول عند وجهته فقط
+  'index.html', 'i18n-en.js?v=v87', 'platform.css?v=v87', 'platform-core.js?v=v87', 'ai-config.js?v=v87', // محرك المحاكاة كسول: لا يدخل هيكل الفتح الأول
+  'platform.js?v=v87', 'decision-ops.js?v=v87', 'accessibility.js?v=v87', // ذكاء القرار كسول عند وجهته فقط
   'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png',
   'guide.html', 'privacy.html', 'terms.html', 'landing.html',
   'pricing-guide.html', 'project-report-guide.html', 'whatsapp-messages-guide.html'
 ];
 const SHELL_PATHS = new Set(SHELL.map(p => new URL(p, self.registration.scope).pathname));
-// v86: التفعيل أولًا والتخزين المسبق بعده (إصلاح v78)، وكاش النسخة الحالية
+// v87: التفعيل أولًا والتخزين المسبق بعده (إصلاح v78)، وكاش النسخة الحالية
 // يُنشأ قبل حذف القديم لا بعده. على جهاز المستخدم ظهر عامل نشط وتبويب غير
 // متحكم به (hard refresh يتجاوز العامل لهذا التحميل وحده) وكاش حالي غير
 // منشأ بعد لأن الأدمن حذف القديم قبل أن يكتمل تفعيل الجديد. الآن رسالة

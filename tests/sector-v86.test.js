@@ -1,4 +1,4 @@
-// v86: tester readiness — errors name the field/file and the next step.
+// v87: tester readiness — errors name the field/file and the next step.
 // Pricing validation names each bad field, backup import never shows a
 // raw JSON error, alternative forms explain a rejected number in-page
 // instead of a silent native bubble, and the alternative name field is
@@ -9,10 +9,10 @@ const read = p => fs.readFileSync(p, 'utf8');
 let passed = 0;
 function check(name, fn) { fn(); passed++; console.log('✓ ' + name); }
 
-check('v86 stamps and cache', () => {
+check('v87 stamps and cache', () => {
   const html = read('public/index.html'), sw = read('public/sw.js');
-  assert.ok(html.includes('>v86<') && html.includes('إصدار v86'));
-  assert.ok(sw.includes('qarari-shell-v86') && sw.includes('i18n-en.js?v=v86'));
+  assert.ok(html.includes('>v87<') && html.includes('إصدار v87'));
+  assert.ok(sw.includes('qarari-shell-v87') && sw.includes('i18n-en.js?v=v87'));
   assert.ok(!html.includes('v85') && !sw.includes('qarari-shell-v85'));
 });
 
@@ -61,4 +61,4 @@ check('new messages translate to English', () => {
   assert.ok(i18n.includes('nothing was saved; fix the number'));
 });
 
-console.log('sector-v86: ' + passed + ' checks passed');
+console.log('sector-v87: ' + passed + ' checks passed');

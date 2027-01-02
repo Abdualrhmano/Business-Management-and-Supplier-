@@ -283,7 +283,7 @@
       'المرونة عادة سالبة (مثل -1.2) إلا لمنتج فاخر/ندرة موثقة.');
     const blockers=issues.filter(i=>i.level==='مانع').length;
     const warnings=issues.length-blockers;
-    const score=price>0?clamp(100-blockers*35-warnings*12,0,100):null; // v86: no project = not scored, never 100/100
+    const score=price>0?clamp(100-blockers*35-warnings*12,0,100):null; // v87: no project = not scored, never 100/100
     return { issues, blockers, warnings, score,
       verdict: blockers? 'أصلح الموانع أولًا — المحاكاة على مدخلات متناقضة تعطي ثقة زائفة.'
         : warnings? 'المدخلات قابلة للمحاكاة مع تحذيرات تستحق المراجعة.'
@@ -980,13 +980,18 @@
   function ensureSim() {
     if (root.SimEngine) return Promise.resolve(true);
     return new Promise(res => {
-      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v86';
+      const sc = document.createElement('script'); sc.src = 'sim-engine.js?v=v87';
       sc.onload = () => res(!!root.SimEngine); sc.onerror = () => res(false);
       document.head.appendChild(sc);
     });
   }
   function project() { return load('platform-project', {}) || {}; }
-  function weekly() { const w = load('platform-weekly-log', []); return Array.isArray(w) ? w : []; }
+  function weekly() { const w = load('platform-weekly-log', []);
+    if (!Array.isArray(w)) return [];
+    // v87: أسبوع مسجل مرتين يصل كل تحليل مرة واحدة بأحدث أرقامه.
+    const byWeek = new Map();
+    w.forEach((e, i) => byWeek.set(e && e.week ? String(e.week).trim() : 'row-' + i, e));
+    return [...byWeek.values()]; }
 
 
   function renderGuard() {
@@ -2791,7 +2796,7 @@
       status.textContent = 'حدث خطأ أثناء التحليل — راجع أرقام نموذج المشروع وحاول مجددًا.';
     }
   }
-  // v86: Save/Download/Copy before any analysis used to be silent or to
+  // v87: Save/Download/Copy before any analysis used to be silent or to
   // download an empty memo. A tester gets one plain explanation and the
   // focus moves to Analyze; nothing is saved, downloaded or copied.
   function needAnalysisFirst() {
@@ -2801,7 +2806,7 @@
     const runBtn = $('#intelRunBtn'); if (runBtn) runBtn.focus();
     return true;
   }
-  // v86: إرسال نموذج بديل برقم سالب/خارج الحد كان يوقفه المتصفح بصمت
+  // v87: إرسال نموذج بديل برقم سالب/خارج الحد كان يوقفه المتصفح بصمت
   // (فقاعة أصلية لا تصل حالة النموذج) فيظن المجرب أن الزر لا يعمل.
   // الحارس يسمّي الحقل والحد، ولا يحفظ شيئًا، وينقل التركيز للحقل.
   function cmpFormGuard(ev) {
@@ -2880,7 +2885,7 @@
       });
     }
     renderGuard(); renderAlerts(); renderScenarios(); renderPlan(renderAlerts()); renderGoal();
-    // v86: no auto-run on entry — status and panels stay in the honest
+    // v87: no auto-run on entry — status and panels stay in the honest
     // "no analysis yet" state until the user presses Analyze.
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();

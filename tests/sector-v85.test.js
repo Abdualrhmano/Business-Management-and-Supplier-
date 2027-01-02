@@ -1,4 +1,4 @@
-// v86: device notes from v84 — comparison-table headers wrap inside
+// v87: device notes from v84 — comparison-table headers wrap inside
 // their column, literal translations read correctly (offer demand,
 // cannibalization, net new demand, payback not paid back, lower/higher
 // by one month of commitments, bringing forward next month's budget),
@@ -10,10 +10,10 @@ const read = p => fs.readFileSync(p, 'utf8');
 let passed = 0;
 function check(name, fn) { fn(); passed++; console.log('✓ ' + name); }
 
-check('v86 stamps and cache', () => {
+check('v87 stamps and cache', () => {
   const html = read('public/index.html'), sw = read('public/sw.js');
-  assert.ok(html.includes('>v86<') && html.includes('إصدار v86'));
-  assert.ok(sw.includes('qarari-shell-v86') && sw.includes('i18n-en.js?v=v86'));
+  assert.ok(html.includes('>v87<') && html.includes('إصدار v87'));
+  assert.ok(sw.includes('qarari-shell-v87') && sw.includes('i18n-en.js?v=v87'));
   assert.ok(!html.includes('v84') && !sw.includes('qarari-shell-v84'));
 });
 

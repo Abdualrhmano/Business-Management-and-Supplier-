@@ -745,11 +745,15 @@
     const planWeeklyOrders = monthlyUnits > 0 ? r2(monthlyUnits / WEEKS_PER_MONTH) : null;
     const planWeeklySales = planWeeklyOrders != null && d.sellPrice > 0 ? r2(planWeeklyOrders * d.sellPrice) : null;
     const finite = v => Number.isFinite(Number(v)) ? Number(v) : 0;
-    const list = (Array.isArray(weeklyEntries) ? weeklyEntries : [])
+    // v87: أسبوع مكرر في السجل يُحسب مرة بأحدث أرقامه لا مرتين.
+    const byWeek = new Map();
+    (Array.isArray(weeklyEntries) ? weeklyEntries : [])
       .filter(e => e && (finite(e.orders) > 0 || finite(e.sales) > 0))
-      .map((e, i) => ({ week: String(e.week || ('أسبوع ' + (i + 1))).slice(0, 60),
-        orders: Math.max(0, finite(e.orders)), sales: Math.max(0, finite(e.sales)),
-        cash: finite(e.cash), spend: Math.max(0, finite(e.spend)) }));
+      .forEach((e, i) => byWeek.set(String(e.week || ('أسبوع ' + (i + 1))).trim(),
+        { week: String(e.week || ('أسبوع ' + (i + 1))).slice(0, 60),
+          orders: Math.max(0, finite(e.orders)), sales: Math.max(0, finite(e.sales)),
+          cash: finite(e.cash), spend: Math.max(0, finite(e.spend)) }));
+    const list = [...byWeek.values()];
     let cumActual = 0, cumPlan = 0;
     const rows = list.map(e => {
       cumActual = r2(cumActual + e.sales);
@@ -1683,7 +1687,11 @@
     const p = Core.normalizeProject(project);
     const model = normalizeProjectModel(p, modelInput);
     const k = model.advanced.calibration.priorStrengthWeeks;
-    const list = Array.isArray(entries) ? entries : [];
+    // v87: المعايرة لا ترى الأسبوع المكرر مرتين؛ أحدث إدخال هو المعتمد.
+    const byWeek = new Map();
+    (Array.isArray(entries) ? entries : []).forEach((e, i) =>
+      byWeek.set(e && e.week ? String(e.week).trim() : 'row-' + i, e));
+    const list = [...byWeek.values()];
     const demandObs = [], costObs = [], returnObs = [];
     for (const e of list) {
       if (!e || typeof e !== 'object') continue;
